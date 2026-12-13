@@ -1,15 +1,15 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: day-01 built and verified locally (tests 3/3, build, lint, screenshots light/dark at 1280 and 375 px)
-- State: app shell with Dawn tokens, 5 routes, shadcn Button/Card/Input/Dialog/Toast; deploy.yml written but not yet run (no GitHub repo yet)
-- Next: human creates GitHub repo + pushes, enables Pages (Actions) to finish day-01; Supabase (day-0) deferred by choice, then day-02
+- Last task: day-01 done; live at https://shuckz77.github.io/avasara/ (deploy workflow green)
+- State: app shell, Dawn tokens, 5 routes, 3 tests; Pages deploys on every push to main
+- Next: day-04 slot engine (pure core, no Supabase), then day-05 guest page on sample data; day-0 accounts + day-02 later
 - Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13
 
 ## MVP showcase (days 0–8)
 - [ ] Day 0 — accounts and keys (human) — `setup/day-0-accounts.md`
-- [~] Day 1 (local done; Pages deploy pending) — app shell, Dawn tokens, GitHub Pages deploy — `tasks/day-01.md`
+- [x] Day 1 — app shell, Dawn tokens, GitHub Pages deploy — `tasks/day-01.md`
 - [ ] Day 2 — database, RLS, Google sign-in, token saved — `tasks/day-02.md`
 - [ ] Day 3 — host setup: link, hours, first event type — `tasks/day-03.md`
 - [ ] Day 4 — slot engine + tests + `slots` function — `tasks/day-04.md`
