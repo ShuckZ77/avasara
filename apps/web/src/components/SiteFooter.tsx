@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { GitHubMark } from '@/components/GitHubMark'
-import { IndiaFlag } from '@/components/IndiaFlag'
 import { Logo } from '@/components/Logo'
 
 const REPO = 'https://github.com/ShuckZ77/avasara'
@@ -39,7 +38,6 @@ export function SiteFooter() {
             <a href="https://github.com/ShuckZ77" className="font-medium text-accent-ink no-underline hover:underline">Rishish S</a>
           </span>
           <span className="flex items-center gap-4">
-            <span className="inline-flex items-center gap-2">Made in India <IndiaFlag /></span>
             <a href={REPO} className="inline-flex items-center gap-1.5 font-medium text-ink no-underline transition-colors hover:text-accent-ink">
               <GitHubMark className="size-4" />
               Open source on GitHub
