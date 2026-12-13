@@ -39,3 +39,14 @@ export function dayPart(instant: Date, tz: string): DayPart {
   const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz }).format(instant))
   return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'
 }
+
+/** "9:30–11:30 AM": a compact range of start times in the guest's zone (shared AM/PM collapsed). */
+export function timeRange(from: Date, to: Date, tz: string): string {
+  const fmt = timeFormatter(tz)
+  if (from.getTime() === to.getTime()) return fmt.format(from)
+  try {
+    return fmt.formatRange(from, to).replace(/\s*[–-]\s*/, '–')
+  } catch {
+    return `${fmt.format(from)}–${fmt.format(to)}`
+  }
+}

@@ -21,6 +21,13 @@
   --logo-from: #6E1A2F;
   --logo-to: #9B2D45;
   --logo-glyph: #E4C98F;
+  /* Part-of-day tints (time picker), mixed from brand hues: dawn gold, midday saffron, dusk rose. */
+  --part-morning: color-mix(in srgb, #C9A45C 26%, #FFFFFF);
+  --part-afternoon: color-mix(in srgb, #FF8A3D 20%, #FFFFFF);
+  --part-evening: color-mix(in srgb, #9B2D45 14%, #FFFFFF);
+  --part-morning-line: #C9A45C;
+  --part-afternoon-line: #FF8A3D;
+  --part-evening-line: #9B2D45;
   /* status */
   --danger: #B8325F;
   --danger-tint: #FBE6EC;
@@ -48,6 +55,12 @@
   --logo-from: #6E1A2F;
   --logo-to: #9B2D45;
   --logo-glyph: #E4C98F;
+  --part-morning: color-mix(in srgb, #D9B872 22%, #221819);
+  --part-afternoon: color-mix(in srgb, #FF9A55 18%, #221819);
+  --part-evening: color-mix(in srgb, #9B2D45 40%, #221819);
+  --part-morning-line: #D9B872;
+  --part-afternoon-line: #FF9A55;
+  --part-evening-line: #F0628F;
   --danger: #F0628F;
   --danger-tint: #3A1A24;
   --success: #5CB884;

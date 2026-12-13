@@ -26,6 +26,8 @@ Light = **Dawn with royal accents**. Dark = **Royal dark**. Users pick Light / D
 
 Exception: the footer India flag uses national colours (#FF9933, #FFFFFF, #138808, chakra #000080); nowhere else.
 
+Part-of-day tabs (time picker): one-line pills, no counts. Selected tab takes the light of its time of day, mixed from brand hues: --part-morning (gold), --part-afternoon (saffron), --part-evening (rose), each with a matching -line border; dark-mode variants in tokens.css. Sunrise/Sun/Sunset icons from 640 px up. Ink on every tint ≥ 9:1.
+
 Key ratios: maroon on paper 10.75 · on-action on saffron 7.14 · dark ink on paper 16.03 · dark muted on surface 7.91 · on-action on gold 8.80 · dark line-strong on surface 3.37.
 v1.1 → v1.2: `saffron*` tokens renamed to `action*`; saffron-ink replaced by maroon `accent-ink`; rose removed (logo is now maroon); dark mode is Royal.
 

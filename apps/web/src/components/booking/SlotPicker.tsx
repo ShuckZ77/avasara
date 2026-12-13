@@ -1,7 +1,14 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Sun, Sunrise, Sunset } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { DAY_PARTS, dayPart, timeFormatter, type DayPart } from '@/lib/format'
+import { DAY_PARTS, dayPart, timeFormatter, timeRange, type DayPart } from '@/lib/format'
+
+// Each part of the day carries its own light: dawn gold, midday saffron, dusk rose (tokens.css).
+const PART_STYLE: Record<DayPart, { Icon: typeof Sun; key: string }> = {
+  Morning: { Icon: Sunrise, key: 'morning' },
+  Afternoon: { Icon: Sun, key: 'afternoon' },
+  Evening: { Icon: Sunset, key: 'evening' },
+}
 
 /**
  * Times for one day, grouped Morning / Afternoon / Evening (proven pattern, e.g. Practo),
@@ -64,24 +71,31 @@ export function SlotPicker({ slots, timeZone, picked, onPick, dir = 1, maxVisibl
 
   return (
     <div>
-      <div role="group" aria-label="Part of day" className="mb-3 flex gap-1.5">
+      <div role="group" aria-label="Part of day" className="mb-3 grid grid-cols-3 gap-1.5">
         {DAY_PARTS.map((p) => {
-          const n = groups[p].length
+          const list = groups[p]
+          const n = list.length
           const on = p === part
+          const { Icon, key } = PART_STYLE[p]
+          const range = n ? timeRange(list[0], list[n - 1], timeZone) : 'None'
           return (
             <button
               key={p}
               type="button"
               aria-pressed={on}
+              aria-label={n ? `${p}, ${n} ${n === 1 ? 'time' : 'times'}, ${range}` : `${p}, no times`}
               disabled={n === 0}
               onClick={() => { setPart(p); setOpen(false) }}
+              style={on ? { backgroundColor: `var(--part-${key})`, borderColor: `var(--part-${key}-line)` } : undefined}
               className={cn(
-                'flex-1 rounded-full border px-2 py-1.5 text-[12.5px] transition-colors duration-150',
-                on ? 'border-accent-ink bg-action-tint font-semibold text-ink' : 'border-line-strong text-muted-foreground hover:border-gold hover:text-ink',
+                'flex min-w-0 items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[13px] font-semibold transition-[background-color,border-color,color] duration-200',
+                on ? 'text-ink' : 'border-line-strong text-muted-foreground hover:border-gold hover:text-ink',
                 n === 0 && 'cursor-not-allowed opacity-40',
               )}
             >
-              {p} <span className="tabular opacity-70">{n}</span>
+              {/* Phones: label only so all three fit; the icon joins on wider screens. */}
+              <Icon className="size-4 shrink-0 max-sm:hidden" strokeWidth={1.5} aria-hidden="true" />
+              <span className="truncate">{p}</span>
             </button>
           )
         })}

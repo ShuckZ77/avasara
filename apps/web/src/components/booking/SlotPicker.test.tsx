@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { SlotPicker } from './SlotPicker'
 
@@ -11,9 +11,9 @@ const SLOTS = [at(9), at(9, 30), at(10), at(10, 30), at(11), at(11, 30), at(12 -
 describe('SlotPicker', () => {
   it('groups by part of day with counts, and disables empty parts', () => {
     render(<SlotPicker slots={SLOTS} timeZone={IST} picked={null} onPick={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Morning 8' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Afternoon 2' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Evening 0' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Morning, 8 times, 9:00/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Afternoon, 2 times/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Evening, no times' })).toBeDisabled()
   })
 
   it('shows 6 times, then "Show 2 more" reveals the rest', () => {
@@ -27,10 +27,10 @@ describe('SlotPicker', () => {
   it('switching part shows that part and picking calls onPick', () => {
     const onPick = vi.fn()
     render(<SlotPicker slots={SLOTS} timeZone={IST} picked={null} onPick={onPick} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Afternoon 2' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Afternoon/ }))
     const group = screen.getByRole('group', { name: 'Afternoon times' })
     expect(group).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { name: /2:00|14:00/ })[0])
+    fireEvent.click(within(group).getAllByRole('button', { name: /2:00|14:00/ })[0])
     expect(onPick).toHaveBeenCalledWith(at(14))
   })
 
@@ -42,5 +42,12 @@ describe('SlotPicker', () => {
   it('empty day explains what to do', () => {
     render(<SlotPicker slots={[]} timeZone={IST} picked={null} onPick={() => {}} />)
     expect(screen.getByText(/Try another day/)).toBeInTheDocument()
+  })
+
+  it('tabs are compact: label only, no counts; the range is read to screen readers', () => {
+    render(<SlotPicker slots={SLOTS} timeZone={IST} picked={null} onPick={() => {}} />)
+    const afternoon = screen.getByRole('button', { name: /^Afternoon, 2 times, 2:00.*3:00/ })
+    expect(afternoon).toHaveTextContent(/^Afternoon$/)
+    expect(screen.getByRole('button', { name: /^Morning/ })).toHaveTextContent(/^Morning$/)
   })
 })
