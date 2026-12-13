@@ -58,3 +58,4 @@ Append new decisions at the bottom: date, decision, why. Never delete; mark supe
 | 2026-12-13 | Lite link: evaluate with a one-pager before building | It changes the product's front door |
 | 2026-12-13 | Local mode on Dexie (IndexedDB, ~30 KB), tables identical to the SQL schema; JSON fallback; PGlite only in tests to verify the SQL | Owner approved; real tables, indexes, versioned schema, transactions; PGlite (~5.5 MB) too heavy for users |
 | 2026-12-13 | Database page at #/db (local data only) | Owner wanted to see tables, schemas and rows |
+| 2026-12-13 | Database security: role changes only by the server (trigger + column grants), guests read a public_profiles view, hosts update booking status only, analytics only via a server function, tighter checks | Independent security review found privilege escalation (critical) and over-broad access before Supabase went live |

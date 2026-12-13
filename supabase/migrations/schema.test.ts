@@ -20,12 +20,11 @@ const SUPABASE_STUB = `
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create role anon nologin;
   create role authenticated nologin;
-`
-const GRANTS = `
+  -- Supabase grants these roles broad rights on new tables BEFORE migrations run; our revokes must win.
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
-  grant select, insert, update, delete on all tables in schema public to anon, authenticated;
-  grant usage on all sequences in schema public to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on sequences to anon, authenticated;
 `
 /** Run SQL as a Supabase role (anon = guest, authenticated = signed-in host), then back to the superuser. */
 async function as<T>(role: 'anon' | 'authenticated', uid: string | null, sql: string, params: unknown[] = []) {
@@ -41,7 +40,6 @@ beforeAll(async () => {
   db = new PGlite({ extensions: { btree_gist } })
   await db.exec(SUPABASE_STUB)
   await db.exec(SQL)
-  await db.exec(GRANTS)
   await db.exec(`
     insert into auth.users values ('${A}'), ('${B}');
     insert into public.profiles (id, handle, name) values ('${A}', 'anita', 'Anita Rao'), ('${B}', 'priya', 'Priya Sharma');
@@ -96,14 +94,15 @@ describe('schema 0001_init (real Postgres via PGlite)', () => {
   })
 
   it('guests (anon) see public profiles and active meetings only, and no bookings', async () => {
-    const p = await as<{ handle: string }>('anon', null, `select handle from public.profiles order by handle`)
+    const p = await as<{ handle: string }>('anon', null, `select handle from public.public_profiles order by handle`)
     expect(p.rows.map((r) => r.handle)).toEqual(['anita', 'priya'])
+    await expect(as('anon', null, `select * from public.profiles`)).rejects.toThrow(/permission denied/)
     const e = await as<{ slug: string }>('anon', null, `select slug from public.event_types where host_id = $1`, [B])
     expect(e.rows.map((r) => r.slug)).toEqual(['intro']) // paused 'secret' is hidden
-    const b = await as('anon', null, `select * from public.bookings`)
-    expect(b.rows).toHaveLength(0)
+    // Guests have no table rights on bookings at all (stronger than RLS returning zero rows).
+    await expect(as('anon', null, `select * from public.bookings`)).rejects.toThrow(/permission denied/)
     await expect(as('anon', null, `insert into public.bookings (host_id, event_type_id, guest_name, guest_email, start_utc, end_utc, manage_token_hash)
-      values ('${A}', '10000000-0000-0000-0000-000000000001', 'Hacker', 'h@x.io', now(), now() + interval '1 hour', 'h')`)).rejects.toThrow(/row-level security/)
+      values ('${A}', '10000000-0000-0000-0000-000000000001', 'Hacker', 'h@x.io', now(), now() + interval '1 hour', 'h')`)).rejects.toThrow(/permission denied|row-level security/)
   })
 
   it('hosts see only their own bookings and cannot edit other profiles', async () => {
@@ -114,9 +113,43 @@ describe('schema 0001_init (real Postgres via PGlite)', () => {
     expect(r.affectedRows).toBe(0)
   })
 
-  it('analytics events: anyone can add, nobody can read from the browser', async () => {
-    await as('anon', null, `insert into public.events (name, session, width) values ('page_viewed', 'abc12345', 'phone')`)
-    const r = await as('anon', null, `select * from public.events`)
-    expect(r.rows).toHaveLength(0)
+  it('analytics events: no browser access at all (the track function inserts server-side)', async () => {
+    await expect(as('anon', null, `insert into public.events (name, session, width) values ('page_viewed', 'abc12345', 'phone')`)).rejects.toThrow(/permission denied/)
+    await expect(as('authenticated', A, `insert into public.events (name, session) values ('page_viewed', 'abc12345')`)).rejects.toThrow(/permission denied/)
+    await expect(as('anon', null, `select * from public.events`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('a host cannot make themselves admin (critical: privilege escalation)', async () => {
+    await expect(as('authenticated', A, `update public.profiles set role = 'admin' where id = '${A}'`)).rejects.toThrow(/permission denied|server/)
+    await db.exec(`insert into auth.users values ('00000000-0000-0000-0000-0000000000cc')`)
+    await expect(as('authenticated', '00000000-0000-0000-0000-0000000000cc',
+      `insert into public.profiles (id, handle, name, role) values ('00000000-0000-0000-0000-0000000000cc', 'sneaky', 'S', 'admin')`)).rejects.toThrow(/permission denied|server/)
+    // A normal profile edit still works.
+    const ok = await as('authenticated', A, `update public.profiles set headline = 'Maths tutor' where id = '${A}'`)
+    expect(ok.affectedRows).toBe(1)
+    const role = await db.query<{ role: string }>(`select role from public.profiles where id = '${A}'`)
+    expect(role.rows[0].role).toBe('host')
+  })
+
+  it('hosts may change only the status of their bookings', async () => {
+    await expect(as('authenticated', A, `update public.bookings set guest_email = 'x@y.io' where host_id = '${A}'`)).rejects.toThrow(/permission denied/)
+    await expect(as('authenticated', A, `update public.bookings set manage_token_hash = 'x' where host_id = '${A}'`)).rejects.toThrow(/permission denied/)
+    const r = await as('authenticated', A, `update public.bookings set status = 'cancelled' where host_id = '${A}' and start_utc = '2027-01-04T05:00:00Z'`)
+    expect(r.affectedRows).toBe(1)
+  })
+
+  it('the public view hides roles and unfinished profiles', async () => {
+    await db.exec(`insert into auth.users values ('00000000-0000-0000-0000-0000000000dd'); insert into public.profiles (id) values ('00000000-0000-0000-0000-0000000000dd')`)
+    const v = await as<Record<string, unknown>>('anon', null, `select * from public.public_profiles`)
+    expect(v.rows.every((r) => !('role' in r))).toBe(true)
+    expect(v.rows.some((r) => r.id === '00000000-0000-0000-0000-0000000000dd')).toBe(false)
+  })
+
+  it('more data rules: reserved names, day-off rows, phone format', async () => {
+    await expect(db.query(`update public.profiles set handle = 'admin' where id = '${A}'`)).rejects.toThrow(/check/)
+    await expect(db.query(`insert into public.availability_overrides (host_id, day, start_min) values ('${A}', '2027-01-05', 600)`)).rejects.toThrow(/check/)
+    await db.query(`insert into public.availability_overrides (host_id, day) values ('${A}', '2027-01-05')`) // whole day off
+    await expect(db.query(`insert into public.bookings (host_id, event_type_id, guest_name, guest_email, guest_phone, start_utc, end_utc, manage_token_hash)
+      values ('${A}', '10000000-0000-0000-0000-000000000001', 'Rahul', 'r@x.io', '<script>', '2027-03-01T05:00:00Z', '2027-03-01T05:30:00Z', 'h')`)).rejects.toThrow(/check/)
   })
 })
