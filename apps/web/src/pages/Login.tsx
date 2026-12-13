@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { Toaster } from '@/components/ui/sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { SiteFooter } from '@/components/layout/SiteFooter'
@@ -32,6 +33,8 @@ export function Login() {
         </Card>
       </main>
       <SiteFooter />
+      {/* Toasts are only used here so far; the library loads with this page only. */}
+      <Toaster position="bottom-center" />
     </div>
   )
 }

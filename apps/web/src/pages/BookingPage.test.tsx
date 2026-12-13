@@ -1,6 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LocalStore } from '@/data/local-store'
+import { setStore } from '@/data/store'
 import { BookingPage } from './BookingPage'
 
 // Monday 4 Jan 2027, 08:00 in Kolkata. Priya works 09:30–13:00 and 14:30–19:30 IST; 2 h notice.
@@ -16,27 +18,32 @@ function renderAt(path = '/u/priya') {
   )
 }
 
+async function openIntro() {
+  fireEvent.click(await screen.findByRole('button', { name: /Intro call/ }))
+  return within(await screen.findByRole('group', { name: 'Morning times' }))
+}
+
 beforeEach(() => {
   localStorage.clear()
   localStorage.setItem('avasara-guest-tz', 'Asia/Kolkata')
+  setStore(new LocalStore({ now: () => NOW }))
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  setStore(null)
+})
 
 describe('BookingPage', () => {
-  it('unknown link explains itself', () => {
+  it('unknown link explains itself', async () => {
     renderAt('/u/nobody')
-    expect(screen.getByRole('heading', { name: 'No booking page here yet' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No booking page here yet' })).toBeInTheDocument()
   })
 
-  it('books end to end and the booked time disappears', () => {
-    vi.useFakeTimers()
+  it('books end to end and the booked time disappears', async () => {
     renderAt()
-    fireEvent.click(screen.getByRole('button', { name: /Intro call/ }))
-    expect(screen.getByRole('heading', { name: 'Pick a time' })).toBeInTheDocument()
+    const morning = await openIntro()
     expect(screen.getByRole('button', { name: 'Pick a time to continue' })).toBeDisabled()
-
-    const morning = screen.getByRole('group', { name: 'Morning times' })
-    fireEvent.click(within(morning).getAllByRole('button')[0])
+    fireEvent.click(morning.getAllByRole('button')[0])
     fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
     expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument()
 
@@ -53,34 +60,55 @@ describe('BookingPage', () => {
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rahul@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
     expect(screen.getByRole('button', { name: 'Booking…' })).toBeDisabled()
-    act(() => vi.advanceTimersByTime(700))
 
-    expect(screen.getByRole('heading', { name: "You're booked" })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: "You're booked" })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Add to Google Calendar/ })).toHaveAttribute('href', expect.stringContaining('calendar.google.com'))
-    expect(JSON.parse(localStorage.getItem('avasara-demo-bookings-priya')!)).toHaveLength(1)
+    expect(localStorage.getItem('avasara-db')).toContain('rahul@example.com')
 
     fireEvent.click(screen.getByRole('button', { name: 'Book another time' }))
-    const first = within(screen.getByRole('group', { name: 'Morning times' })).getAllByRole('button')[0]
+    const first = within(await screen.findByRole('group', { name: 'Morning times' })).getAllByRole('button')[0]
     expect(first).not.toHaveTextContent(/^10:00/)
   })
 
-  it('prefills +91 for guests in India', () => {
+  it('if the time is taken meanwhile, says so, returns to times and keeps the details', async () => {
     renderAt()
-    fireEvent.click(screen.getByRole('button', { name: /Intro call/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: 'Morning times' })).getAllByRole('button')[0])
+    const morning = await openIntro()
+    fireEvent.click(morning.getAllByRole('button')[0])
+    fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rahul Verma' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rahul@example.com' } })
+
+    // Another guest books the same 10:00 slot first (another tab / device).
+    await new LocalStore({ now: () => NOW }).createBooking({
+      handle: 'priya', eventSlug: 'intro', start: new Date('2027-01-04T04:30:00Z'), guest: { name: 'Asha', email: 'asha@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Someone just took that time. Pick another.')
+    expect(screen.getByRole('heading', { name: 'Pick a time' })).toBeInTheDocument()
+    fireEvent.click(within(await screen.findByRole('group', { name: 'Morning times' })).getAllByRole('button')[0])
+    fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
+    expect(screen.getByLabelText('Name')).toHaveValue('Rahul Verma')
+  })
+
+  it('prefills +91 for guests in India', async () => {
+    renderAt()
+    const morning = await openIntro()
+    fireEvent.click(morning.getAllByRole('button')[0])
     fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
     expect(screen.getByLabelText('Phone (optional)')).toHaveValue('+91 ')
   })
 
-  it('guest can change time zone and sees the host time', () => {
+  it('guest can change time zone and sees the host time', async () => {
     renderAt()
-    fireEvent.click(screen.getByRole('button', { name: /Coaching session/ }))
-    expect(screen.getByText('India Standard Time')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /Coaching session/ }))
+    expect(await screen.findByText('India Standard Time')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change time zone' }))
-    fireEvent.change(screen.getByLabelText('Search time zones'), { target: { value: 'new york' } })
+    fireEvent.change(await screen.findByLabelText('Search time zones'), { target: { value: 'new york' } })
     fireEvent.click(screen.getByRole('button', { name: /New York/ }))
-    expect(screen.getByText(/Eastern Standard Time/)).toBeInTheDocument()
+    expect(await screen.findByText(/Eastern Standard Time/)).toBeInTheDocument()
     expect(screen.getByText(/Priya is in India/)).toBeInTheDocument()
     expect(localStorage.getItem('avasara-guest-tz')).toBe('America/New_York')
   })
 })
+

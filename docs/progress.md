@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: privacy-first analytics + #/stats funnel; components grouped (booking/landing/layout/brand); README, AGENTS, docs index refreshed
-- State: 71 unit + 9 e2e tests, lint clean; guest flow + analytics work locally on sample data
-- Next: day-0 accounts (human, guided) then day-02 Google sign-in; send analytics to a Supabase events table
+- Last task: DataStore + LocalStore (booking re-check, AVA-3001/3005, conflict UX), route code splitting, CI bundle budget
+- State: 81 unit + 9 e2e tests; booking page reads/writes through the store; local mode only
+- Next: host setup on local mode (Day 3: link name, hours, meeting types, dev sign-in); then Supabase adapter
 - Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13
 

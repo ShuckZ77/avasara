@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CalendarPlus, ChevronLeft, ChevronRight, Clock, Download, Globe, Info, Video } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { addDays, toZoned } from '@core/tz.ts'
-import type { TimeRange } from '@core/types.ts'
+import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
+import { AvasaraError, type EventType, type PublicHost } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
-import { TimeZonePicker } from '@/components/booking/TimeZonePicker'
+// The zone search dialog loads only when a guest clicks Change (keeps the booking page light).
+const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { googleCalendarUrl, icsFile, type CalendarEvent } from '@/lib/ics'
 import { detectTimeZone, noonOf, timeFormatter, zoneCity, zoneLongName } from '@/lib/format'
-import { SAMPLE_HOSTS, availability, type SampleEventType, type SampleHost } from '@/lib/sample-host'
+import { getStore } from '@/data/store'
 import { cn } from '@/lib/utils'
 import { track } from '@/lib/analytics'
 import { dayPart } from '@/lib/format'
@@ -20,19 +21,23 @@ import { dayPart } from '@/lib/format'
 const WEEK = 7
 const MAX_WEEKS = 8
 const TZ_KEY = 'avasara-guest-tz'
-const bookingsKey = (handle: string) => `avasara-demo-bookings-${handle}`
 
 type Step = 'type' | 'time' | 'details' | 'booking' | 'done'
 interface Details { name: string; email: string; phone: string; notes: string }
 
-function loadBookings(handle: string): TimeRange[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(bookingsKey(handle)) ?? '[]') as { start: string; end: string }[]
-    return raw.map((b) => ({ start: new Date(b.start), end: new Date(b.end) }))
-  } catch {
-    return []
-  }
+/** What the page shows about a host (from the store's public profile). */
+interface HostView {
+  handle: string
+  name: string
+  initials: string
+  headline?: string
+  timeZone: string
+  place?: string
+  eventTypes: EventType[]
 }
+const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
+const toView = (h: PublicHost): HostView => ({ ...h.profile, initials: initialsOf(h.profile.name), place: h.profile.place ?? h.profile.timeZone.split('/').pop()!.replace(/_/g, ' '), eventTypes: h.eventTypes })
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 function initialTimeZone(): string {
   try {
@@ -47,34 +52,45 @@ const phonePrefix = (tz: string) => (tz === 'Asia/Kolkata' || tz === 'Asia/Calcu
 
 export function BookingPage({ now: nowProp }: { now?: Date } = {}) {
   const { handle = '' } = useParams()
-  const host = SAMPLE_HOSTS[handle.toLowerCase()]
+  const [state, setState] = useState<{ handle: string; host: HostView | null } | null>(null)
   const opened = useRef(false)
   useEffect(() => {
-    if (opened.current) return
-    opened.current = true
-    track('booking_page_opened', { host_known: !!host })
-  }, [host])
-  if (!host) return <NoSuchPage handle={handle} />
-  return <Booking host={host} now={nowProp} />
+    let alive = true
+    getStore().getPublicHost(handle).then((h) => {
+      if (!alive) return
+      setState({ handle, host: h ? toView(h) : null })
+      if (!opened.current) {
+        opened.current = true
+        track('booking_page_opened', { host_known: !!h })
+      }
+    })
+    return () => { alive = false }
+  }, [handle])
+  if (!state || state.handle !== handle) return <PageSkeleton />
+  if (!state.host) return <NoSuchPage handle={handle} />
+  return <Booking host={state.host} now={nowProp} />
 }
 
-function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
+function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const [now] = useState(() => nowProp ?? new Date())
   const [tz, setTz] = useState(initialTimeZone)
   const [tzOpen, setTzOpen] = useState(false)
-  const [event, setEvent] = useState<SampleEventType | null>(host.eventTypes.length === 1 ? host.eventTypes[0] : null)
+  const [event, setEvent] = useState<EventType | null>(host.eventTypes.length === 1 ? host.eventTypes[0] : null)
   const [step, setStep] = useState<Step>(event ? 'time' : 'type')
   const [week, setWeek] = useState(0)
   const [dayIdx, setDayIdx] = useState<number | null>(null)
   const [dir, setDir] = useState<1 | -1>(1)
   const [pick, setPick] = useState<Date | null>(null)
-  const [bookings, setBookings] = useState<TimeRange[]>(() => loadBookings(host.handle))
+  const [free, setFree] = useState<{ key: string; slots: Date[] } | null>(null)
+  const [refresh, setRefresh] = useState(0)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [receipt, setReceipt] = useState<{ end: Date } | null>(null)
   const [details, setDetails] = useState<Details>(() => ({ name: '', email: '', phone: phonePrefix(initialTimeZone()), notes: '' }))
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({})
-  const timer = useRef<number | undefined>(undefined)
+  const alive = useRef(true)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => { alive.current = false }, [])
   // Each step change moves focus to its heading, so screen readers and keyboards follow the flow.
   const firstStep = useRef(true)
   useEffect(() => {
@@ -90,13 +106,29 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
 
   const today = toZoned(now, tz).date
   const weekStart = addDays(today, week * WEEK)
-  const days = useMemo(() => {
-    if (!event) return []
-    return availability({ host, durationMin: event.durationMin, guestTimeZone: tz, now, startDate: weekStart, count: WEEK, bookings }).map((d) => {
-      const noon = noonOf(d.date, tz)
-      return { ...d, label: d.date === today ? 'Today' : fmtDow.format(noon), dayNum: Number(d.date.slice(8, 10)), long: fmtLong.format(noon), count: d.slots.length }
+  // Free times for the visible week come from the store (the server's slots function, later).
+  const slotsKey = event ? `${event.slug}|${tz}|${weekStart}|${refresh}` : ''
+  useEffect(() => {
+    if (!event) return
+    let current = true
+    const from = zonedToUtc(weekStart, '00:00', tz)
+    const to = zonedToUtc(addDays(weekStart, WEEK), '00:00', tz)
+    getStore().getFreeSlots({ handle: host.handle, eventSlug: event.slug, from, to }).then((slots) => {
+      if (current) setFree({ key: slotsKey, slots })
     })
-  }, [event, host, tz, now, weekStart, bookings, today, fmtDow, fmtLong])
+    return () => { current = false }
+  }, [slotsKey, event, host.handle, tz, weekStart])
+  const loadingSlots = !free || free.key !== slotsKey
+
+  const days = useMemo(() => {
+    if (!event || loadingSlots) return []
+    return Array.from({ length: WEEK }, (_, i) => {
+      const date = addDays(weekStart, i)
+      const noon = noonOf(date, tz)
+      const slots = free!.slots.filter((s) => toZoned(s, tz).date === date)
+      return { date, slots, label: date === today ? 'Today' : fmtDow.format(noon), dayNum: Number(date.slice(8, 10)), long: fmtLong.format(noon), count: slots.length }
+    })
+  }, [event, loadingSlots, free, weekStart, tz, today, fmtDow, fmtLong])
 
   const firstOpen = days.findIndex((d) => d.count > 0)
   const active = dayIdx !== null && days[dayIdx]?.count ? dayIdx : Math.max(firstOpen, 0)
@@ -140,7 +172,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
     return e
   }
 
-  function confirm(e: React.FormEvent) {
+  async function confirm(e: React.FormEvent) {
     e.preventDefault()
     const errs = validate(details)
     setErrors(errs)
@@ -150,16 +182,30 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
       return
     }
     setStep('booking')
-    timer.current = window.setTimeout(() => {
-      const next = [...bookings, { start: pick!, end: new Date(pick!.getTime() + event!.durationMin * 60_000) }]
-      setBookings(next)
-      try { localStorage.setItem(bookingsKey(host.handle), JSON.stringify(next)) } catch { /* private mode */ }
+    setNotice(null)
+    try {
+      // The store re-checks the time "server side". A short minimum keeps the progress line readable.
+      const [r] = await Promise.all([
+        getStore().createBooking({ handle: host.handle, eventSlug: event!.slug, start: pick!, guest: { name: details.name, email: details.email, phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined, notes: details.notes } }),
+        wait(500),
+      ])
+      if (!alive.current) return
+      setReceipt(r)
       setStep('done')
+      setRefresh((n) => n + 1)
       track('booking_completed', { duration_min: event!.durationMin, days_ahead: daysAhead(pick!), tz_differs: differentZone })
-    }, 600)
+    } catch (err) {
+      if (!alive.current) return
+      // Taken meanwhile (AVA-3001) or no longer allowed (AVA-3005): back to times, keep what they typed.
+      setNotice(err instanceof AvasaraError ? err.message : 'Something went wrong. Try again.')
+      setPick(null)
+      setRefresh((n) => n + 1)
+      setStep('time')
+    }
   }
 
   function again() {
+    setReceipt(null)
     setPick(null)
     setDayIdx(null)
     setStep('time')
@@ -169,7 +215,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
     ? {
         uid: `${host.handle}-${pick.getTime()}`,
         start: pick,
-        end: new Date(pick.getTime() + event.durationMin * 60_000),
+        end: receipt?.end ?? new Date(pick.getTime() + event.durationMin * 60_000),
         title: `${event.title} with ${host.name}`,
         description: `${event.description}\nBooked with Avasara (demo).`,
       }
@@ -268,6 +314,8 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
             </div>
           )}
 
+          {step === 'time' && event && !day && <SlotsSkeleton />}
+
           {step === 'time' && event && day && (
             <div className="enter">
               <div className="flex items-center justify-between gap-3">
@@ -278,6 +326,12 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
                   <Button variant="outline" size="icon" aria-label="Next week" disabled={week >= MAX_WEEKS - 1} onClick={() => changeWeek(1)}><ChevronRight className="size-4" /></Button>
                 </div>
               </div>
+
+              {notice && (
+                <p role="alert" className="mt-4 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">
+                  {notice} Your details are kept.
+                </p>
+              )}
 
               <DayStrip className="mt-4" days={days} active={active} onSelect={selectDay} />
 
@@ -303,7 +357,11 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
                   {pick ? <>Continue · {fmtDow.format(pick)} {fmtTime.format(pick)} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></> : 'Pick a time to continue'}
                 </Button>
               </div>
-              <TimeZonePicker open={tzOpen} onOpenChange={setTzOpen} value={tz} onChange={chooseZone} />
+              {tzOpen && (
+                <Suspense fallback={null}>
+                  <TimeZonePicker open={tzOpen} onOpenChange={setTzOpen} value={tz} onChange={chooseZone} />
+                </Suspense>
+              )}
             </div>
           )}
 
@@ -397,6 +455,30 @@ function NoSuchPage({ handle }: { handle: string }) {
         <Button variant="outline" asChild><Link to="/u/priya" className="text-ink no-underline">See a demo page</Link></Button>
         <Button variant="action" asChild><Link to="/login" className="text-on-action no-underline">Get your own link</Link></Button>
       </div>
+    </div>
+  )
+}
+
+/** Placeholder blocks with a soft pulse while times load (design.md: no spinners on guest pages). */
+function SlotsSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading times" className="animate-pulse">
+      <div className="h-8 w-40 rounded-lg bg-muted" />
+      <div className="mt-4 grid grid-cols-7 gap-1.5">{Array.from({ length: 7 }, (_, i) => <div key={i} className="h-[68px] rounded-[10px] bg-muted" />)}</div>
+      <div className="mt-6 grid grid-cols-3 gap-1.5">{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-8 rounded-full bg-muted" />)}</div>
+      <div className="mt-4 grid grid-cols-3 gap-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-11 rounded-[10px] bg-muted" />)}</div>
+    </div>
+  )
+}
+
+function PageSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading booking page" className="mx-auto max-w-5xl animate-pulse px-[clamp(16px,4vw,32px)] py-10">
+      <div className="flex items-center gap-3">
+        <div className="size-12 rounded-full bg-muted" />
+        <div className="grid gap-2"><div className="h-5 w-40 rounded bg-muted" /><div className="h-4 w-28 rounded bg-muted" /></div>
+      </div>
+      <div className="mt-8 h-64 rounded-2xl bg-muted" />
     </div>
   )
 }

@@ -31,6 +31,8 @@ jobs:
           # Public values only (browser-safe). Set in Settings → Secrets and variables → Actions.
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      # Size budget: fail if the shared or any page chunk grows too big for cheap phones.
+      - run: pnpm check:bundle
       # End-to-end: a real Chrome (preinstalled on ubuntu runners) books a meeting on phone and desktop sizes.
       # https://playwright.dev/docs/ci
       - run: pnpm e2e

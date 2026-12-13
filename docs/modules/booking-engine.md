@@ -5,6 +5,7 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
 ## Files
 - `core/types.ts` inputs and outputs · `core/tz.ts` all time zone math (Intl only) · `core/slots.ts` `buildSlots(input)`
 - `core/calendar.ts` `CalendarProvider` interface (freeBusy, createEvent, cancelEvent). Google implements it now, Microsoft later · `core/fake-calendar.ts` in-memory provider for tests and sample data
+- `core/booking.ts` `checkBookable(input, start)`: the server-side re-check; returns the end time, or AVA-3001 (taken) / AVA-3005 (rules say no, or tampered time)
 - Tests: `core/*.test.ts` (run by `pnpm test`)
 
 ## How it works

@@ -12,7 +12,8 @@
     "test": "pnpm --filter web test",
     "lint": "pnpm --filter web lint",
     "preview": "pnpm --filter web preview",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "check:bundle": "node scripts/check-bundle.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

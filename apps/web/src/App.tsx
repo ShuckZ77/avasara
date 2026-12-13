@@ -1,13 +1,13 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
-import { Toaster } from '@/components/ui/sonner'
 import { track } from '@/lib/analytics'
-import { Landing } from '@/pages/Landing'
-import { Login } from '@/pages/Login'
-import { Dashboard } from '@/pages/Dashboard'
-import { BookingPage } from '@/pages/BookingPage'
-import { NotFound } from '@/pages/NotFound'
-import { Stats } from '@/pages/Stats'
+// Each page is its own chunk: a guest opening a booking link downloads only the booking page.
+const Landing = lazy(() => import('@/pages/Landing').then((m) => ({ default: m.Landing })))
+const Login = lazy(() => import('@/pages/Login').then((m) => ({ default: m.Login })))
+const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })))
+const BookingPage = lazy(() => import('@/pages/BookingPage').then((m) => ({ default: m.BookingPage })))
+const NotFound = lazy(() => import('@/pages/NotFound').then((m) => ({ default: m.NotFound })))
+const Stats = lazy(() => import('@/pages/Stats').then((m) => ({ default: m.Stats })))
 
 /** Start each new page at the top, unless the link asks to scroll to a section. */
 function ScrollToTop() {
@@ -35,6 +35,8 @@ export function App() {
     <>
       <ScrollToTop />
       <PageViews />
+      {/* Plain paper while a page chunk loads (usually instant; no spinner on guest pages). */}
+      <Suspense fallback={<div className="min-h-svh" aria-busy="true" />}>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
@@ -43,7 +45,7 @@ export function App() {
         <Route path="/stats" element={<Stats />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-      <Toaster position="bottom-center" />
+      </Suspense>
     </>
   )
 }

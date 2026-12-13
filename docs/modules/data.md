@@ -2,6 +2,19 @@
 
 Supabase Postgres. Migrations in `supabase/migrations/`, applied with `supabase db push`. From P8, Drizzle ORM keeps one schema for Postgres and SQLite.
 
+## Stores (adapters)
+Every screen talks to one contract, `DataStore` (`apps/web/src/data/store.ts`); screens never import an adapter.
+
+| Adapter | When | Notes |
+| --- | --- | --- |
+| `LocalStore` (`data/local-store.ts`) | Now (default) | Whole model in this browser (`localStorage` key `avasara-db`), seeded with the sample host. Same rules as the server, including the booking re-check (`core/booking.ts`). Not shared between devices, so links only work in this browser. |
+| `SupabaseStore` | Day 2+ (`VITE_DATA_STORE=supabase`) | Real shared links; free slots from the `slots` function, bookings via the `book` function. |
+| SQLite (Drizzle) | P8 Docker | One schema for Postgres and SQLite. |
+
+No two-way sync: bookings need one shared source of truth to prevent double booking. When a host first connects Supabase, a one-time "import my local setup" copies their profile, hours and meeting types.
+
+Shared types: `core/model.ts` (Profile, EventType, Availability, Booking, PublicHost, AvasaraError).
+
 ## How it works
 
 | Table | Holds | Who can read |
