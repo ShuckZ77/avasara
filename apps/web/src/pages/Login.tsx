@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Info } from 'lucide-react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { SiteFooter } from '@/components/layout/SiteFooter'
@@ -42,6 +42,9 @@ export function Login() {
             </Button>
             <p className="mt-4 text-[13px] text-muted-foreground">
               We only check when you are busy and add the meetings people book.
+            </p>
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.
             </p>
             {local && (
               <p className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-action-tint/60 p-3 text-[13px]">

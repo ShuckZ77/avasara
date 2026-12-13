@@ -397,6 +397,9 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 {step === 'booking' ? 'Booking…' : 'Confirm booking'}
                 {step === 'booking' && <span aria-hidden="true" className="book-progress absolute inset-x-0 bottom-0 h-[3px] bg-on-action/70" />}
               </Button>
+              <p className="mt-3 text-[13px] text-muted-foreground">
+                Your details are shared with {host.name.split(' ')[0]} for this meeting. See our <Link to="/privacy">Privacy Policy</Link>.
+              </p>
             </form>
           )}
 

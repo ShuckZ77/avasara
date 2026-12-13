@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: guest Manage booking link (view, reschedule, cancel) from the confirmation
-- State: 107 unit + 18 e2e tests; full guest + host loop works locally
-- Next: Privacy/Terms pages, then Supabase adapter (needs the owner's Supabase project)
+- Last task: Privacy Policy + Terms pages, footer links, consent lines at sign-in and booking
+- State: 107 unit + 20 e2e tests; everything needed before accounts is built locally
+- Next: Supabase adapter (owner creates the Supabase project), then Google sign-in + Calendar connector
 - Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13
 
