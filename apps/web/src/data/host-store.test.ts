@@ -63,3 +63,69 @@ describe('host sign-in and setup (local mode)', () => {
     await expect(store().completeSetup(setup)).rejects.toMatchObject({ code: 'AVA-1001' })
   })
 })
+
+describe('host editing (local mode)', () => {
+  async function ready() {
+    const s = store()
+    await s.signIn()
+    await s.completeSetup(setup)
+    return s
+  }
+  const meeting = { title: 'Exam prep', durationMin: 60, meeting: 'Google Meet', active: true, minNoticeMin: 240, windowDays: 30, bufferAfterMin: 15 }
+
+  it('adds, edits and pauses meeting types; at least one stays active', async () => {
+    const s = await ready()
+    let a = await s.saveEventType(meeting)
+    const added = a.eventTypes.find((e) => e.title === 'Exam prep')!
+    expect(added).toMatchObject({ slug: 'exam-prep', durationMin: 60, bufferAfterMin: 15, windowDays: 30 })
+
+    a = await s.saveEventType({ ...added, title: 'Exam prep (90)', durationMin: 90 })
+    expect(a.eventTypes.find((e) => e.id === added.id)).toMatchObject({ title: 'Exam prep (90)', slug: 'exam-prep', durationMin: 90 })
+
+    const first = a.eventTypes.find((e) => e.slug === 'maths-tuition')!
+    a = await s.saveEventType({ ...first, active: false }) // pause one: fine, another is active
+    expect((await s.getPublicHost('anita'))!.eventTypes.map((e) => e.slug)).toEqual(['exam-prep'])
+    await expect(s.saveEventType({ ...a.eventTypes.find((e) => e.id === added.id)!, active: false })).rejects.toMatchObject({ code: 'AVA-2006' })
+    await expect(s.saveEventType({ ...meeting, durationMin: 2 })).rejects.toMatchObject({ code: 'AVA-2005' })
+  })
+
+  it('deleting a meeting with bookings pauses it (history kept); without bookings removes it', async () => {
+    const s = await ready()
+    let a = await s.saveEventType(meeting)
+    const prep = a.eventTypes.find((e) => e.slug === 'exam-prep')!
+    a = await s.deleteEventType(prep.id)
+    expect(a.eventTypes.some((e) => e.id === prep.id)).toBe(false)
+
+    const tuition = a.eventTypes[0]
+    const [slot] = await s.getFreeSlots({ handle: 'anita', eventSlug: tuition.slug, from: new Date('2027-01-03T18:30:00Z'), to: new Date('2027-01-04T18:30:00Z') })
+    await s.createBooking({ handle: 'anita', eventSlug: tuition.slug, start: slot, guest: { name: 'Rahul', email: 'r@example.com' } })
+    await s.saveEventType(meeting)
+    a = await s.deleteEventType(tuition.id)
+    expect(a.eventTypes.find((e) => e.id === tuition.id)?.active).toBe(false)
+  })
+
+  it('saves hours and days off; a day off has no free times', async () => {
+    const s = await ready()
+    let a = await s.saveHours([{ weekday: 1, start: '15:00', end: '17:00' }])
+    expect(a.availability.weekly).toEqual([{ weekday: 1, start: '15:00', end: '17:00' }])
+    const day = { from: new Date('2027-01-03T18:30:00Z'), to: new Date('2027-01-04T18:30:00Z') }
+    expect((await s.getFreeSlots({ handle: 'anita', eventSlug: 'maths-tuition', ...day })).length).toBeGreaterThan(0)
+    a = await s.setDaysOff(['2027-01-04'])
+    expect(a.availability.overrides).toEqual([{ date: '2027-01-04', ranges: [] }])
+    expect(await s.getFreeSlots({ handle: 'anita', eventSlug: 'maths-tuition', ...day })).toEqual([])
+    await expect(s.saveHours([])).rejects.toMatchObject({ code: 'AVA-2005' })
+  })
+
+  it('profile edits, including a new link name (old one stops working)', async () => {
+    const s = await ready()
+    const a = await s.saveProfile({ name: 'Anita R.', headline: 'Maths tutor', place: 'Pune', timeZone: 'Asia/Kolkata', handle: 'anita-maths' })
+    expect(a.profile).toMatchObject({ name: 'Anita R.', headline: 'Maths tutor', handle: 'anita-maths' })
+    expect(await s.getPublicHost('anita')).toBeNull()
+    expect((await s.getPublicHost('anita-maths'))?.profile.place).toBe('Pune')
+    await expect(s.saveProfile({ ...a.profile, handle: 'priya' })).rejects.toMatchObject({ code: 'AVA-2004' })
+  })
+
+  it('editing needs a signed-in host', async () => {
+    await expect(store().saveHours([{ weekday: 1, start: '09:00', end: '10:00' }])).rejects.toMatchObject({ code: 'AVA-1001' })
+  })
+})

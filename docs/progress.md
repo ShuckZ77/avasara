@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: SQL schema 0001_init (RLS, no-overlap) tested in PGlite; Dexie local DB with SQL-identical tables; #/db page; fixed StrictMode remount bug
-- State: 93 unit + 12 e2e tests; local data in IndexedDB; Supabase adapter can reuse rows.ts + the migration
-- Next: security review; then host editing pages (1b) or Supabase adapter
+- Last task: security fixes (DB rules + client/CI) and 1b host editing (Meetings, Hours + days off, Profile + link change)
+- State: 105 unit + 14 e2e tests; host area with menu; CSP + self-hosted fonts live
+- Next: bookings list on Home (+ cancel), then guest manage booking link, Privacy/Terms, Supabase adapter
 - Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13
 

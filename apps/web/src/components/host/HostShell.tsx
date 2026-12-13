@@ -1,0 +1,61 @@
+import { Clock, Home, LogOut, UserRound, Video } from 'lucide-react'
+import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { SiteHeader } from '@/components/layout/SiteHeader'
+import { getStore } from '@/data/store'
+import { useHost } from '@/hooks/useHost'
+import { HostAreaContext } from '@/hooks/useHostArea'
+import { cn } from '@/lib/utils'
+
+const NAV = [
+  { to: '/app', label: 'Home', Icon: Home, end: true },
+  { to: '/app/meetings', label: 'Meetings', Icon: Video },
+  { to: '/app/hours', label: 'Hours', Icon: Clock },
+  { to: '/app/profile', label: 'Profile', Icon: UserRound },
+]
+
+/** Layout + guard for every host page: signed in and set up, with the host menu. */
+export function HostShell() {
+  const { host, setHost } = useHost()
+  const navigate = useNavigate()
+  if (host === undefined) return <div className="min-h-svh" aria-busy="true" />
+  if (host === null) return <Navigate to="/login" replace />
+  if (!host.setupComplete) return <Navigate to="/setup" replace />
+
+  async function signOut() {
+    await getStore().signOut()
+    navigate('/', { replace: true })
+  }
+
+  return (
+    <div className="min-h-svh">
+      <SiteHeader>
+        <Button variant="ghost" onClick={signOut}><LogOut className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">Sign out</span></Button>
+      </SiteHeader>
+      <div className="mx-auto grid max-w-5xl gap-6 px-[clamp(16px,4vw,40px)] py-6 md:grid-cols-[190px_1fr] md:py-10">
+        <nav aria-label="Host menu" className="grid grid-cols-4 gap-1 md:flex md:flex-col">
+          {NAV.map(({ to, label, Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) => cn(
+                'flex items-center justify-center gap-2 rounded-[10px] px-2 py-2 text-[14px] text-ink no-underline transition-colors md:justify-start md:px-3',
+                isActive ? 'bg-action-tint font-semibold' : 'text-muted-foreground hover:bg-muted hover:text-ink',
+              )}
+            >
+              <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <span className="max-sm:text-[12.5px]">{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <main className="min-w-0">
+          <HostAreaContext.Provider value={{ host, setHost }}>
+            <Outlet />
+          </HostAreaContext.Provider>
+        </main>
+      </div>
+    </div>
+  )
+}
+

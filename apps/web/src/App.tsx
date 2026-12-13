@@ -7,6 +7,10 @@ const Login = lazy(() => import('@/pages/Login').then((m) => ({ default: m.Login
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })))
 const BookingPage = lazy(() => import('@/pages/BookingPage').then((m) => ({ default: m.BookingPage })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((m) => ({ default: m.NotFound })))
+const HostShell = lazy(() => import('@/components/host/HostShell').then((m) => ({ default: m.HostShell })))
+const Meetings = lazy(() => import('@/pages/host/Meetings').then((m) => ({ default: m.Meetings })))
+const Hours = lazy(() => import('@/pages/host/Hours').then((m) => ({ default: m.Hours })))
+const Profile = lazy(() => import('@/pages/host/Profile').then((m) => ({ default: m.Profile })))
 const Setup = lazy(() => import('@/pages/host/Setup').then((m) => ({ default: m.Setup })))
 const Database = lazy(() => import('@/pages/Database').then((m) => ({ default: m.Database })))
 const Stats = lazy(() => import('@/pages/Stats').then((m) => ({ default: m.Stats })))
@@ -22,7 +26,7 @@ function ScrollToTop() {
 
 const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db']
 /** Route pattern only: never the handle or anything a person typed. */
-const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : '404')
+const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/app/') ? p : '404')
 
 function PageViews() {
   const { key, pathname } = useLocation()
@@ -46,7 +50,12 @@ export function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/app" element={<Dashboard />} />
+        <Route path="/app" element={<HostShell />}>
+          <Route index element={<Dashboard />} />
+          <Route path="meetings" element={<Meetings />} />
+          <Route path="hours" element={<Hours />} />
+          <Route path="profile" element={<Profile />} />
+        </Route>
         <Route path="/setup" element={<Setup />} />
         <Route path="/u/:handle" element={<BookingPage />} />
         <Route path="/stats" element={<Stats />} />

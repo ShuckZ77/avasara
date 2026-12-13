@@ -3,6 +3,7 @@
 // Tables mirror supabase/migrations/0001_init.sql exactly (see rows.ts). Not shared between devices.
 import { checkBookable } from '@core/booking.ts'
 import { AvasaraError, handleProblem, type HostAccount, type PublicHost } from '@core/model.ts'
+import type { WeeklyHours } from '@core/types.ts'
 import { buildSlots } from '@core/slots.ts'
 import type { TimeRange } from '@core/types.ts'
 import { defaultBackend, JsonBackend, JSON_KEY, type Backend } from './backend'
@@ -10,7 +11,7 @@ import {
   availabilityFromRows, bookingFromRow, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, weeklyToRows,
   type BookingRow, type Tables,
 } from './rows'
-import type { BookingReceipt, DataStore, GuestDetails, SetupInput } from './store'
+import type { BookingReceipt, DataStore, EventTypeInput, GuestDetails, ProfileInput, SetupInput } from './store'
 import { SEED_HOST_ID, seedBusy, seedPriya } from './seed'
 
 export const DB_KEY = JSON_KEY
@@ -23,7 +24,8 @@ const MESSAGES: Record<string, string> = {
   'AVA-2001': "This booking link doesn't exist.",
   'AVA-2002': "This meeting type isn't available.",
   'AVA-2004': 'That link name is taken. Try another.',
-  'AVA-2005': 'Check the setup details and try again.',
+  'AVA-2005': 'Check the details and try again.',
+  'AVA-2006': 'Keep at least one active meeting type.',
   'AVA-3001': 'Someone just took that time. Pick another.',
   'AVA-3005': "That time can't be booked anymore.",
 }
@@ -238,6 +240,79 @@ export class LocalStore implements DataStore {
         durationMin: input.firstEvent.durationMin, minNoticeMin: 120, windowDays: 60, active: true,
       }))
       return this.account(t, id)!
+    })
+  }
+
+  /** Runs a change for the signed-in host atomically and returns the updated account. */
+  private async mutate(fn: (t: Tables, hostId: string) => void): Promise<HostAccount> {
+    const id = this.sessionHostId()
+    if (!id) return fail('AVA-1001')
+    await this.init()
+    return this.backend.write((t) => {
+      if (!t.profiles.some((p) => p.id === id)) return fail('AVA-1001')
+      fn(t, id)
+      return this.account(t, id)!
+    })
+  }
+
+  async saveProfile(input: ProfileInput): Promise<HostAccount> {
+    return this.mutate((t, id) => {
+      const handle = input.handle.trim().toLowerCase()
+      const name = input.name.trim()
+      if (handleProblem(handle) || name.length < 2 || name.length > 80 || (input.headline ?? '').length > 120) return fail('AVA-2005')
+      if (t.profiles.some((p) => p.handle === handle && p.id !== id)) return fail('AVA-2004')
+      const p = t.profiles.find((x) => x.id === id)!
+      Object.assign(p, { handle, name, headline: input.headline?.trim() || null, place: input.place?.trim() || null, time_zone: input.timeZone })
+    })
+  }
+
+  async saveEventType(input: EventTypeInput): Promise<HostAccount> {
+    return this.mutate((t, id) => {
+      const title = input.title.trim()
+      const bad = !title || title.length > 80 || input.durationMin < 5 || input.durationMin > 480
+        || (input.bufferBeforeMin ?? 0) < 0 || (input.bufferAfterMin ?? 0) < 0 || (input.minNoticeMin ?? 0) < 0
+        || (input.windowDays ?? 60) < 1 || (input.windowDays ?? 60) > 365 || (input.dailyCap !== undefined && input.dailyCap < 1)
+      if (bad) return fail('AVA-2005')
+      const existing = input.id ? t.event_types.find((e) => e.id === input.id && e.host_id === id) : undefined
+      if (input.id && !existing) return fail('AVA-2002')
+      const others = t.event_types.filter((e) => e.host_id === id && e.id !== input.id)
+      if (!input.active && !others.some((e) => e.active)) return fail('AVA-2006')
+      let slug = existing?.slug
+      if (!slug) {
+        const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'meeting'
+        slug = base
+        for (let n = 2; others.some((e) => e.slug === slug); n++) slug = `${base}-${n}`
+      }
+      const row = eventTypeToRow({ ...input, title, id: existing?.id ?? uuid(), hostId: id, slug }, existing?.created_at)
+      t.event_types = [...t.event_types.filter((e) => e.id !== row.id), row]
+    })
+  }
+
+  async deleteEventType(eventId: string): Promise<HostAccount> {
+    return this.mutate((t, id) => {
+      const e = t.event_types.find((x) => x.id === eventId && x.host_id === id)
+      if (!e) return fail('AVA-2002')
+      if (!t.event_types.some((x) => x.host_id === id && x.id !== eventId && x.active)) return fail('AVA-2006')
+      if (t.bookings.some((b) => b.event_type_id === eventId)) e.active = false // keep history
+      else t.event_types = t.event_types.filter((x) => x.id !== eventId)
+    })
+  }
+
+  async saveHours(weekly: WeeklyHours[]): Promise<HostAccount> {
+    return this.mutate((t, id) => {
+      if (!weekly.length || weekly.some((w) => !(w.end > w.start) || w.weekday < 0 || w.weekday > 6)) return fail('AVA-2005')
+      t.availability_weekly = [...t.availability_weekly.filter((w) => w.host_id !== id), ...weeklyToRows(id, weekly)]
+    })
+  }
+
+  async setDaysOff(days: string[]): Promise<HostAccount> {
+    return this.mutate((t, id) => {
+      if (days.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d))) return fail('AVA-2005')
+      const unique = [...new Set(days)].sort()
+      t.availability_overrides = [
+        ...t.availability_overrides.filter((o) => o.host_id !== id),
+        ...unique.map((day) => ({ host_id: id, day, start_min: null, end_min: null })),
+      ]
     })
   }
 

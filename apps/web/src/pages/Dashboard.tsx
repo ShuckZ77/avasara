@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { CalendarDays, Check, Clock, Copy, ExternalLink, Info, LogOut, MessageCircle, Video } from 'lucide-react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { CalendarDays, Check, Clock, Copy, ExternalLink, Info, MessageCircle, Video } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 import type { HostAccount } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
-import { SiteHeader } from '@/components/layout/SiteHeader'
 import { getStore } from '@/data/store'
-import { useHost } from '@/hooks/useHost'
+import { useHostArea } from '@/hooks/useHostArea'
 import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
@@ -18,26 +17,12 @@ const fmt = (t: string) => {
 
 /** Host home: the link first (it is the product), then meeting types and hours at a glance. */
 export function Dashboard() {
-  const { host } = useHost()
-  const navigate = useNavigate()
+  const { host } = useHostArea()
   const location = useLocation()
   const welcome = (location.state as { welcome?: boolean } | null)?.welcome
 
-  if (host === undefined) return <div className="min-h-svh" aria-busy="true" />
-  if (host === null) return <Navigate to="/login" replace />
-  if (!host.setupComplete) return <Navigate to="/setup" replace />
-
-  async function signOut() {
-    await getStore().signOut()
-    navigate('/', { replace: true })
-  }
-
   return (
-    <div className="min-h-svh">
-      <SiteHeader>
-        <Button variant="ghost" onClick={signOut}><LogOut className="size-4" aria-hidden="true" />Sign out</Button>
-      </SiteHeader>
-      <main className="mx-auto max-w-4xl px-[clamp(16px,4vw,40px)] py-8 md:py-12">
+    <div>
         {welcome ? (
           <div className="enter mb-6 flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-full bg-success-tint"><Check className="size-5 text-success" aria-hidden="true" /></span>
@@ -51,7 +36,7 @@ export function Dashboard() {
 
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           <section aria-labelledby="h-types" className="rounded-2xl border border-line bg-surface p-5">
-            <h2 id="h-types" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><Video className="size-4 text-accent-ink" aria-hidden="true" />Meeting types</h2>
+            <h2 id="h-types" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><Video className="size-4 text-accent-ink" aria-hidden="true" />Meeting types<Link to="/app/meetings" className="ml-auto text-[13px] font-medium">Edit</Link></h2>
             <ul className="mt-3 grid gap-2">
               {host.eventTypes.map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 text-[14px]">
@@ -63,7 +48,7 @@ export function Dashboard() {
           </section>
 
           <section aria-labelledby="h-hours" className="rounded-2xl border border-line bg-surface p-5">
-            <h2 id="h-hours" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><Clock className="size-4 text-accent-ink" aria-hidden="true" />Your hours</h2>
+            <h2 id="h-hours" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><Clock className="size-4 text-accent-ink" aria-hidden="true" />Your hours<Link to="/app/hours" className="ml-auto text-[13px] font-medium">Edit</Link></h2>
             <ul className="mt-3 grid gap-1.5 text-[14px]">
               {[1, 2, 3, 4, 5, 6, 0].map((d) => {
                 const h = host.availability.weekly.filter((w) => w.weekday === d)
@@ -84,7 +69,6 @@ export function Dashboard() {
           <h2 id="h-bookings" className="mt-2 font-sans text-[16px] font-semibold">Bookings</h2>
           <p className="mt-1 text-sm text-muted-foreground">Share your link. When people book, their meetings show up here.</p>
         </section>
-      </main>
     </div>
   )
 }

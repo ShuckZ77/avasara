@@ -1,6 +1,6 @@
 // The one contract every screen uses for data. Adapters: LocalStore (now, in this browser),
 // SupabaseStore (Day 2+, real shared links), SQLite (P8 self-hosting). Screens never import an adapter.
-import type { HostAccount, PublicHost } from '@core/model.ts'
+import type { EventType, HostAccount, PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { LocalStore } from './local-store'
 
@@ -45,7 +45,21 @@ export interface DataStore {
   isHandleAvailable(handle: string): Promise<boolean>
   /** Wizard finish: link name, hours and first meeting in one step. Throws AvasaraError on a bad or taken name. */
   completeSetup(input: SetupInput): Promise<HostAccount>
+
+  // ---- Host editing (signed in; each returns the updated account) ----
+  /** Name, headline, place, time zone and link name. Changing the link name breaks the old link. */
+  saveProfile(input: ProfileInput): Promise<HostAccount>
+  /** Create (no id) or update a meeting type. */
+  saveEventType(input: EventTypeInput): Promise<HostAccount>
+  /** Deletes a meeting type, or pauses it if it already has bookings (history is kept). */
+  deleteEventType(id: string): Promise<HostAccount>
+  saveHours(weekly: WeeklyHours[]): Promise<HostAccount>
+  /** Days off: whole dates with no bookings (local dates in the host's time zone). */
+  setDaysOff(days: string[]): Promise<HostAccount>
 }
+
+export interface ProfileInput { name: string; headline?: string; place?: string; timeZone: string; handle: string }
+export type EventTypeInput = Omit<EventType, 'id' | 'hostId' | 'slug'> & { id?: string; slug?: string }
 
 let instance: DataStore | null = null
 
