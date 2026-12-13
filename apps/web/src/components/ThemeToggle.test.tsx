@@ -32,3 +32,22 @@ describe('ThemeToggle', () => {
     expect(localStorage.getItem('avasara-theme')).toBeNull()
   })
 })
+
+describe('ThemeToggle on phones', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    document.documentElement.classList.remove('dark')
+  })
+
+  it('the compact button cycles Light -> Dark -> System', () => {
+    render(<ThemeToggle />)
+    const btn = () => screen.getByRole('button', { name: /^Theme:/ })
+    expect(btn()).toHaveAccessibleName('Theme: System. Switch to Light')
+    fireEvent.click(btn())
+    expect(localStorage.getItem('avasara-theme')).toBe('light')
+    fireEvent.click(btn())
+    expect(document.documentElement).toHaveClass('dark')
+    fireEvent.click(btn())
+    expect(localStorage.getItem('avasara-theme')).toBeNull()
+  })
+})

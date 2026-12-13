@@ -9,7 +9,7 @@ export function SiteHeader({ children }: { children?: React.ReactNode }) {
         <Link to="/" className="text-ink no-underline" aria-label="Avasara home">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-1 sm:gap-3">
+        <nav className="flex items-center gap-1.5 sm:gap-3">
           {children}
           <ThemeToggle />
         </nav>

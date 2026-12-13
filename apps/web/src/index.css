@@ -59,12 +59,7 @@
   --radius-2xl: 1.25rem;
 
   /* Motion */
-  --animate-slot-in: slot-in 200ms ease-out;
   --animate-draw: draw 400ms 150ms ease-out forwards;
-  @keyframes slot-in {
-    from { opacity: 0; transform: translateX(8px); }
-    to { opacity: 1; transform: none; }
-  }
   @keyframes draw {
     to { stroke-dashoffset: 0; }
   }
@@ -137,6 +132,47 @@
   }
 }
 
+/* ---- Demo booking card (DemoCard) ---- */
+/* Highlight that glides between the five day columns. */
+.day-glider {
+  width: calc((100% - 4 * var(--gap)) / 5);
+  transform: translateX(calc(var(--i) * (100% + var(--gap))));
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Times enter from the side the guest moved toward, one after another. */
+.slot-in {
+  animation: slot-in-dir 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes slot-in-dir {
+  from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 10px)); }
+  to { opacity: 1; transform: none; }
+}
+/* Picked time: a small pop as the fill arrives. */
+.slot-picked {
+  animation: slot-pop 220ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes slot-pop {
+  0% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+/* Booking: a thin line sweeps the button instead of a spinner. */
+.book-progress {
+  transform-origin: left;
+  animation: book-progress 650ms ease-in-out both;
+}
+@keyframes book-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+/* Booked: one gold ring pulses out once. */
+.done-ring {
+  animation: done-ring 900ms 250ms ease-out both;
+}
+@keyframes done-ring {
+  from { opacity: 0.9; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.6); }
+}
+
 /* Waving flag strips (IndiaFlag). */
 .flag-slice {
   animation: flag-wave 1.6s ease-in-out infinite;
@@ -159,4 +195,6 @@
   .reveal, .enter { transform: none; }
   .lift:hover { transform: none; }
   .flag-slice { animation: none; }
+  .day-glider { transition: none; }
+  .slot-in, .slot-picked, .done-ring { animation: none; }
 }
