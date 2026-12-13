@@ -24,6 +24,8 @@ Light = **Dawn with royal accents**. Dark = **Royal dark**. Users pick Light / D
 | --success | #2F7A4F | #5CB884 | Confirmed (tint #E6F2EA / #1B2E22) |
 | --warning | #8A5A12 | #E0A84A | Waiting (tint #FBF0DC / #33270F) |
 
+Exception: the footer India flag uses national colours (#FF9933, #FFFFFF, #138808, chakra #000080); nowhere else.
+
 Key ratios: maroon on paper 10.75 · on-action on saffron 7.14 · dark ink on paper 16.03 · dark muted on surface 7.91 · on-action on gold 8.80 · dark line-strong on surface 3.37.
 v1.1 → v1.2: `saffron*` tokens renamed to `action*`; saffron-ink replaced by maroon `accent-ink`; rose removed (logo is now maroon); dark mode is Royal.
 

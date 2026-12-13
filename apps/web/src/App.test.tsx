@@ -30,5 +30,6 @@ describe('App routes', () => {
   it('footer links to the real GitHub repo', () => {
     renderAt('/')
     expect(screen.getByRole('link', { name: /Open source on GitHub/ })).toHaveAttribute('href', 'https://github.com/ShuckZ77/avasara')
+    expect(screen.getByRole('img', { name: 'Flag of India' })).toBeInTheDocument()
   })
 })
