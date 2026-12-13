@@ -41,3 +41,4 @@ Append new decisions at the bottom: date, decision, why. Never delete; mark supe
 | 2026-12-13 | Times grouped Morning/Afternoon/Evening, max 6 shown + "Show more" | Choice overload with 12+ buttons; proven local pattern (Practo) |
 | 2026-12-13 | Demo booking page /u/priya runs on sample data + localStorage until Supabase exists; banner says so | Lets anyone try the full guest flow now; honest about being a demo |
 | 2026-12-13 | Body/UI font Plus Jakarta Sans (replaces Poppins); minimum text size 12 px | Owner preferred it in a 5-font side-by-side; crisper and more compact than Poppins (Poppins was widest, I/l alike). No Devanagari, so Hindi pairs with Noto Sans Devanagari |
+| 2026-12-13 | Keep Morning/Afternoon/Evening tabs (not "Suggested + sectioned list") | Owner's choice after the competitor comparison; familiar pattern for Indian users (clinic/travel apps). Revisit with funnel data |
