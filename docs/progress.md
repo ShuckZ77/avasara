@@ -1,11 +1,11 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: Privacy Policy + Terms pages, footer links, consent lines at sign-in and booking
-- State: 107 unit + 20 e2e tests; everything needed before accounts is built locally
-- Next: Supabase adapter (owner creates the Supabase project), then Google sign-in + Calendar connector
-- Open problems: Node 22.13 locally (CI uses 22)
-- Agent used: Claude Code (Opus 5.5), 2026-12-13
+- Last task: guest Manage link, host Bookings, Privacy/Terms, security hardening (DB rules + CSP + CI), Dexie local DB with SQL-identical tables
+- State: full host + guest loop works in local mode (IndexedDB); 107 unit + 20 e2e tests green; live on GitHub Pages
+- Next: tracked links (?src=) + host Insights (local); then Supabase adapter + email sign-in, Google sign-in + Calendar connector
+- Waiting on owner: create private repo ShuckZ77/avasara-pm (PM workspace is committed locally in f:/Shipment/Avsara); create the Supabase project and share the Project URL; domain later
+- Agent used: Claude Code (Opus 5.5), 2026-12-14
 
 ## MVP showcase (days 0–8)
 - [ ] Day 0 — accounts and keys (human) — `setup/day-0-accounts.md`
