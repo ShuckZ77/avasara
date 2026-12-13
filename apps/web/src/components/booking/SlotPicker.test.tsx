@@ -50,4 +50,11 @@ describe('SlotPicker', () => {
     expect(afternoon).toHaveTextContent(/^Afternoon$/)
     expect(screen.getByRole('button', { name: /^Morning/ })).toHaveTextContent(/^Morning$/)
   })
+
+  it('says how many times are open in plain words, and updates on switch', () => {
+    render(<SlotPicker slots={SLOTS} timeZone={IST} picked={null} onPick={() => {}} />)
+    expect(screen.getByText('8 times open this morning')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Afternoon/ }))
+    expect(screen.getByText('2 times open this afternoon')).toBeInTheDocument()
+  })
 })

@@ -148,6 +148,22 @@
   transform: translateX(calc(var(--i) * (100% + var(--gap))));
   transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* Part-of-day highlight: glides with a small spring and changes its light on the way. */
+.part-glider {
+  width: calc((100% - 2 * var(--gap)) / 3);
+  transform: translateX(calc(var(--i) * (100% + var(--gap))));
+  transition:
+    transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 320ms ease,
+    border-color 320ms ease;
+}
+.count-in {
+  animation: count-in 220ms ease-out both;
+}
+@keyframes count-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
 /* Times enter from the side the guest moved toward, one after another. */
 .slot-in {
   animation: slot-in-dir 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -204,6 +220,7 @@
   .reveal, .enter { transform: none; }
   .lift:hover { transform: none; }
   .flag-slice { animation: none; }
-  .day-glider { transition: none; }
+  .day-glider, .part-glider { transition: none; }
+  .count-in { animation: none; }
   .slot-in, .slot-picked, .done-ring { animation: none; }
 }
