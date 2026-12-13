@@ -56,3 +56,5 @@ Append new decisions at the bottom: date, decision, why. Never delete; mark supe
 | 2026-12-13 | Google Sheet = mirror of the database, not the database; Sheets-only stays an optional self-host mode later | Sheets has no transactions (double bookings), tight quotas, high setup friction; mirror keeps the "your data in your Google" promise |
 | 2026-12-13 | Instance admin: hosted = secrets in server settings; self-hosted = first account becomes admin | Never expose secrets in pages; standard pattern (WordPress, Ghost, Cal.com) |
 | 2026-12-13 | Lite link: evaluate with a one-pager before building | It changes the product's front door |
+| 2026-12-13 | Local mode on Dexie (IndexedDB, ~30 KB), tables identical to the SQL schema; JSON fallback; PGlite only in tests to verify the SQL | Owner approved; real tables, indexes, versioned schema, transactions; PGlite (~5.5 MB) too heavy for users |
+| 2026-12-13 | Database page at #/db (local data only) | Owner wanted to see tables, schemas and rows |

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useRef } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { track } from '@/lib/analytics'
 // Each page is its own chunk: a guest opening a booking link downloads only the booking page.
@@ -8,6 +8,7 @@ const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default:
 const BookingPage = lazy(() => import('@/pages/BookingPage').then((m) => ({ default: m.BookingPage })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((m) => ({ default: m.NotFound })))
 const Setup = lazy(() => import('@/pages/host/Setup').then((m) => ({ default: m.Setup })))
+const Database = lazy(() => import('@/pages/Database').then((m) => ({ default: m.Database })))
 const Stats = lazy(() => import('@/pages/Stats').then((m) => ({ default: m.Stats })))
 
 /** Start each new page at the top, unless the link asks to scroll to a section. */
@@ -19,15 +20,19 @@ function ScrollToTop() {
   return null
 }
 
-const KNOWN = ['/', '/login', '/app', '/setup', '/stats']
+const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db']
 /** Route pattern only: never the handle or anything a person typed. */
 const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : '404')
 
 function PageViews() {
-  const { pathname } = useLocation()
+  const { key, pathname } = useLocation()
+  const last = useRef<string | null>(null)
   useEffect(() => {
+    // One event per navigation, even when React runs effects twice in development.
+    if (last.current === key) return
+    last.current = key
     track('page_viewed', { path: routePattern(pathname) })
-  }, [pathname])
+  }, [key, pathname])
   return null
 }
 
@@ -45,6 +50,7 @@ export function App() {
         <Route path="/setup" element={<Setup />} />
         <Route path="/u/:handle" element={<BookingPage />} />
         <Route path="/stats" element={<Stats />} />
+        <Route path="/db" element={<Database />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>

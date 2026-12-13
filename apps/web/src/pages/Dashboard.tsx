@@ -129,7 +129,7 @@ function LinkCard({ host }: { host: HostAccount }) {
       {local && (
         <p className="mt-4 flex items-start gap-2 text-[13px] text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
-          Local mode: this link works in this browser only. Once accounts are connected, it works for everyone.
+          <span>Local mode: this link works in this browser only. Once accounts are connected, it works for everyone. <Link to="/db" className="font-medium">See the local database</Link></span>
         </p>
       )}
     </section>

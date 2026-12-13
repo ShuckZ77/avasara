@@ -2,12 +2,15 @@
 
 Supabase Postgres. Migrations in `supabase/migrations/`, applied with `supabase db push`. From P8, Drizzle ORM keeps one schema for Postgres and SQLite.
 
+## Schema
+The master definition is `supabase/migrations/0001_init.sql`: tables, checks, the `bookings_no_overlap` exclusion constraint and row-level security. `supabase/migrations/schema.test.ts` runs it in real Postgres (PGlite, developer-only) and checks the double-booking guard, link-name rules and RLS for guests and hosts.
+
 ## Stores (adapters)
 Every screen talks to one contract, `DataStore` (`apps/web/src/data/store.ts`); screens never import an adapter.
 
 | Adapter | When | Notes |
 | --- | --- | --- |
-| `LocalStore` (`data/local-store.ts`) | Now (default) | Whole model in this browser (`localStorage` key `avasara-db`), seeded with the sample host. Same rules as the server, including the booking re-check (`core/booking.ts`). Not shared between devices, so links only work in this browser. |
+| `LocalStore` (`data/local-store.ts`) | Now (default) | Whole model in this browser: **IndexedDB via Dexie** (`data/backend.ts`, database `avasara`), with a localStorage JSON fallback where IndexedDB is missing. Tables and columns are identical to the SQL (`data/rows.ts`). Bookings are re-checked and written in one transaction (no double booking across tabs). Guest link tokens stored only as SHA-256 hashes. Seeded with the sample host. See it at `#/db`. |
 | `SupabaseStore` | Day 2+ (`VITE_DATA_STORE=supabase`) | Real shared links; free slots from the `slots` function, bookings via the `book` function. |
 | SQLite (Drizzle) | P8 Docker | One schema for Postgres and SQLite. |
 

@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: host sign-in (local) + 3-step setup wizard + Home with link/copy/WhatsApp; e2e host journey
-- State: 86 unit + 11 e2e tests; a host can create a working link and a guest can book it (this browser only)
-- Next: 1b host pages to edit meeting types, hours, profile; then bookings list + cancel
+- Last task: SQL schema 0001_init (RLS, no-overlap) tested in PGlite; Dexie local DB with SQL-identical tables; #/db page; fixed StrictMode remount bug
+- State: 93 unit + 12 e2e tests; local data in IndexedDB; Supabase adapter can reuse rows.ts + the migration
+- Next: security review; then host editing pages (1b) or Supabase adapter
 - Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13
 

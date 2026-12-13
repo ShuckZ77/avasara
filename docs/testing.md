@@ -11,6 +11,8 @@
 - **End-to-end (Playwright), now running:** `e2e/booking.spec.ts`, run with `pnpm e2e` locally and in CI on every push. Phone (Pixel 7) and desktop sizes, installed Chrome (`channel: chrome`), against the production build under `/avasara/`; fails on any console error. Covers landing + demo card, a full booking on /u/priya, dark mode remembered, unknown links.
 - **End-to-end later (with Supabase)**: open a test host's page, pick the first free slot, fill the form, confirm, see the confirmation screen. Runs against a dedicated test Supabase project with a stubbed Google layer (`GOOGLE_FAKE=1` makes `_shared/google.ts` return fixed busy times and a fake event id). Never call real Google in CI.
 
+- **Database schema** (`supabase/migrations/schema.test.ts`): the real migration SQL in PGlite (Postgres in WebAssembly, dev-only): tables + RLS on, link-name rules, no-overlap constraint, guest/host access.
+- **StrictMode in component tests**: booking page tests render inside `<StrictMode>` like the app, which catches mount/unmount bugs.
 - **Bundle budget** (`pnpm check:bundle`, in CI): gzip size of the shared entry chunk ≤ 100 KB and each page chunk ≤ 40 KB. Every page is its own lazy chunk.
 
 ## Manual (you, per task)

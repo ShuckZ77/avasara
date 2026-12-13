@@ -1,9 +1,12 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
+// Lazy pages and the store load asynchronously; give findBy* a little more room on busy machines.
+configure({ asyncUtilTimeout: 4000 })
 afterEach(() => cleanup())
 
+if (typeof window !== 'undefined') {
 // jsdom has no matchMedia; sonner uses it to follow the system theme.
 // https://developer.mozilla.org/docs/Web/API/Window/matchMedia
 if (!window.matchMedia) {
@@ -23,3 +26,4 @@ if (!window.matchMedia) {
 // jsdom does not implement scrolling.
 window.scrollTo = () => {}
 Element.prototype.scrollIntoView = () => {}
+}

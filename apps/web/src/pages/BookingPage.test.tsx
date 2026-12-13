@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LocalStore } from '@/data/local-store'
@@ -9,12 +10,15 @@ import { BookingPage } from './BookingPage'
 const NOW = new Date('2027-01-04T02:30:00Z')
 
 function renderAt(path = '/u/priya') {
+  // StrictMode like the real app (main.tsx): it mounts, unmounts and remounts, which catches stale-flag bugs.
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/u/:handle" element={<BookingPage now={NOW} />} />
-      </Routes>
-    </MemoryRouter>,
+    <StrictMode>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/u/:handle" element={<BookingPage now={NOW} />} />
+        </Routes>
+      </MemoryRouter>
+    </StrictMode>,
   )
 }
 

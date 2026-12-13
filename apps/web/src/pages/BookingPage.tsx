@@ -90,7 +90,11 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const alive = useRef(true)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => () => { alive.current = false }, [])
+  // Set on every mount (React may mount, unmount and remount; a cleanup-only flag would stay false).
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
   // Each step change moves focus to its heading, so screen readers and keyboards follow the flow.
   const firstStep = useRef(true)
   useEffect(() => {

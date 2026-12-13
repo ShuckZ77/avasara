@@ -51,7 +51,11 @@ let instance: DataStore | null = null
 
 /** Picks the adapter from config. VITE_DATA_STORE=supabase arrives with Day 2; local is the default. */
 export function getStore(): DataStore {
-  if (!instance) instance = new LocalStore()
+  if (!instance) {
+    instance = new LocalStore()
+    // Development only: inspect the store from the browser console (window.__avasara.store).
+    if (import.meta.env.DEV) (window as unknown as { __avasara: object }).__avasara = { store: instance }
+  }
   return instance
 }
 

@@ -21,7 +21,7 @@ export default defineConfig({
     environment: 'jsdom',
     // Web app tests + the shared booking core (supabase/functions/_shared/core).
     dir: '../..',
-    include: ['apps/web/src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/core/**/*.test.ts'],
+    include: ['apps/web/src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/core/**/*.test.ts', 'supabase/migrations/**/*.test.ts'],
     setupFiles: [path.resolve(import.meta.dirname, './src/test/setup.ts')],
     css: true,
   },
