@@ -16,6 +16,16 @@
 - Hosted showcase: https://shuckz77.github.io/avasara/
 - Self-host: `docs/setup/` (Docker guide arrives in P8)
 
+## Run it locally
+Needs Node 20+ and pnpm (`npm i -g pnpm`).
+
+```bash
+pnpm install
+pnpm dev     # http://localhost:5173/avasara/
+pnpm test    # unit tests (Vitest)
+pnpm build   # production build in apps/web/dist
+```
+
 ## For contributors and AI agents
 Start with `AGENTS.md`, then `docs/README.md`.
 
