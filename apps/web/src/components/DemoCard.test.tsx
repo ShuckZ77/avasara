@@ -48,4 +48,18 @@ describe('DemoCard', () => {
     expect(screen.getByText(/for Priya in India/)).toBeInTheDocument()
     expect(screen.getByText(/Eastern Standard Time/)).toBeInTheDocument()
   })
+
+  it('moves focus into the confirmation and back to the times; hides the card behind it', () => {
+    vi.useFakeTimers()
+    const { container } = render(<DemoCard now={NOW} timeZone={IST} />)
+    fireEvent.click(screen.getByRole('button', { name: /Next available/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Book 10:00/i }))
+    act(() => vi.advanceTimersByTime(700))
+    expect(screen.getByRole('heading', { name: "You're booked" })).toHaveFocus()
+    expect(container.querySelector('[inert]')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Book another time' }))
+    expect(document.activeElement?.closest('[aria-label$=" times"]')).not.toBeNull()
+    expect(container.querySelector('[inert]')).toBeNull()
+  })
 })

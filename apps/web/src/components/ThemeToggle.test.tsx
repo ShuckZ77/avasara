@@ -10,17 +10,17 @@ describe('ThemeToggle', () => {
 
   it('defaults to System', () => {
     render(<ThemeToggle />)
-    expect(screen.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('switches to dark, remembers it, and back to light', () => {
     render(<ThemeToggle />)
-    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
     expect(document.documentElement).toHaveClass('dark')
     expect(localStorage.getItem('avasara-theme')).toBe('dark')
-    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Light' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }))
     expect(document.documentElement).not.toHaveClass('dark')
     expect(localStorage.getItem('avasara-theme')).toBe('light')
   })
@@ -28,7 +28,7 @@ describe('ThemeToggle', () => {
   it('System clears the saved choice', () => {
     localStorage.setItem('avasara-theme', 'dark')
     render(<ThemeToggle />)
-    fireEvent.click(screen.getByRole('radio', { name: 'System' }))
+    fireEvent.click(screen.getByRole('button', { name: 'System' }))
     expect(localStorage.getItem('avasara-theme')).toBeNull()
   })
 })

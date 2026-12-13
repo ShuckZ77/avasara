@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, CalendarClock } from 'lucide-react'
 import { toZoned } from '@core/tz.ts'
 import type { TimeRange } from '@core/types.ts'
@@ -34,6 +34,20 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
   const [pick, setPick] = useState<Date | null>(null)
   const [phase, setPhase] = useState<Phase>('pick')
   const dayRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const timer = useRef<number | undefined>(undefined)
+  const doneHeading = useRef<HTMLHeadingElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const returnFocus = useRef(false)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  // Move focus with the flow: into the confirmation, and back to the times after "Book another".
+  useEffect(() => {
+    if (phase === 'done') doneHeading.current?.focus()
+    if (phase === 'pick' && returnFocus.current) {
+      returnFocus.current = false
+      body.current?.querySelector<HTMLButtonElement>('[aria-label$=" times"] button')?.focus()
+    }
+  }, [phase])
 
   const fmtTime = useMemo(() => timeFormatter(tz), [tz])
   const fmtHostTime = useMemo(() => timeFormatter(HOST.timeZone), [])
@@ -51,7 +65,8 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
   )
 
   const firstOpen = days.findIndex((d) => d.slots.length > 0)
-  const active = dayIdx ?? Math.max(firstOpen, 0)
+  // A chosen day that is now fully booked falls back to the first open day (keeps keyboard access).
+  const active = dayIdx !== null && days[dayIdx]?.slots.length ? dayIdx : Math.max(firstOpen, 0)
   const day = days[active]
   const nextAvailable = firstOpen >= 0 ? { idx: firstOpen, at: days[firstOpen].slots[0] } : null
   const zone = zoneLongName(tz, now)
@@ -81,12 +96,13 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
     if (!pick) return
     setPhase('booking')
     // Short pause so the "booking" state is visible; the real page waits for the server here.
-    window.setTimeout(() => setPhase('done'), 650)
+    timer.current = window.setTimeout(() => setPhase('done'), 650)
   }
 
   function again() {
     if (pick) setBooked((b) => [...b, { start: pick, end: new Date(pick.getTime() + 30 * 60_000) }])
     setPick(null)
+    returnFocus.current = true
     setPhase('pick')
   }
 
@@ -99,6 +115,8 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
         className,
       )}
     >
+      {/* Everything under the confirmation is inert while it shows. */}
+      <div ref={body} inert={phase === 'done'}>
       {/* Host */}
       <div className="flex items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-action-tint font-semibold">{HOST.initials}</span>
@@ -175,6 +193,8 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
         )}
       </p>
 
+      </div>
+
       {/* Confirmation */}
       <div
         aria-live="polite"
@@ -198,7 +218,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
                 />
               </svg>
             </div>
-            <h3 className="text-2xl">You're booked</h3>
+            <h3 ref={doneHeading} tabIndex={-1} className="text-2xl outline-none">You're booked</h3>
             <p className="mt-1.5 text-ink">{day.long} · {fmtTime.format(pick)}</p>
             <p className="mt-1 mb-5 text-sm text-muted-foreground">
               with Priya Sharma{!sameZone && <> ({fmtHostTime.format(pick)} her time)</>}. An invite is on its way.

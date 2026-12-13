@@ -13,10 +13,6 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -43,6 +39,10 @@ jobs:
   deploy:
     if: github.event_name != 'pull_request'
     needs: build
+    # Only deploys queue behind each other; PR builds never cancel or block a deploy.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment:
       name: github-pages

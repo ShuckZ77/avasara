@@ -41,17 +41,30 @@ export function setThemePref(pref: ThemePref): void {
 
 function subscribe(cb: () => void) {
   listeners.add(cb)
-  // When following the system, react to the device switching light/dark.
-  const mq = media()
-  const onChange = () => {
-    if (getThemePref() === 'system') applyTheme('system')
-    cb()
-  }
-  mq.addEventListener('change', onChange)
   return () => {
     listeners.delete(cb)
-    mq.removeEventListener('change', onChange)
   }
+}
+
+let started = false
+/**
+ * Call once at startup (main.tsx). Keeps the page in sync on every route, even without a ThemeToggle:
+ * follows the device when the choice is System, and follows other tabs that change the choice.
+ */
+export function startThemeSync(): void {
+  if (started) return
+  started = true
+  applyTheme()
+  media().addEventListener('change', () => {
+    if (getThemePref() === 'system') applyTheme('system')
+    listeners.forEach((l) => l())
+  })
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) {
+      applyTheme()
+      listeners.forEach((l) => l())
+    }
+  })
 }
 
 /** Current preference and whether dark is showing. */

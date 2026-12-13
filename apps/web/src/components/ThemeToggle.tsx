@@ -25,15 +25,14 @@ export function ThemeToggle({ className }: { className?: string }) {
       >
         <current.Icon className="size-4" strokeWidth={1.5} />
       </button>
-      <div role="radiogroup" aria-label="Colour theme" className={cn('hidden rounded-[10px] border border-line-strong p-0.5 sm:inline-flex', className)}>
+      <div role="group" aria-label="Colour theme" className={cn('hidden rounded-[10px] border border-line-strong p-0.5 sm:inline-flex', className)}>
         {options.map(({ value, label, Icon }) => {
           const on = pref === value
           return (
             <button
               key={value}
               type="button"
-              role="radio"
-              aria-checked={on}
+              aria-pressed={on}
               aria-label={label}
               title={label}
               onClick={() => setThemePref(value)}

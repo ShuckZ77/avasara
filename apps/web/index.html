@@ -11,7 +11,8 @@
       // Keep in sync with src/lib/theme.ts.
       (function () {
         try {
-          var pref = localStorage.getItem("avasara-theme") || "system";
+          var saved = localStorage.getItem("avasara-theme");
+          var pref = saved === "light" || saved === "dark" ? saved : "system";
           var dark = pref === "dark" || (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.classList.toggle("dark", dark);
           document.querySelector('meta[name="theme-color"]').content = dark ? "#16100F" : "#FFF8EE";
