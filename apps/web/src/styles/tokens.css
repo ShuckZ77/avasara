@@ -1,0 +1,46 @@
+/* Dawn design tokens v1.1 — source of truth: docs/design.md (contrast-checked 4 Dec 2026).
+   Do not add colours here without updating docs/design.md. */
+:root {
+  color-scheme: light;
+  --paper: #FFF8EE;
+  --surface: #FFFFFF;
+  --ink: #2A1A10;
+  --muted: #6E5A4A;
+  --line: #F1D9B8;
+  --line-strong: #9C7F64;
+  --saffron: #FF8A3D;
+  --saffron-tint: #FFE8D6;
+  --saffron-ink: #C2410C;
+  --rose: #E0457B;
+  --danger: #B8325F;
+  --danger-tint: #FBE6EC;
+  --success: #2F7A4F;
+  --success-tint: #E6F2EA;
+  --warning: #8A5A12;
+  --warning-tint: #FBF0DC;
+  /* Text on saffron: light-mode ink in BOTH modes (design-board .btn.acc / .slot.sel). */
+  --on-saffron: #2A1A10;
+}
+
+/* Dark mode follows the device setting. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #17110C;
+    --surface: #221A14;
+    --ink: #F6EBDD;
+    --muted: #B9A693;
+    --line: #3A2C21;
+    --line-strong: #8A735E;
+    --saffron: #FF9A55;
+    --saffron-tint: #3A2516;
+    --saffron-ink: #FFB27A;
+    --rose: #F0628F;
+    --danger: #F0628F;
+    --danger-tint: #3A1A24;
+    --success: #5CB884;
+    --success-tint: #1B2E22;
+    --warning: #E0A84A;
+    --warning-tint: #33270F;
+  }
+}

@@ -14,6 +14,7 @@ Feel: a well-made paper planner. Warm cream, dark ink, one saffron action per sc
 | --saffron | #FF8A3D | #FF9A55 | Fill for the one action and the selected slot. Text on it is always ink, never white (white = 2.35:1, fails) |
 | --saffron-tint | #FFE8D6 | #3A2516 | Selected nav item, highlights |
 | --saffron-ink | #C2410C | #FFB27A | Links, focus ring (4.91:1 on paper) |
+| --on-saffron | #2A1A10 | #2A1A10 | Text on saffron, both modes (dark-mode ink is cream and fails on saffron) |
 | --rose | #E0457B | #F0628F | Logo gradient end only |
 | --danger | #B8325F | #F0628F | Cancel, errors (tint #FBE6EC) |
 | --success | #2F7A4F | #5CB884 | Confirmed (tint #E6F2EA) |

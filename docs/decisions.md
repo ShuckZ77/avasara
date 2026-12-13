@@ -25,3 +25,8 @@ Append new decisions at the bottom: date, decision, why. Never delete; mark supe
 | 2026-12-04 | Lean tests: Vitest core + 1 Playwright booking test in CI | Catch time-zone and double-booking regressions |
 | 2026-12-04 | Hallmark (nutlope/hallmark) as optional design auditor and landing-page generator, not for app screens | Anti-AI-look checks; outputs HTML not React |
 | 2026-12-04 | Dawn tokens v1.1 after a WCAG contrast check: ink (not white) text on saffron; new saffron-ink for links and focus; line-strong for input borders; darker warning; danger replaces rose for destructive actions | First mockup's white-on-saffron was 2.35:1 and failed; see `docs/design-board.html` |
+| 2026-12-13 | pnpm workspace: root `package.json` + `apps/web`; root scripts forward to the web app | Matches the folder map in AGENTS.md; room for `supabase/` and later packages |
+| 2026-12-13 | Dark mode follows `prefers-color-scheme` only (no `.dark` class, no `next-themes`) | Design board: "follows the phone's setting; no toggle in v1"; one fewer dependency |
+| 2026-12-13 | New alias token `--on-saffron` = `#2A1A10` in both modes | Dark-mode ink is cream and gives 1.78:1 on saffron; the board hard-codes #2A1A10 on saffron (7.98:1 in dark). Not a new colour |
+| 2026-12-13 | shadcn/ui (radix-nova) themed onto Dawn: rings and backdrop blur replaced with 1 px borders, 2 px saffron-ink focus outline, 40% disabled, toast via `sonner` (shadcn's current toast) | design.md rules: borders not shadows, no glass blur |
+| 2026-12-13 | jsdom pinned to ^26 for tests | jsdom 31 needs Node ≥22.22; local machine has 22.13 |
