@@ -9,18 +9,18 @@ Avasara is an open-source (MIT) booking app: hosts sign in with Google, share a 
 - Front end: React + Vite + TypeScript (strict) + Tailwind + shadcn/ui, deployed to GitHub Pages, `HashRouter`.
 - Back end: Supabase (Auth with Google, Postgres with row-level security, Edge Functions in Deno).
 - Shared core: `supabase/functions/_shared/core/` — pure TypeScript, zero dependencies, explicit `.ts` import extensions, so the web app, Deno functions, tests and the later Node/Docker build can all import it.
-- Tests: Vitest (unit), Playwright (one end-to-end booking test). CI: GitHub Actions.
+- Tests: Vitest (unit, web + core), Playwright (end-to-end, phone + desktop). CI: GitHub Actions runs both before every deploy.
 
 ## Folder map
 ```
-apps/web/                     React app (pages, components, hooks)
+apps/web/                     React app: src/pages, src/components/{booking,landing,layout,brand,ui}, src/lib, src/styles
 apps/web/src/lib/supabase.ts  Supabase client (anon key only)
 supabase/migrations/          SQL migrations (tables, RLS policies)
 supabase/functions/<name>/    Edge functions: save-google-token, slots, book
 supabase/functions/_shared/   core/ (slot engine, booking rules), google.ts, crypto.ts, log.ts, errors.ts
 docs/                         living docs (index: docs/README.md)
 docs/tasks/                   one file per build step
-e2e/                          Playwright test
+e2e/                          Playwright tests (pnpm e2e; installed Chrome)
 ```
 
 ## Commands
@@ -32,11 +32,12 @@ e2e/                          Playwright test
 2. Every table has row-level security. Guests never write tables directly; only edge functions (service role) create bookings.
 3. Store every time in UTC (`timestamptz`). Convert to a time zone only for display, using the core time helpers.
 4. Availability always comes from the slot engine. AI never invents times.
-5. Use Dawn design tokens only (`docs/design.md`). No new colours, no emoji icons, no gradients except the logo.
+5. Use the design tokens only (`docs/design.md`: Dawn light + Royal dark). No new colours, no emoji icons, no gradients except the logo. Text never below 12 px.
 6. No new dependency without asking the human first.
 7. Every external API call has a comment linking the official doc page. If unsure how an API behaves, say so and link the doc; never guess.
 8. Errors use AVA- codes from `docs/errors.md`; add new codes there in the same change.
 9. Logs are JSON with a `requestId`; never log tokens, emails in full, or phone numbers.
+10. Analytics: only events and properties listed in `docs/modules/analytics.md`; never names, emails, phones, notes or exact times.
 
 ## How to work (token-light)
 - One task per session. Reply first with a plan of 5 lines or fewer and wait for "OK".

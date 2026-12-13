@@ -1,4 +1,4 @@
-import { LogoMark } from '@/components/Logo'
+import { LogoMark } from '@/components/brand/Logo'
 
 /** A generic chat thread showing a booking link being shared. No third-party branding. */
 export function ChatMockup() {

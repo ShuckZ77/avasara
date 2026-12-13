@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
-import { Logo } from '@/components/Logo'
-import { ThemeToggle } from '@/components/ThemeToggle'
+import { Logo } from '@/components/brand/Logo'
+import { ThemeToggle } from '@/components/layout/ThemeToggle'
 
 export function SiteHeader({ children }: { children?: React.ReactNode }) {
   return (

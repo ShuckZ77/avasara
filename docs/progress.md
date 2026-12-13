@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: Playwright e2e (8 tests, phone + desktop) in CI; compact booking page on phones; footer without Made in India
-- State: 63 unit + 8 e2e tests; guest flow works end to end locally on sample data
-- Next: day-0 accounts + day-02 (Google sign-in, tokens) = biggest open risk; then swap sample data for Supabase
+- Last task: privacy-first analytics + #/stats funnel; components grouped (booking/landing/layout/brand); README, AGENTS, docs index refreshed
+- State: 71 unit + 9 e2e tests, lint clean; guest flow + analytics work locally on sample data
+- Next: day-0 accounts (human, guided) then day-02 Google sign-in; send analytics to a Supabase events table
 - Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13
 

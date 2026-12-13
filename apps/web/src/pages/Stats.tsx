@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Download, Info, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { SiteFooter } from '@/components/SiteFooter'
-import { SiteHeader } from '@/components/SiteHeader'
+import { SiteFooter } from '@/components/layout/SiteFooter'
+import { SiteHeader } from '@/components/layout/SiteHeader'
 import { bookingFunnel, clearEvents, eventCounts, readEvents } from '@/lib/analytics'
 
 const pct = (n: number) => `${Math.round(n * 100)}%`

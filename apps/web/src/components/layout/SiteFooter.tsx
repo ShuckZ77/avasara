@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
-import { GitHubMark } from '@/components/GitHubMark'
-import { IndiaFlag } from '@/components/IndiaFlag'
-import { Logo } from '@/components/Logo'
+import { GitHubMark } from '@/components/brand/GitHubMark'
+import { IndiaFlag } from '@/components/brand/IndiaFlag'
+import { Logo } from '@/components/brand/Logo'
 
 const REPO = 'https://github.com/ShuckZ77/avasara'
 

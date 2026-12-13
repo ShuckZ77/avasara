@@ -1,7 +1,7 @@
 import { CalendarDays, Clock, Link2, Settings } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { SiteHeader } from '@/components/SiteHeader'
+import { SiteHeader } from '@/components/layout/SiteHeader'
 
 const nav = [
   { label: 'Bookings', icon: CalendarDays, on: true },
