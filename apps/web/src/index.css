@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./styles/tokens.css";
+@import "./styles/fonts.css";
 
 /* Dark mode is a class on <html>, chosen by the theme switcher (Light / Dark / System). */
 @custom-variant dark (&:where(.dark, .dark *));

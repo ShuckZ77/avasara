@@ -37,6 +37,7 @@ Rules: ~70% paper/surface, ~20% ink, <10% action colour, gold only as thin accen
 
 ## Type
 - Fraunces 600: page titles and event names only.
+- Fonts are self-hosted (`apps/web/src/styles/fonts/`, OFL), never loaded from Google: no visitor data goes to third parties.
 - Plus Jakarta Sans: everything else (UI and body); body 15–16 px, labels 13 px, never below 12 px; +0.01em tracking under 14 px. Hindi: Noto Sans Devanagari (Jakarta has no Devanagari).
 - Font smoothing: platform default in light mode; grayscale (thin) only in dark mode.
 - Fluid sizes: `.text-display` (40–76 px), `.text-section` (28–44 px), `.text-lede` (16–19 px) via clamp().

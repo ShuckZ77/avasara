@@ -50,7 +50,8 @@ export function App() {
         <Route path="/setup" element={<Setup />} />
         <Route path="/u/:handle" element={<BookingPage />} />
         <Route path="/stats" element={<Stats />} />
-        <Route path="/db" element={<Database />} />
+        {/* Developer tool: shows raw local data (guest details), so never in production builds. */}
+        {import.meta.env.DEV && <Route path="/db" element={<Database />} />}
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>

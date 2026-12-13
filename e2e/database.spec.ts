@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('two tabs book the same time: one wins, the other is told; the Database page shows it', async ({ context, isMobile }) => {
+test('two tabs book the same time: one wins, the other is told; data is stored safely', async ({ context, isMobile }) => {
   test.skip(isMobile, 'one run is enough; desktop only')
   const a = await context.newPage()
   const b = await context.newPage()
@@ -20,14 +20,11 @@ test('two tabs book the same time: one wins, the other is told; the Database pag
   await b.getByRole('button', { name: 'Confirm booking' }).click()
   await expect(b.getByRole('alert')).toContainText('Someone just took that time')
 
-  // The Database page lists exactly one booking for that time, with a hashed token.
+  // Production builds don't include the Database page (it would expose guests' details on shared devices).
   await a.goto('#/db')
-  await expect(a.getByText('IndexedDB (Dexie)')).toBeVisible()
-  await a.getByRole('button', { name: /^bookings/ }).click()
-  const rows = a.locator('tbody tr')
-  await expect(rows).toHaveCount(1)
-  await expect(rows.first()).toContainText('rahul@example.com')
-  await expect(rows.first()).toContainText('confirmed')
+  await expect(a.getByRole('heading', { name: 'This page does not exist' })).toBeVisible()
+
+  // IndexedDB holds exactly one booking for that time, with only a hash of the guest's link token.
   const stored = await a.evaluate(async () => {
     const req = indexedDB.open('avasara')
     const db: IDBDatabase = await new Promise((res) => { req.onsuccess = () => res(req.result) })
@@ -35,7 +32,9 @@ test('two tabs book the same time: one wins, the other is told; the Database pag
       const r = db.transaction('bookings').objectStore('bookings').getAll()
       r.onsuccess = () => res(r.result)
     })
-    return all[0]
+    return all
   })
-  expect(String(stored.manage_token_hash)).toMatch(/^[0-9a-f]{64}$/)
+  expect(stored).toHaveLength(1)
+  expect(stored[0].guest_email).toBe('rahul@example.com')
+  expect(String(stored[0].manage_token_hash)).toMatch(/^[0-9a-f]{64}$/)
 })

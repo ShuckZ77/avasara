@@ -77,7 +77,7 @@ function sessionId(): string {
   try {
     let id = sessionStorage.getItem('avasara-session')
     if (!id) {
-      id = Math.random().toString(36).slice(2, 10)
+      id = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('')
       sessionStorage.setItem('avasara-session', id)
     }
     return id

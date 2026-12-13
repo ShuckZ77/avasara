@@ -113,7 +113,7 @@ function SetupForm({ host }: { host: HostAccount }) {
               <div className="mt-6 grid gap-5">
                 <div>
                   <label htmlFor="s-name" className="mb-1.5 block text-[14px] font-medium">Your name</label>
-                  <Input id="s-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Anita Rao" />
+                  <Input id="s-name" maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Anita Rao" />
                 </div>
                 <div>
                   <label htmlFor="s-handle" className="mb-1.5 block text-[14px] font-medium">Link name</label>
@@ -121,6 +121,7 @@ function SetupForm({ host }: { host: HostAccount }) {
                     <span className="truncate pl-3 text-[14px] text-muted-foreground">…/u/</span>
                     <input
                       id="s-handle"
+                      maxLength={30}
                       value={handle}
                       onChange={(e) => setTypedHandle(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
                       aria-describedby="s-handle-msg"
@@ -172,7 +173,7 @@ function SetupForm({ host }: { host: HostAccount }) {
               <div className="mt-6 grid gap-5">
                 <div>
                   <label htmlFor="s-title" className="mb-1.5 block text-[14px] font-medium">Meeting name</label>
-                  <Input id="s-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Intro call" />
+                  <Input id="s-title" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Intro call" />
                 </div>
                 <fieldset>
                   <legend className="mb-2 text-[14px] font-medium">Length</legend>

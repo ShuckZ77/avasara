@@ -3,7 +3,22 @@
 // official doc page for it. If it ever breaks, the .ics download still works.
 
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (c) => `\\${c}`)
+// RFC 5545 text: escape backslash, ; and , ; any line break becomes \n; other control characters are dropped.
+// eslint-disable-next-line no-control-regex
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r\n?|\n/g, '\\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').replace(/[,;]/g, (c) => `\\${c}`)
+/** Fold lines longer than 75 octets (RFC 5545 3.1). */
+const fold = (line: string) => {
+  const bytes = new TextEncoder().encode(line)
+  if (bytes.length <= 75) return line
+  const out: string[] = []
+  let cur = ''
+  for (const ch of line) {
+    if (new TextEncoder().encode(cur + ch).length > (out.length ? 74 : 75)) { out.push(cur); cur = '' }
+    cur += ch
+  }
+  out.push(cur)
+  return out.join('\r\n ')
+}
 
 export interface CalendarEvent {
   uid: string
@@ -29,7 +44,7 @@ export function icsFile(e: CalendarEvent): string {
     'END:VEVENT',
     'END:VCALENDAR',
     '',
-  ].join('\r\n')
+  ].map(fold).join('\r\n')
 }
 
 export function googleCalendarUrl(e: CalendarEvent): string {
