@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: security fixes (DB rules + client/CI) and 1b host editing (Meetings, Hours + days off, Profile + link change)
-- State: 105 unit + 14 e2e tests; host area with menu; CSP + self-hosted fonts live
-- Next: bookings list on Home (+ cancel), then guest manage booking link, Privacy/Terms, Supabase adapter
+- Last task: host Bookings page (upcoming/past/cancelled, contact + WhatsApp, cancel) + Home preview; today marker on day strip
+- State: 106 unit + 16 e2e tests; full host loop works locally (setup, edit, see and cancel bookings)
+- Next: guest Manage booking link (reschedule/cancel), Privacy/Terms, Supabase adapter
 - Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13
 

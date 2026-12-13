@@ -129,3 +129,26 @@ describe('host editing (local mode)', () => {
     await expect(store().saveHours([{ weekday: 1, start: '09:00', end: '10:00' }])).rejects.toMatchObject({ code: 'AVA-1001' })
   })
 })
+
+describe('host bookings (local mode)', () => {
+  it('lists the host\'s own bookings; cancelling frees the time; other hosts\' bookings are not visible', async () => {
+    const s = store()
+    await s.signIn()
+    await s.completeSetup(setup)
+    const day = { from: new Date('2027-01-03T18:30:00Z'), to: new Date('2027-01-04T18:30:00Z') }
+    const [slot] = await s.getFreeSlots({ handle: 'anita', eventSlug: 'maths-tuition', ...day })
+    await s.createBooking({ handle: 'anita', eventSlug: 'maths-tuition', start: slot, guest: { name: 'Rahul Verma', email: 'rahul@example.com', phone: '+91 98765 43210', notes: 'Algebra' } })
+    // A booking for the sample host (someone else) must not appear.
+    const [p] = await s.getFreeSlots({ handle: 'priya', eventSlug: 'intro', ...day })
+    await s.createBooking({ handle: 'priya', eventSlug: 'intro', start: p, guest: { name: 'Asha', email: 'asha@example.com' } })
+
+    const list = await s.listMyBookings()
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ eventTitle: 'Maths tuition', guestName: 'Rahul Verma', guestPhone: '+91 98765 43210', notes: 'Algebra', status: 'confirmed' })
+
+    await s.cancelBooking(list[0].id)
+    expect((await s.listMyBookings())[0].status).toBe('cancelled')
+    expect(await s.getFreeSlots({ handle: 'anita', eventSlug: 'maths-tuition', ...day })).toContainEqual(slot)
+    await expect(s.cancelBooking('nope')).rejects.toMatchObject({ code: 'AVA-2007' })
+  })
+})

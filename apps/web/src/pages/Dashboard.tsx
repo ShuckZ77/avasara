@@ -5,6 +5,9 @@ import type { HostAccount } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { getStore } from '@/data/store'
 import { useHostArea } from '@/hooks/useHostArea'
+import { useMyBookings } from '@/hooks/useMyBookings'
+import { BookingItem } from '@/components/host/BookingItem'
+import { toZoned } from '@core/tz.ts'
 import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
@@ -64,11 +67,7 @@ export function Dashboard() {
           </section>
         </div>
 
-        <section aria-labelledby="h-bookings" className="mt-6 rounded-2xl border border-dashed border-line-strong px-6 py-10 text-center">
-          <CalendarDays className="mx-auto size-6 text-gold-ink" strokeWidth={1.5} aria-hidden="true" />
-          <h2 id="h-bookings" className="mt-2 font-sans text-[16px] font-semibold">Bookings</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Share your link. When people book, their meetings show up here.</p>
-        </section>
+        <UpcomingPreview />
     </div>
   )
 }
@@ -115,6 +114,40 @@ function LinkCard({ host }: { host: HostAccount }) {
           <Info className="mt-0.5 size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
           <span>Local mode: this link works in this browser only. Once accounts are connected, it works for everyone.{import.meta.env.DEV && <> <Link to="/db" className="font-medium">See the local database</Link></>}</span>
         </p>
+      )}
+    </section>
+  )
+}
+
+/** Next three bookings, with a link to the full list. */
+function UpcomingPreview() {
+  const { host } = useHostArea()
+  const { items } = useMyBookings()
+  const [now] = useState(() => Date.now())
+  const tz = host.profile.timeZone
+  const next = (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() >= now).sort((a, b) => a.start.getTime() - b.start.getTime())
+  const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })
+  const today = toZoned(new Date(now), tz).date
+  return (
+    <section aria-labelledby="h-bookings" className="mt-6 rounded-2xl border border-line bg-surface p-5">
+      <h2 id="h-bookings" className="flex items-center gap-2 font-sans text-[16px] font-semibold">
+        <CalendarDays className="size-4 text-accent-ink" aria-hidden="true" />Upcoming
+        {next.length > 0 && <span className="tabular rounded-full bg-action-tint px-2 text-[12.5px]">{next.length}</span>}
+        <Link to="/app/bookings" className="ml-auto text-[13px] font-medium">See all</Link>
+      </h2>
+      {items === null ? (
+        <div aria-busy="true" className="mt-3 h-14 animate-pulse rounded-xl bg-muted" />
+      ) : next.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">No upcoming bookings. Share your link and they show up here.</p>
+      ) : (
+        <div className="mt-3 grid gap-2">
+          {next.slice(0, 3).map((b) => (
+            <div key={b.id}>
+              <p className="mb-1 text-[12.5px] font-medium text-muted-foreground">{toZoned(b.start, tz).date === today ? 'Today' : dayFmt.format(b.start)}</p>
+              <ul><BookingItem b={b} timeZone={tz} compact /></ul>
+            </div>
+          ))}
+        </div>
       )}
     </section>
   )

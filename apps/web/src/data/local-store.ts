@@ -11,7 +11,7 @@ import {
   availabilityFromRows, bookingFromRow, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, weeklyToRows,
   type BookingRow, type Tables,
 } from './rows'
-import type { BookingReceipt, DataStore, EventTypeInput, GuestDetails, ProfileInput, SetupInput } from './store'
+import type { BookingReceipt, DataStore, EventTypeInput, GuestDetails, HostBooking, ProfileInput, SetupInput } from './store'
 import { SEED_HOST_ID, seedBusy, seedPriya } from './seed'
 
 export const DB_KEY = JSON_KEY
@@ -26,6 +26,7 @@ const MESSAGES: Record<string, string> = {
   'AVA-2004': 'That link name is taken. Try another.',
   'AVA-2005': 'Check the details and try again.',
   'AVA-2006': 'Keep at least one active meeting type.',
+  'AVA-2007': 'That booking was not found.',
   'AVA-3001': 'Someone just took that time. Pick another.',
   'AVA-3005': "That time can't be booked anymore.",
 }
@@ -313,6 +314,31 @@ export class LocalStore implements DataStore {
         ...t.availability_overrides.filter((o) => o.host_id !== id),
         ...unique.map((day) => ({ host_id: id, day, start_min: null, end_min: null })),
       ]
+    })
+  }
+
+  async listMyBookings(): Promise<HostBooking[]> {
+    const id = this.sessionHostId()
+    if (!id) return fail('AVA-1001')
+    const t = await this.tables()
+    return t.bookings
+      .filter((b) => b.host_id === id && b.status !== 'failed')
+      .map((b) => {
+        const e = t.event_types.find((x) => x.id === b.event_type_id)
+        return {
+          id: b.id, eventTitle: e?.title ?? 'Meeting', durationMin: e?.duration_min ?? 0, meeting: e?.meeting ?? '',
+          guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined,
+          start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at),
+        }
+      })
+      .sort((a, b) => b.start.getTime() - a.start.getTime())
+  }
+
+  async cancelBooking(bookingId: string): Promise<void> {
+    await this.mutate((t, id) => {
+      const b = t.bookings.find((x) => x.id === bookingId && x.host_id === id)
+      if (!b) return fail('AVA-2007')
+      b.status = 'cancelled'
     })
   }
 

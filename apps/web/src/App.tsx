@@ -8,6 +8,7 @@ const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default:
 const BookingPage = lazy(() => import('@/pages/BookingPage').then((m) => ({ default: m.BookingPage })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((m) => ({ default: m.NotFound })))
 const HostShell = lazy(() => import('@/components/host/HostShell').then((m) => ({ default: m.HostShell })))
+const Bookings = lazy(() => import('@/pages/host/Bookings').then((m) => ({ default: m.Bookings })))
 const Meetings = lazy(() => import('@/pages/host/Meetings').then((m) => ({ default: m.Meetings })))
 const Hours = lazy(() => import('@/pages/host/Hours').then((m) => ({ default: m.Hours })))
 const Profile = lazy(() => import('@/pages/host/Profile').then((m) => ({ default: m.Profile })))
@@ -52,6 +53,7 @@ export function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/app" element={<HostShell />}>
           <Route index element={<Dashboard />} />
+          <Route path="bookings" element={<Bookings />} />
           <Route path="meetings" element={<Meetings />} />
           <Route path="hours" element={<Hours />} />
           <Route path="profile" element={<Profile />} />

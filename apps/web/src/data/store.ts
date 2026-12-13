@@ -56,6 +56,27 @@ export interface DataStore {
   saveHours(weekly: WeeklyHours[]): Promise<HostAccount>
   /** Days off: whole dates with no bookings (local dates in the host's time zone). */
   setDaysOff(days: string[]): Promise<HostAccount>
+
+  // ---- Host bookings ----
+  /** All of the signed-in host's bookings, newest start first. */
+  listMyBookings(): Promise<HostBooking[]>
+  /** Host cancels a booking (status -> cancelled; the time becomes free again). */
+  cancelBooking(id: string): Promise<void>
+}
+
+export interface HostBooking {
+  id: string
+  eventTitle: string
+  durationMin: number
+  meeting: string
+  guestName: string
+  guestEmail: string
+  guestPhone?: string
+  notes?: string
+  start: Date
+  end: Date
+  status: 'pending' | 'confirmed' | 'cancelled'
+  createdAt: Date
 }
 
 export interface ProfileInput { name: string; headline?: string; place?: string; timeZone: string; handle: string }

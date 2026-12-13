@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test'
+
+test('a guest books; the host sees it on Home and in Bookings, cancels it, and the time is free again', async ({ page }) => {
+  // Host sets up.
+  await page.goto('#/login')
+  await page.getByRole('button', { name: 'Continue with Google' }).click()
+  await page.getByLabel('Your name').fill('Anita Rao')
+  await page.getByLabel('Link name').fill('anita')
+  await expect(page.getByText('Available')).toBeVisible()
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.getByRole('button', { name: 'Every day 10–6' }).click()
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.getByRole('button', { name: 'Create my link' }).click()
+  await expect(page.getByText('No upcoming bookings')).toBeVisible()
+
+  // A guest books with phone + notes.
+  await page.goto('#/u/anita')
+  const firstTime = page.getByRole('group', { name: /times$/ }).getByRole('button').first()
+  const picked = (await firstTime.textContent())!.trim()
+  await firstTime.click()
+  await page.getByRole('button', { name: /^Continue/ }).click()
+  await page.getByLabel('Name').fill('Rahul Verma')
+  await page.getByLabel('Email').fill('rahul@example.com')
+  await page.getByLabel('Phone (optional)').fill('+91 98765 43210')
+  await page.getByLabel(/Anything to share/).fill('Algebra help')
+  await page.getByRole('button', { name: 'Confirm booking' }).click()
+  await expect(page.getByRole('heading', { name: "You're booked" })).toBeVisible()
+
+  // Host Home shows it.
+  await page.goto('#/app')
+  await expect(page.getByRole('region', { name: 'Upcoming' }).or(page.locator('section[aria-labelledby="h-bookings"]'))).toContainText('Rahul Verma')
+
+  // Bookings page: details, then cancel.
+  await page.getByRole('navigation', { name: 'Host menu' }).getByRole('link', { name: 'Bookings' }).click()
+  await expect(page.getByText('Algebra help')).toBeVisible()
+  await expect(page.getByRole('link', { name: '+91 98765 43210' })).toHaveAttribute('href', 'https://wa.me/919876543210')
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Cancel booking with Rahul Verma' }).click()
+  await expect(page.getByText('No upcoming bookings')).toBeVisible()
+  await page.getByRole('tab', { name: /cancelled/i }).click()
+  await expect(page.getByText('Rahul Verma')).toBeVisible()
+
+  // The time is bookable again.
+  await page.goto('#/u/anita')
+  await expect(page.getByRole('group', { name: /times$/ }).getByRole('button', { name: picked, exact: true })).toBeVisible()
+})

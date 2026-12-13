@@ -16,7 +16,7 @@ Every screen talks to one contract, `DataStore` (`apps/web/src/data/store.ts`); 
 
 No two-way sync: bookings need one shared source of truth to prevent double booking. When a host first connects Supabase, a one-time "import my local setup" copies their profile, hours and meeting types.
 
-Host side of the contract: `currentHost`, `signIn` (local: a test host in this browser; Supabase: Google), `signOut`, `isHandleAvailable`, `completeSetup` (link name + hours + first meeting in one step), then editing: `saveProfile` (incl. link-name change), `saveEventType` (create/update/pause), `deleteEventType` (pauses instead if bookings exist), `saveHours`, `setDaysOff`. Link-name rules live in `core/model.ts` (`handleProblem`, reserved words).
+Host side of the contract: `currentHost`, `signIn` (local: a test host in this browser; Supabase: Google), `signOut`, `isHandleAvailable`, `completeSetup` (link name + hours + first meeting in one step), then editing: `saveProfile` (incl. link-name change), `saveEventType` (create/update/pause), `deleteEventType` (pauses instead if bookings exist), `saveHours`, `setDaysOff`; bookings: `listMyBookings` (own only), `cancelBooking` (status -> cancelled; the time is free again). Link-name rules live in `core/model.ts` (`handleProblem`, reserved words).
 
 Shared types: `core/model.ts` (Profile, EventType, Availability, Booking, PublicHost, AvasaraError).
 

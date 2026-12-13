@@ -130,7 +130,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       const date = addDays(weekStart, i)
       const noon = noonOf(date, tz)
       const slots = free!.slots.filter((s) => toZoned(s, tz).date === date)
-      return { date, slots, label: date === today ? 'Today' : fmtDow.format(noon), dayNum: Number(date.slice(8, 10)), long: fmtLong.format(noon), count: slots.length }
+      return { date, slots, label: fmtDow.format(noon), isToday: date === today, dayNum: Number(date.slice(8, 10)), long: fmtLong.format(noon), count: slots.length }
     })
   }, [event, loadingSlots, free, weekStart, tz, today, fmtDow, fmtLong])
 

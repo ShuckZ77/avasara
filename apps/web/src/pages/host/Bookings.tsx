@@ -1,0 +1,71 @@
+import { useState } from 'react'
+import { CalendarDays } from 'lucide-react'
+import { toZoned } from '@core/tz.ts'
+import { BookingItem } from '@/components/host/BookingItem'
+import { getStore, type HostBooking } from '@/data/store'
+import { useHostArea } from '@/hooks/useHostArea'
+import { useMyBookings } from '@/hooks/useMyBookings'
+import { cn } from '@/lib/utils'
+
+type Tab = 'upcoming' | 'past' | 'cancelled'
+
+/** All bookings, grouped by day in the host's time zone. */
+export function Bookings() {
+  const { host } = useHostArea()
+  const { items, reload } = useMyBookings()
+  const [tab, setTab] = useState<Tab>('upcoming')
+  const [now] = useState(() => Date.now())
+  const tz = host.profile.timeZone
+
+  const lists: Record<Tab, HostBooking[]> = {
+    upcoming: (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() >= now).sort((a, b) => a.start.getTime() - b.start.getTime()),
+    past: (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() < now),
+    cancelled: (items ?? []).filter((b) => b.status === 'cancelled'),
+  }
+  const list = lists[tab]
+  const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz })
+  const groups = new Map<string, HostBooking[]>()
+  for (const b of list) {
+    const d = toZoned(b.start, tz).date
+    groups.set(d, [...(groups.get(d) ?? []), b])
+  }
+
+  async function cancel(b: HostBooking) {
+    if (!window.confirm(`Cancel ${b.eventTitle} with ${b.guestName}? The time becomes free again. Let them know: in this local demo no email is sent.`)) return
+    await getStore().cancelBooking(b.id)
+    reload()
+  }
+
+  return (
+    <div className="enter">
+      <h1 className="text-3xl">Bookings</h1>
+      <div role="tablist" aria-label="Bookings" className="mt-4 flex gap-1.5">
+        {(['upcoming', 'past', 'cancelled'] as Tab[]).map((t) => (
+          <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={cn('rounded-full border px-3.5 py-1.5 text-[14px] capitalize transition-colors', tab === t ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong text-muted-foreground hover:text-ink')}>
+            {t} <span className="tabular opacity-70">{items ? lists[t].length : ''}</span>
+          </button>
+        ))}
+      </div>
+
+      {items === null ? (
+        <div aria-busy="true" className="mt-6 grid animate-pulse gap-3">{[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-xl bg-muted" />)}</div>
+      ) : list.length === 0 ? (
+        <div className="mt-6 rounded-2xl border border-dashed border-line-strong px-6 py-12 text-center">
+          <CalendarDays className="mx-auto size-6 text-gold-ink" strokeWidth={1.5} aria-hidden="true" />
+          <p className="mt-2 font-medium">{tab === 'upcoming' ? 'No upcoming bookings' : tab === 'past' ? 'No past bookings yet' : 'No cancelled bookings'}</p>
+          {tab === 'upcoming' && <p className="mt-1 text-sm text-muted-foreground">Share your link from Home. New bookings appear here.</p>}
+        </div>
+      ) : (
+        <div className="mt-6 grid gap-6">
+          {[...groups].map(([date, bs]) => (
+            <section key={date} aria-label={dayFmt.format(bs[0].start)}>
+              <h2 className="mb-2 font-sans text-[14px] font-semibold text-muted-foreground">{dayFmt.format(bs[0].start)}</h2>
+              <ul className="grid gap-2">{bs.map((b) => <BookingItem key={b.id} b={b} timeZone={tz} onCancel={tab === 'upcoming' ? cancel : undefined} />)}</ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

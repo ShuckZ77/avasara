@@ -1,0 +1,43 @@
+import { Mail, MessageCircle, StickyNote, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import type { HostBooking } from '@/data/store'
+import { timeFormatter } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+/** One booking for the host: time, guest, contact links, notes, cancel. */
+export function BookingItem({ b, timeZone, onCancel, compact = false }: { b: HostBooking; timeZone: string; onCancel?: (b: HostBooking) => void; compact?: boolean }) {
+  const t = timeFormatter(timeZone)
+  const cancelled = b.status === 'cancelled'
+  const digits = b.guestPhone?.replace(/\D/g, '') ?? ''
+  return (
+    // Phones: time + Cancel on top, details full width below. Wider: time | details | Cancel in one row.
+    <li className={cn('grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-xl border bg-surface px-4 py-3 sm:grid-cols-[6.5rem_1fr_auto]', cancelled ? 'border-dashed border-line opacity-70' : 'border-line')}>
+      <div className="tabular order-1 text-[14px] font-semibold">
+        {t.format(b.start)}
+        <span className="ml-1.5 text-[12.5px] font-normal text-muted-foreground sm:ml-0 sm:block">{b.durationMin} min</span>
+      </div>
+      <div className="order-3 col-span-2 min-w-0 sm:order-2 sm:col-span-1">
+        <p className="flex flex-wrap items-center gap-2 font-medium">
+          <span className={cn(cancelled && 'line-through')}>{b.guestName}</span>
+          {cancelled && <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[12px] text-danger">Cancelled</span>}
+        </p>
+        <p className="text-[13.5px] text-muted-foreground">{b.eventTitle} · {b.meeting}</p>
+        {!compact && (
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px]">
+            {b.guestEmail && <a href={`mailto:${b.guestEmail}`} className="inline-flex items-center gap-1"><Mail className="size-3.5" aria-hidden="true" />{b.guestEmail}</a>}
+            {digits.length >= 8 && (
+              // WhatsApp click-to-chat: https://faq.whatsapp.com/5913398998672934
+              <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" aria-hidden="true" />{b.guestPhone}</a>
+            )}
+          </div>
+        )}
+        {!compact && b.notes && <p className="mt-1.5 flex items-start gap-1.5 text-[13.5px]"><StickyNote className="mt-0.5 size-3.5 shrink-0 text-gold-ink" aria-hidden="true" />{b.notes}</p>}
+      </div>
+      {onCancel && !cancelled && (
+        <Button variant="ghost" onClick={() => onCancel(b)} aria-label={`Cancel booking with ${b.guestName}`} className="order-2 -my-1.5 text-danger sm:order-3">
+          <X className="size-4" aria-hidden="true" />Cancel
+        </Button>
+      )}
+    </li>
+  )
+}

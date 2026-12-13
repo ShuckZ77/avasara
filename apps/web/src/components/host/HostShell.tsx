@@ -1,4 +1,4 @@
-import { Clock, Home, LogOut, UserRound, Video } from 'lucide-react'
+import { CalendarDays, Clock, Home, LogOut, UserRound, Video } from 'lucide-react'
 import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { SiteHeader } from '@/components/layout/SiteHeader'
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 
 const NAV = [
   { to: '/app', label: 'Home', Icon: Home, end: true },
+  { to: '/app/bookings', label: 'Bookings', Icon: CalendarDays },
   { to: '/app/meetings', label: 'Meetings', Icon: Video },
   { to: '/app/hours', label: 'Hours', Icon: Clock },
   { to: '/app/profile', label: 'Profile', Icon: UserRound },
@@ -33,19 +34,19 @@ export function HostShell() {
         <Button variant="ghost" onClick={signOut}><LogOut className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">Sign out</span></Button>
       </SiteHeader>
       <div className="mx-auto grid max-w-5xl gap-6 px-[clamp(16px,4vw,40px)] py-6 md:grid-cols-[190px_1fr] md:py-10">
-        <nav aria-label="Host menu" className="grid grid-cols-4 gap-1 md:flex md:flex-col">
+        <nav aria-label="Host menu" className="grid grid-cols-5 gap-1 md:flex md:flex-col">
           {NAV.map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
               className={({ isActive }) => cn(
-                'flex items-center justify-center gap-2 rounded-[10px] px-2 py-2 text-[14px] text-ink no-underline transition-colors md:justify-start md:px-3',
+                'flex flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 py-1.5 text-[14px] text-ink no-underline transition-colors md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2',
                 isActive ? 'bg-action-tint font-semibold' : 'text-muted-foreground hover:bg-muted hover:text-ink',
               )}
             >
               <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <span className="max-sm:text-[12.5px]">{label}</span>
+              <span className="max-md:text-[12px]">{label}</span>
             </NavLink>
           ))}
         </nav>
