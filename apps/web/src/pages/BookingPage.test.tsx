@@ -76,7 +76,7 @@ describe('BookingPage', () => {
     renderAt()
     fireEvent.click(screen.getByRole('button', { name: /Coaching session/ }))
     expect(screen.getByText('India Standard Time')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change time zone' }))
     fireEvent.change(screen.getByLabelText('Search time zones'), { target: { value: 'new york' } })
     fireEvent.click(screen.getByRole('button', { name: /New York/ }))
     expect(screen.getByText(/Eastern Standard Time/)).toBeInTheDocument()

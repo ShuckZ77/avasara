@@ -180,20 +180,29 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
         </div>
       </div>
 
-      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-6 px-[clamp(16px,4vw,32px)] py-6 md:grid-cols-[300px_1fr] md:py-10">
-        {/* Host and meeting summary */}
+      <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-4 px-[clamp(16px,4vw,32px)] py-4 md:grid-cols-[300px_1fr] md:gap-6 md:py-10">
+        {/* Host and meeting summary. Phones: one compact block so the time picker starts near the top. */}
         <aside className="md:sticky md:top-6 md:self-start">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-action-tint text-lg font-semibold">{host.initials}</span>
-              <div>
-                <p className="font-heading text-xl">{host.name}</p>
-                <p className="text-[13.5px] text-muted-foreground">{host.headline}</p>
-              </div>
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-action-tint font-semibold md:size-14 md:text-lg">{host.initials}</span>
+            <div className="min-w-0">
+              <p className="truncate font-heading text-lg md:text-xl">{host.name}</p>
+              <p className="truncate text-[13.5px] text-muted-foreground">{host.headline}</p>
             </div>
           </div>
+          {/* Phones: one line, hidden on the confirmation (it repeats there). */}
+          {event && step !== 'done' && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] md:hidden">
+              <span className="font-semibold">{event.title}</span>
+              <span className="text-muted-foreground">· {event.durationMin} min · {event.meeting}</span>
+              {host.eventTypes.length > 1 && (step === 'time' || step === 'details') && (
+                <button type="button" onClick={() => { setEvent(null); setPick(null); setStep('type') }} aria-label="Change meeting" className="font-medium text-accent-ink hover:underline">Change</button>
+              )}
+            </p>
+          )}
+          {/* Larger screens: the full summary card. */}
           {event && (
-            <dl className="mt-5 grid gap-2.5 rounded-2xl border border-line bg-surface p-4 text-[14px]">
+            <dl className="mt-5 hidden gap-2.5 rounded-2xl border border-line bg-surface p-4 text-[14px] md:grid">
               <dt className="sr-only">Meeting</dt>
               <dd className="font-semibold">{event.title}</dd>
               <dt className="sr-only">Length</dt>
@@ -209,7 +218,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
             </dl>
           )}
           {event && host.eventTypes.length > 1 && (step === 'time' || step === 'details') && (
-            <button type="button" onClick={() => { setEvent(null); setPick(null); setStep('type') }} className="mt-3 inline-flex items-center gap-1 text-[13.5px] text-accent-ink hover:underline">
+            <button type="button" onClick={() => { setEvent(null); setPick(null); setStep('type') }} className="mt-3 hidden items-center gap-1 text-[13.5px] text-accent-ink hover:underline md:inline-flex">
               <ArrowLeft className="size-4" aria-hidden="true" /> Choose a different meeting
             </button>
           )}
@@ -263,7 +272,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
               <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
                 <Globe className="size-4" strokeWidth={1.5} aria-hidden="true" />
                 Times in <span className="text-ink">{zoneLongName(tz, now)}</span>
-                <button type="button" onClick={() => setTzOpen(true)} className="font-medium text-accent-ink hover:underline">Change</button>
+                <button type="button" onClick={() => setTzOpen(true)} aria-label="Change time zone" className="font-medium text-accent-ink hover:underline">Change</button>
               </div>
               {differentZone && (
                 <p className="mt-1 text-[13px] text-muted-foreground">

@@ -3,12 +3,18 @@
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@12.29.0",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
     "test": "pnpm --filter web test",
     "lint": "pnpm --filter web lint",
-    "preview": "pnpm --filter web preview"
+    "preview": "pnpm --filter web preview",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
   }
 }

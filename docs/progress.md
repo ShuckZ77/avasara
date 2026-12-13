@@ -1,8 +1,8 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: review round: DST fix in tz.ts, a11y/theme/CI fixes, grouped SlotPicker, landing clarity, /u/priya booking page on sample data
-- State: 63 tests; guest flow works end to end locally (sample host in lib/sample-host.ts, bookings in localStorage)
+- Last task: Playwright e2e (8 tests, phone + desktop) in CI; compact booking page on phones; footer without Made in India
+- State: 63 unit + 8 e2e tests; guest flow works end to end locally on sample data
 - Next: day-0 accounts + day-02 (Google sign-in, tokens) = biggest open risk; then swap sample data for Supabase
 - Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13

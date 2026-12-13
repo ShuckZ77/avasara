@@ -1,0 +1,68 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** Fail any test whose page logs an error. */
+function watchErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  page.on('pageerror', (e) => errors.push(String(e)))
+  return errors
+}
+
+test('landing page explains the product and the demo card works', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('#/')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('booking link')
+  await expect(page.getByText('What people see when they open your link')).toBeVisible()
+
+  const card = page.getByRole('region', { name: 'Try the booking page' })
+  await card.getByRole('button', { name: /Next available/ }).click()
+  await card.getByRole('button', { name: /^Book / }).click()
+  await expect(card.getByRole('heading', { name: "You're booked" })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('a guest books a meeting end to end, and that time is then gone', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('#/u/priya')
+  await page.getByRole('button', { name: /Intro call/ }).click()
+  await expect(page.getByRole('heading', { name: 'Pick a time' })).toBeVisible()
+
+  const firstTime = page.getByRole('group', { name: /times$/ }).getByRole('button').first()
+  const picked = (await firstTime.textContent())!.trim()
+  await firstTime.click()
+  await page.getByRole('button', { name: /^Continue/ }).click()
+
+  await page.getByRole('button', { name: 'Confirm booking' }).click()
+  await expect(page.getByText('Enter your name.')).toBeVisible()
+  await page.getByLabel('Name').fill('Rahul Verma')
+  await page.getByLabel('Email').fill('rahul@example.com')
+  await page.getByRole('button', { name: 'Confirm booking' }).click()
+
+  await expect(page.getByRole('heading', { name: "You're booked" })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Add to Google Calendar/ })).toHaveAttribute('href', /calendar\.google\.com/)
+
+  await page.getByRole('button', { name: 'Book another time' }).click()
+  await expect(page.getByRole('group', { name: /times$/ }).getByRole('button', { name: picked, exact: true })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('dark mode can be switched on and is remembered', async ({ page, isMobile }) => {
+  await page.goto('#/')
+  if (isMobile) {
+    // Phones get one button that cycles System -> Light -> Dark.
+    await page.getByRole('button', { name: /^Theme:/ }).click()
+    await page.getByRole('button', { name: /^Theme:/ }).click()
+  } else {
+    await page.getByRole('button', { name: 'Dark', exact: true }).click()
+  }
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  await page.reload()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+})
+
+test('unknown links explain themselves', async ({ page }) => {
+  await page.goto('#/u/nobody-here')
+  await expect(page.getByRole('heading', { name: 'No booking page here yet' })).toBeVisible()
+  await page.goto('#/no/such/page')
+  await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible()
+})
