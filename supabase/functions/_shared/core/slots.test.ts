@@ -167,3 +167,29 @@ describe('time zones and DST', () => {
     expect(toZoned(s, NY)).toMatchObject({ date: '2027-01-03', time: '21:30' })
   })
 })
+
+describe('input edge cases (independent review)', () => {
+  it('overnight hours run past midnight', () => {
+    const i = input({ weeklyHours: [{ weekday: 1, start: '23:00', end: '01:00' }], to: at('2027-01-05', '24:00') })
+    const r = buildSlots(i).free.map((s) => `${toZoned(s.start, IST).date} ${local(s.start)}`)
+    expect(r).toEqual(['2027-01-04 23:00', '2027-01-04 23:30', '2027-01-05 00:00', '2027-01-05 00:30'])
+  })
+
+  it('overlapping hour rows do not duplicate slots', () => {
+    const i = input({ weeklyHours: [{ weekday: 1, start: '09:00', end: '10:30' }, { weekday: 1, start: '10:00', end: '11:00' }] })
+    expect(freeTimes(i)).toEqual(['09:00', '09:30', '10:00', '10:30'])
+  })
+
+  it('Sydney host keeps the 16:00 slot on the day before the October clock change', () => {
+    const SYD = 'Australia/Sydney'
+    const i = input({
+      hostTimeZone: SYD,
+      weeklyHours: [{ weekday: 6, start: '09:00', end: '17:00' }],
+      from: at('2026-10-03', '00:00', SYD),
+      to: at('2026-10-03', '24:00', SYD),
+      now: at('2026-09-01', '00:00', SYD),
+    })
+    expect(buildSlots(i).free.map((s) => toZoned(s.start, SYD).time)).toContain('16:30')
+    expect(buildSlots(i).free).toHaveLength(16)
+  })
+})

@@ -45,3 +45,40 @@ describe('tz', () => {
     expect(isValidTimeZone('Mars/Base')).toBe(false)
   })
 })
+
+// Exhaustive check around every DST change in 2026, every 15 minutes (found by an independent review).
+describe('zonedToUtc across all 2026 clock changes', () => {
+  const zones = ['America/New_York', 'Europe/Berlin', 'Europe/London', 'Australia/Sydney', 'Pacific/Auckland',
+    'Pacific/Chatham', 'Australia/Lord_Howe', 'America/Santiago', 'Asia/Kolkata', 'Asia/Kathmandu']
+  const wallMs = (d: Date, tz: string) => {
+    const z = toZoned(d, tz)
+    return Date.UTC(z.year, z.month - 1, z.day, z.hour, z.minute)
+  }
+  const pad = (n: number) => String(n).padStart(2, '0')
+
+  for (const tz of zones) {
+    it(`${tz}: existing times round-trip, gap times move forward, overlaps pick the earlier instant`, () => {
+      const failures: string[] = []
+      for (let day = 0; day < 366; day++) {
+        const date = addDays('2026-01-01', day)
+        const noon = (dd: string) => offsetMinutes(new Date(Date.parse(dd + 'T12:00:00Z')), tz)
+        if (noon(date) === noon(addDays(date, 1)) && noon(date) === noon(addDays(date, -1))) continue
+        for (let m = 0; m < 24 * 60; m += 15) {
+          const time = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
+          const local = Date.parse(`${date}T${time}:00Z`)
+          const t = zonedToUtc(date, time, tz)
+          const w = wallMs(t, tz)
+          if (w === local) {
+            // Valid time: must be the earliest instant that shows this wall time.
+            for (const back of [30, 60, 120]) {
+              if (wallMs(new Date(t.getTime() - back * 60_000), tz) === local) failures.push(`${date} ${time} not earliest`)
+            }
+          } else if (!(w > local && w - local <= 120 * 60_000)) {
+            failures.push(`${date} ${time} -> wall ${new Date(w).toISOString()}`)
+          }
+        }
+      }
+      expect(failures.slice(0, 5)).toEqual([])
+    })
+  }
+})

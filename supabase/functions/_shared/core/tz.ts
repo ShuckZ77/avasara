@@ -63,26 +63,32 @@ export function offsetMinutes(instant: Date, timeZone: string): number {
   return Math.round((asUtc - truncated) / MIN)
 }
 
+/** The wall-clock time an instant shows in `timeZone`, as if it were UTC (ms). */
+function wallMs(instant: number, timeZone: string): number {
+  const z = toZoned(new Date(instant), timeZone)
+  return Date.UTC(z.year, z.month - 1, z.day, z.hour, z.minute)
+}
+
 /**
- * The UTC instant for a wall-clock date and time in `timeZone`.
- * time may be '24:00' (end of day). In a spring-forward gap (e.g. 02:30 in New York on the
- * March change day) the time is moved forward by the gap; in a fall-back overlap the earlier instant is used.
+ * The UTC instant for a wall-clock date and time in `timeZone`. time may be '24:00' (end of day).
+ * - Normal times: the unique instant showing that wall time.
+ * - Fall-back overlap (a wall time that happens twice): the EARLIER instant.
+ * - Spring-forward gap (a wall time that never happens): moved FORWARD by the gap (02:30 -> 03:30).
+ * Method: try the offsets in force a day before and a day after, keep candidates that map back
+ * to the requested wall time, pick the earliest; if none (a gap), use the pre-change offset.
  */
 export function zonedToUtc(date: string, time: string, timeZone: string): Date {
   const [y, m, d] = date.split('-').map(Number)
   const [hh, mm] = time.split(':').map(Number)
-  const guess = Date.UTC(y, m - 1, d, hh, mm)
-  const off1 = offsetMinutes(new Date(guess), timeZone)
-  let t = guess - off1 * MIN
-  const off2 = offsetMinutes(new Date(t), timeZone)
-  if (off2 !== off1) {
-    // Crossed a DST change between the guess and the answer.
-    const t2 = guess - off2 * MIN
-    // Overlap (fall back): both candidates are valid; keep the earlier one.
-    // Gap (spring forward): neither maps back exactly; t (computed with the pre-change offset) lands after the gap.
-    t = offsetMinutes(new Date(t2), timeZone) === off2 ? Math.min(t, t2) : t
-  }
-  return new Date(t)
+  const local = Date.UTC(y, m - 1, d, hh, mm)
+  const before = offsetMinutes(new Date(local - DAY), timeZone)
+  const after = offsetMinutes(new Date(local + DAY), timeZone)
+  const candidates = [...new Set([before, after, offsetMinutes(new Date(local), timeZone)])]
+    .map((off) => local - off * MIN)
+    .filter((t) => wallMs(t, timeZone) === local)
+  if (candidates.length) return new Date(Math.min(...candidates))
+  // Gap: the wall time was skipped. Using the offset from before the change lands after the gap.
+  return new Date(local - before * MIN)
 }
 
 /** 'YYYY-MM-DD' plus n days (calendar arithmetic, no time zone involved). */

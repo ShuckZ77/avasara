@@ -8,12 +8,19 @@ const DAY = 86_400_000
 
 const overlaps = (a: TimeRange, b: TimeRange) => a.start < b.end && b.start < a.end
 
-/** Working-hour ranges (UTC) for one host-local date: the override if there is one, else the weekly hours. */
+/**
+ * Working-hour ranges (UTC) for one host-local date: the override if there is one, else the weekly hours.
+ * A range whose end is not after its start runs overnight into the next day (22:00–02:00).
+ */
 function rangesFor(date: string, input: SlotInput): TimeRange[] {
   const override = input.overrides?.find((o) => o.date === date)
   const local = override ? override.ranges : input.weeklyHours.filter((h) => h.weekday === weekdayOf(date))
   return local
-    .map((r) => ({ start: zonedToUtc(date, r.start, input.hostTimeZone), end: zonedToUtc(date, r.end, input.hostTimeZone) }))
+    .filter((r) => r.start !== r.end)
+    .map((r) => ({
+      start: zonedToUtc(date, r.start, input.hostTimeZone),
+      end: zonedToUtc(r.end > r.start ? date : addDays(date, 1), r.end, input.hostTimeZone),
+    }))
     .filter((r) => r.end > r.start)
 }
 
@@ -42,6 +49,8 @@ export function buildSlots(input: SlotInput): SlotResult {
   const free: TimeRange[] = []
   const hidden: SlotResult['hidden'] = []
   const hide = (start: number, reason: HiddenReason) => hidden.push({ start: new Date(start), reason })
+  // Overlapping hour ranges (two rows for one weekday) must not produce duplicate slots.
+  const seen = new Set<number>()
 
   // Walk host-local dates covering [from, to), one day of slack each side for zones far from UTC.
   const lastDate = toZoned(new Date(to), tz).date
@@ -50,7 +59,8 @@ export function buildSlots(input: SlotInput): SlotResult {
 
     for (const range of rangesFor(date, input)) {
       for (let s = range.start.getTime(); s < range.end.getTime(); s += step) {
-        if (s < from || s >= to) continue
+        if (s < from || s >= to || seen.has(s)) continue
+        seen.add(s)
         const slot = { start: new Date(s), end: new Date(s + duration) }
         const padded = { start: new Date(s - before), end: new Date(s + duration + after) }
 
