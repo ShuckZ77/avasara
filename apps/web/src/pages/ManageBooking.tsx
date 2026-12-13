@@ -1,0 +1,209 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, Info, Video, X } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { AvasaraError } from '@core/model.ts'
+import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
+import { Button } from '@/components/ui/button'
+import { DayStrip } from '@/components/booking/DayStrip'
+import { SlotPicker } from '@/components/booking/SlotPicker'
+import { LogoMark } from '@/components/brand/Logo'
+import { getStore, type GuestBooking } from '@/data/store'
+import { track } from '@/lib/analytics'
+import { detectTimeZone, noonOf, timeFormatter, zoneLongName } from '@/lib/format'
+
+const WEEK = 7
+const guestZone = () => {
+  try { return localStorage.getItem('avasara-guest-tz') || detectTimeZone() } catch { return detectTimeZone() }
+}
+
+/** Guest's private page from the confirmation link: see, reschedule or cancel. No account needed. */
+export function ManageBooking() {
+  const { id = '', token = '' } = useParams()
+  const [state, setState] = useState<{ booking: GuestBooking } | { error: string } | null>(null)
+  const [mode, setMode] = useState<'view' | 'reschedule'>('view')
+  const [notice, setNotice] = useState<string | null>(null)
+  const [tz] = useState(guestZone)
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    let alive = true
+    getStore().getGuestBooking(id, token)
+      .then((booking) => { if (alive) setState({ booking }) })
+      .catch((e) => { if (alive) setState({ error: e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.' }) })
+    return () => { alive = false }
+  }, [id, token])
+
+  useEffect(() => { heading.current?.focus() }, [mode])
+
+  const fmt = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }), [tz])
+  const time = useMemo(() => timeFormatter(tz), [tz])
+
+  if (!state) return <div className="mx-auto max-w-lg animate-pulse p-10" aria-busy="true"><div className="h-64 rounded-2xl bg-muted" /></div>
+
+  if ('error' in state) {
+    return (
+      <Shell>
+        <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Link not valid</h1>
+        <p className="mt-2 text-muted-foreground">{state.error}</p>
+      </Shell>
+    )
+  }
+
+  const b = state.booking
+  const hostTime = timeFormatter(b.hostTimeZone)
+  const differentZone = toZoned(b.start, tz).time !== toZoned(b.start, b.hostTimeZone).time
+  const cancelled = b.status === 'cancelled'
+
+  async function cancel() {
+    if (!window.confirm(`Cancel your ${b.eventTitle} with ${b.hostName}?`)) return
+    try {
+      await getStore().guestCancel(id, token)
+      track('guest_cancelled')
+      setState({ booking: { ...b, status: 'cancelled' } })
+      setNotice('Your booking is cancelled. The time is free for others again.')
+    } catch (e) {
+      setNotice(e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.')
+    }
+  }
+
+  if (mode === 'reschedule') {
+    return (
+      <Shell>
+        <button type="button" onClick={() => setMode('view')} className="mb-3 inline-flex items-center gap-1 text-[13.5px] text-accent-ink hover:underline">
+          <ArrowLeft className="size-4" aria-hidden="true" /> Back
+        </button>
+        <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Pick a new time</h1>
+        <p className="mt-1 text-[14px] text-muted-foreground">Now: {fmt.format(b.start)}, {time.format(b.start)}</p>
+        <Reschedule
+          booking={b}
+          tz={tz}
+          onDone={(moved) => {
+            track('guest_rescheduled', { days_moved: Math.round((moved.start.getTime() - b.start.getTime()) / 86_400_000) })
+            setState({ booking: moved })
+            setNotice('Your booking is moved. The host sees the new time.')
+            setMode('view')
+          }}
+          id={id}
+          token={token}
+        />
+      </Shell>
+    )
+  }
+
+  return (
+    <Shell>
+      <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">{cancelled ? 'Booking cancelled' : 'Your booking'}</h1>
+      {notice && <p role="status" className="mt-3 rounded-xl border border-success/30 bg-success-tint px-3 py-2.5 text-[14px] text-success">{notice}</p>}
+      <dl className="mt-5 grid gap-2 rounded-2xl border border-line bg-surface p-5 text-[14.5px]">
+        <dt className="sr-only">With</dt>
+        <dd className="font-semibold">{b.eventTitle} with {b.hostName}</dd>
+        <dt className="sr-only">When</dt>
+        <dd className={cancelled ? 'text-muted-foreground line-through' : ''}>
+          {fmt.format(b.start)}, {time.format(b.start)} · {b.durationMin} min
+          <span className="block text-[13px] text-muted-foreground">Times in {zoneLongName(tz, b.start)}{differentZone && <> · {hostTime.format(b.start)} for {b.hostName.split(' ')[0]}</>}</span>
+        </dd>
+        <dt className="sr-only">Where</dt>
+        <dd className="flex items-center gap-2 text-muted-foreground"><Video className="size-4" aria-hidden="true" />{b.meeting}</dd>
+      </dl>
+
+      {cancelled ? (
+        <Button variant="action" className="mt-6" asChild>
+          <Link to={`/u/${b.hostHandle}`} className="text-on-action no-underline">Book a new time with {b.hostName.split(' ')[0]}</Link>
+        </Button>
+      ) : (
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button variant="action" onClick={() => { setNotice(null); setMode('reschedule') }}><CalendarClock className="size-4" aria-hidden="true" />Reschedule</Button>
+          <Button variant="outline" onClick={cancel} className="text-danger"><X className="size-4" aria-hidden="true" />Cancel booking</Button>
+        </div>
+      )}
+      <p className="mt-6 flex items-start gap-2 text-[13px] text-muted-foreground">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        This page is private to you. Anyone with this link can change the booking, so don't share it.
+      </p>
+    </Shell>
+  )
+}
+
+function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking; tz: string; id: string; token: string; onDone: (b: GuestBooking) => void }) {
+  const [now] = useState(() => new Date())
+  const [week, setWeek] = useState(0)
+  const [dayIdx, setDayIdx] = useState<number | null>(null)
+  const [pick, setPick] = useState<Date | null>(null)
+  const [free, setFree] = useState<{ key: string; slots: Date[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const today = toZoned(now, tz).date
+  const start = addDays(today, week * WEEK)
+  const key = `${start}|${tz}`
+  const fmtDow = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: tz }), [tz])
+  const fmtLong = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }), [tz])
+
+  useEffect(() => {
+    let alive = true
+    getStore().getFreeSlots({ handle: booking.hostHandle, eventSlug: booking.eventSlug, from: zonedToUtc(start, '00:00', tz), to: zonedToUtc(addDays(start, WEEK), '00:00', tz) })
+      .then((slots) => { if (alive) setFree({ key, slots }) })
+    return () => { alive = false }
+  }, [key, booking.hostHandle, booking.eventSlug, start, tz])
+
+  const loading = !free || free.key !== key
+  const days = loading ? [] : Array.from({ length: WEEK }, (_, i) => {
+    const date = addDays(start, i)
+    const noon = noonOf(date, tz)
+    const slots = free!.slots.filter((s) => toZoned(s, tz).date === date)
+    return { date, slots, label: fmtDow.format(noon), isToday: date === today, dayNum: Number(date.slice(8, 10)), long: fmtLong.format(noon), count: slots.length }
+  })
+  const firstOpen = days.findIndex((d) => d.count > 0)
+  const active = dayIdx !== null && days[dayIdx]?.count ? dayIdx : Math.max(firstOpen, 0)
+  const day = days[active]
+
+  async function confirm() {
+    if (!pick) return
+    setSaving(true)
+    setError(null)
+    try {
+      onDone(await getStore().guestReschedule(id, token, pick))
+    } catch (e) {
+      setSaving(false)
+      setPick(null)
+      setError(e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.')
+      setFree(null)
+    }
+  }
+
+  return (
+    <div className="mt-5 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <div className="mb-3 flex justify-end gap-1">
+        <Button variant="outline" size="icon" aria-label="Previous week" disabled={week === 0} onClick={() => { setWeek(week - 1); setDayIdx(null); setPick(null) }}><ChevronLeft className="size-4" /></Button>
+        <Button variant="outline" size="icon" aria-label="Next week" disabled={week >= 7} onClick={() => { setWeek(week + 1); setDayIdx(null); setPick(null) }}><ChevronRight className="size-4" /></Button>
+      </div>
+      {error && <p role="alert" className="mb-3 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2 text-[14px] text-danger">{error}</p>}
+      {loading || !day ? (
+        <div aria-busy="true" className="h-48 animate-pulse rounded-xl bg-muted" />
+      ) : (
+        <>
+          <DayStrip days={days} active={active} onSelect={(i) => { setDayIdx(i); setPick(null) }} />
+          <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
+          {firstOpen === -1
+            ? <p className="py-6 text-center text-sm text-muted-foreground">No free times this week. Try the next week.</p>
+            : <SlotPicker key={day.date} slots={day.slots} timeZone={tz} picked={pick} onPick={setPick} />}
+          <Button variant="action" size="lg" className="mt-5 w-full" disabled={!pick || saving} onClick={confirm}>
+            {saving ? 'Moving…' : pick ? `Move to ${fmtDow.format(pick)} ${timeFormatter(tz).format(pick)}` : 'Pick a new time'}
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-svh flex-col">
+      <main className="mx-auto w-full max-w-lg flex-1 px-[clamp(16px,4vw,32px)] py-10">{children}</main>
+      <p className="pb-8 text-center text-[13px]">
+        <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
+          <LogoMark className="size-5 rounded-md text-[11px]" /> Booked with Avasara
+        </Link>
+      </p>
+    </div>
+  )
+}

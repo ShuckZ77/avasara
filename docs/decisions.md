@@ -63,3 +63,4 @@ Append new decisions at the bottom: date, decision, why. Never delete; mark supe
 | 2026-12-13 | CI hardening: least-privilege permissions, actions pinned to SHAs, pnpm audit step, Dependabot, SECURITY.md | Supply-chain safety for an open-source repo |
 | 2026-12-14 | Host area: one shell (guard + menu) with Home, Meetings, Hours, Profile; deleting a booked meeting pauses it; at least one meeting stays active; changing the link name warns that the old link stops working | Keep history and guests' bookings safe; avoid hosts accidentally breaking their page |
 | 2026-12-14 | Dependabot: skip jsdom major updates until local Node >= 22.22; review major action bumps (setup-node v7) by hand | jsdom 31 breaks tests on Node 22.13 |
+| 2026-12-14 | Guest manage link #/b/<id>/<token>: token after #, hash-only storage, reschedule re-checked, analytics record /b/:id only | Gold standard (reschedule/cancel without an account) with privacy: token never sent to servers or logged |

@@ -18,6 +18,8 @@ export interface EventMap {
   host_signed_in: { new_host: boolean }
   setup_completed: { days_per_week: number; duration_min: number }
   link_shared: { via: 'copy' | 'whatsapp' | 'open' }
+  guest_rescheduled: { days_moved: number }
+  guest_cancelled: Record<string, never>
 }
 export type EventName = keyof EventMap
 
@@ -38,6 +40,8 @@ const ALLOWED: { [E in EventName]: (keyof EventMap[E])[] } = {
   host_signed_in: ['new_host'],
   setup_completed: ['days_per_week', 'duration_min'],
   link_shared: ['via'],
+  guest_rescheduled: ['days_moved'],
+  guest_cancelled: [],
 }
 
 export interface TrackedEvent {

@@ -34,6 +34,8 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 | `host_signed_in` | Host signs in | `new_host`: boolean |
 | `setup_completed` | Host finishes the 3-step setup (activation) | `days_per_week` · `duration_min` |
 | `link_shared` | Host copies, shares or opens their link | `via`: `copy` · `whatsapp` · `open` |
+| `guest_rescheduled` | Guest moves their booking via the manage link | `days_moved` (whole days, signed) |
+| `guest_cancelled` | Guest cancels via the manage link | (none) |
 
 Every event also carries: `ts` (ISO time), `session` (random id), `width` (`phone` < 640 ≤ `tablet` < 1024 ≤ `desktop`).
 

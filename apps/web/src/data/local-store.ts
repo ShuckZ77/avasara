@@ -11,7 +11,7 @@ import {
   availabilityFromRows, bookingFromRow, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, weeklyToRows,
   type BookingRow, type Tables,
 } from './rows'
-import type { BookingReceipt, DataStore, EventTypeInput, GuestDetails, HostBooking, ProfileInput, SetupInput } from './store'
+import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, ProfileInput, SetupInput } from './store'
 import { SEED_HOST_ID, seedBusy, seedPriya } from './seed'
 
 export const DB_KEY = JSON_KEY
@@ -27,6 +27,8 @@ const MESSAGES: Record<string, string> = {
   'AVA-2005': 'Check the details and try again.',
   'AVA-2006': 'Keep at least one active meeting type.',
   'AVA-2007': 'That booking was not found.',
+  'AVA-3006': "This booking link isn't valid. Check the link in your confirmation.",
+  'AVA-3007': 'This booking was cancelled.',
   'AVA-3001': 'Someone just took that time. Pick another.',
   'AVA-3005': "That time can't be booked anymore.",
 }
@@ -339,6 +341,63 @@ export class LocalStore implements DataStore {
       const b = t.bookings.find((x) => x.id === bookingId && x.host_id === id)
       if (!b) return fail('AVA-2007')
       b.status = 'cancelled'
+    })
+  }
+
+  /** Finds a booking by id + secret token (constant work either way; only the hash is stored). */
+  private async guestRow(t: Tables, id: string, token: string) {
+    const hash = await sha256(token)
+    const b = t.bookings.find((x) => x.id === id)
+    if (!b || !b.manage_token_hash || b.manage_token_hash !== hash) return fail('AVA-3006')
+    return b
+  }
+
+  private guestView(t: Tables, b: BookingRow): GuestBooking {
+    const p = t.profiles.find((x) => x.id === b.host_id)!
+    const e = t.event_types.find((x) => x.id === b.event_type_id)!
+    return {
+      id: b.id, hostName: p.name, hostHandle: p.handle ?? '', hostTimeZone: p.time_zone, hostPlace: p.place ?? undefined,
+      eventSlug: e.slug, eventTitle: e.title, durationMin: e.duration_min, meeting: e.meeting,
+      start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status === 'failed' ? 'cancelled' : b.status,
+    }
+  }
+
+  async getGuestBooking(id: string, token: string): Promise<GuestBooking> {
+    const t = await this.tables()
+    return this.guestView(t, await this.guestRow(t, id, token))
+  }
+
+  async guestCancel(id: string, token: string): Promise<void> {
+    await this.init()
+    const hash = await sha256(token)
+    await this.backend.write((t) => {
+      const b = t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash)
+      if (!b) return fail('AVA-3006')
+      b.status = 'cancelled'
+    })
+  }
+
+  async guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking> {
+    await this.init()
+    const hash = await sha256(token)
+    return this.backend.write((t) => {
+      const b = t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash)
+      if (!b) return fail('AVA-3006')
+      if (b.status === 'cancelled') return fail('AVA-3007')
+      const prow = t.profiles.find((p) => p.id === b.host_id)!
+      const erow = t.event_types.find((e) => e.id === b.event_type_id)!
+      // Re-check the new time like a new booking, ignoring this booking's own current slot.
+      const others = { ...t, bookings: t.bookings.filter((x) => x.id !== b.id) }
+      const { profile, eventType, availability, bookings, busyFor } = this.context(others, prow.handle ?? '', erow.slug)
+      const at = start.getTime()
+      const check = checkBookable({
+        rules: eventType, hostTimeZone: profile.timeZone, weeklyHours: availability.weekly, overrides: availability.overrides,
+        busy: busyFor(new Date(at - 86_400_000), new Date(at + 86_400_000)), bookings, now: this.now(),
+      }, start)
+      if (!check.ok) return fail(check.code)
+      b.start_utc = start.toISOString()
+      b.end_utc = check.end.toISOString()
+      return this.guestView(t, b)
     })
   }
 

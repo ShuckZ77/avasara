@@ -62,6 +62,28 @@ export interface DataStore {
   listMyBookings(): Promise<HostBooking[]>
   /** Host cancels a booking (status -> cancelled; the time becomes free again). */
   cancelBooking(id: string): Promise<void>
+
+  // ---- Guest "Manage booking" (no account; the secret token from the confirmation link) ----
+  /** The guest's booking, if the token matches (AVA-3006 otherwise). */
+  getGuestBooking(id: string, token: string): Promise<GuestBooking>
+  guestCancel(id: string, token: string): Promise<void>
+  /** Moves the booking to a new free start (re-checked like a new booking). */
+  guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking>
+}
+
+export interface GuestBooking {
+  id: string
+  hostName: string
+  hostHandle: string
+  hostTimeZone: string
+  hostPlace?: string
+  eventSlug: string
+  eventTitle: string
+  durationMin: number
+  meeting: string
+  start: Date
+  end: Date
+  status: 'pending' | 'confirmed' | 'cancelled'
 }
 
 export interface HostBooking {

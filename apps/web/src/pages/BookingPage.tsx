@@ -13,7 +13,8 @@ import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { googleCalendarUrl, icsFile, type CalendarEvent } from '@/lib/ics'
 import { detectTimeZone, noonOf, timeFormatter, zoneCity, zoneLongName } from '@/lib/format'
-import { getStore } from '@/data/store'
+import { getStore, type BookingReceipt } from '@/data/store'
+import { manageLinkFor } from '@/lib/links'
 import { cn } from '@/lib/utils'
 import { track } from '@/lib/analytics'
 import { dayPart } from '@/lib/format'
@@ -84,7 +85,8 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const [free, setFree] = useState<{ key: string; slots: Date[] } | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
-  const [receipt, setReceipt] = useState<{ end: Date } | null>(null)
+  const [receipt, setReceipt] = useState<BookingReceipt | null>(null)
+  const [copied, setCopied] = useState(false)
   const [details, setDetails] = useState<Details>(() => ({ name: '', email: '', phone: phonePrefix(initialTimeZone()), notes: '' }))
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({})
   const alive = useRef(true)
@@ -210,6 +212,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
   function again() {
     setReceipt(null)
+    setCopied(false)
     setPick(null)
     setDayIdx(null)
     setStep('time')
@@ -420,6 +423,20 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 </Button>
                 <Button variant="outline" onClick={downloadIcs}><Download className="size-4" aria-hidden="true" />Download invite (.ics)</Button>
               </div>
+              {receipt && (
+                <div className="mx-auto mt-6 max-w-md rounded-xl border border-gold bg-paper p-4 text-left">
+                  <p className="text-[14px] font-semibold">Need to change it?</p>
+                  <p className="mt-0.5 text-[13.5px] text-muted-foreground">Save your private link to reschedule or cancel. In the real app it's also in your email.</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(manageLinkFor(receipt.id, receipt.cancelToken)); setCopied(true) } catch { window.prompt('Copy your link:', manageLinkFor(receipt.id, receipt.cancelToken)) } }}>
+                      {copied ? 'Copied' : 'Copy link'}
+                    </Button>
+                    <Button variant="ghost" asChild>
+                      <Link to={`/b/${receipt.id}/${receipt.cancelToken}`} className="text-ink no-underline">Manage booking</Link>
+                    </Button>
+                  </div>
+                </div>
+              )}
               <button type="button" onClick={again} className="mt-5 text-[14px] font-medium text-accent-ink hover:underline">Book another time</button>
             </div>
           )}

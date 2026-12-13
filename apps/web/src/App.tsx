@@ -14,6 +14,7 @@ const Hours = lazy(() => import('@/pages/host/Hours').then((m) => ({ default: m.
 const Profile = lazy(() => import('@/pages/host/Profile').then((m) => ({ default: m.Profile })))
 const Setup = lazy(() => import('@/pages/host/Setup').then((m) => ({ default: m.Setup })))
 const Database = lazy(() => import('@/pages/Database').then((m) => ({ default: m.Database })))
+const ManageBooking = lazy(() => import('@/pages/ManageBooking').then((m) => ({ default: m.ManageBooking })))
 const Stats = lazy(() => import('@/pages/Stats').then((m) => ({ default: m.Stats })))
 
 /** Start each new page at the top, unless the link asks to scroll to a section. */
@@ -27,7 +28,8 @@ function ScrollToTop() {
 
 const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db']
 /** Route pattern only: never the handle or anything a person typed. */
-const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/app/') ? p : '404')
+// Never record the guest's secret token: /b/<id>/<token> becomes /b/:id.
+const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/app/') ? p : '404')
 
 function PageViews() {
   const { key, pathname } = useLocation()
@@ -60,6 +62,7 @@ export function App() {
         </Route>
         <Route path="/setup" element={<Setup />} />
         <Route path="/u/:handle" element={<BookingPage />} />
+        <Route path="/b/:id/:token" element={<ManageBooking />} />
         <Route path="/stats" element={<Stats />} />
         {/* Developer tool: shows raw local data (guest details), so never in production builds. */}
         {import.meta.env.DEV && <Route path="/db" element={<Database />} />}

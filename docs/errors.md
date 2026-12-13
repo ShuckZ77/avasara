@@ -20,6 +20,8 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-3003 | Booking | Form validation failed | Field-level messages | Check `form` schema |
 | AVA-3004 | Booking | Too many bookings from this guest or IP | "Too many attempts. Try again later." | Rate limit (P1) |
 | AVA-3005 | Booking | Outside notice window or daily cap | "That time can't be booked anymore." | Event rules |
+| AVA-3006 | Booking | Manage link invalid (wrong id or token) | "This booking link isn't valid. Check the link in your confirmation." | Token hash does not match; never reveal whether the id exists |
+| AVA-3007 | Booking | Booking already cancelled | "This booking was cancelled." | Reschedule attempted after cancel |
 | AVA-4001 | Google | Google rate limit (429 / 403 usageLimits) | "Busy right now, try again in a minute." | Back-off and retry |
 | AVA-4002 | Google | Google server error | Same as above | Retry with back-off |
 | AVA-5001 | AI | AI reply was not valid JSON for the schema | (none; calendar shows normally) | Fall back to the normal calendar; log the provider and model |

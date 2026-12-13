@@ -60,3 +60,30 @@ describe('LocalStore', () => {
     expect(localStorage.getItem('avasara-demo-bookings-priya')).toBeNull()
   })
 })
+
+describe('guest manage-booking link', () => {
+  it('opens with the right token only; reschedules (re-checked) and cancels', async () => {
+    const s = store()
+    const slots = await s.getFreeSlots({ handle: 'priya', eventSlug: 'intro', ...day })
+    const r = await s.createBooking({ handle: 'priya', eventSlug: 'intro', start: slots[0], guest })
+    const other = await s.createBooking({ handle: 'priya', eventSlug: 'intro', start: slots[3], guest: { name: 'Asha', email: 'asha@example.com' } })
+
+    const b = await s.getGuestBooking(r.id, r.cancelToken)
+    expect(b).toMatchObject({ hostName: 'Priya Sharma', eventTitle: 'Intro call', status: 'confirmed' })
+    await expect(s.getGuestBooking(r.id, 'wrong-token')).rejects.toMatchObject({ code: 'AVA-3006' })
+    await expect(s.getGuestBooking(r.id, other.cancelToken)).rejects.toMatchObject({ code: 'AVA-3006' }) // someone else's token
+
+    // Moving onto another guest's time is refused; a free time works and frees the old one.
+    await expect(s.guestReschedule(r.id, r.cancelToken, slots[3])).rejects.toMatchObject({ code: 'AVA-3001' })
+    const moved = await s.guestReschedule(r.id, r.cancelToken, slots[6])
+    expect(moved.start).toEqual(slots[6])
+    const free = await s.getFreeSlots({ handle: 'priya', eventSlug: 'intro', ...day })
+    expect(free).toContainEqual(slots[0])
+    expect(free).not.toContainEqual(slots[6])
+
+    await s.guestCancel(r.id, r.cancelToken)
+    expect((await s.getGuestBooking(r.id, r.cancelToken)).status).toBe('cancelled')
+    await expect(s.guestReschedule(r.id, r.cancelToken, slots[8])).rejects.toMatchObject({ code: 'AVA-3007' })
+    await expect(s.guestCancel(r.id, 'nope')).rejects.toMatchObject({ code: 'AVA-3006' })
+  })
+})
