@@ -47,7 +47,7 @@ export function Landing() {
         <div className={`${wrap} grid items-center gap-[clamp(28px,5vw,64px)] pt-[clamp(40px,8vw,104px)] pb-[clamp(40px,6vw,80px)] md:grid-cols-[1.15fr_1fr]`}>
           <section>
             <p className="enter text-[12.5px] font-semibold tracking-[0.14em] text-gold-ink uppercase">
-              For coaches, tutors and consultants
+              One link. No back-and-forth.
             </p>
             <h1 className="enter text-display mt-3.5 mb-5 text-ink [animation-delay:80ms]">
               Your booking link that lives in <span className="text-accent-ink">your own Google.</span>
@@ -71,7 +71,7 @@ export function Landing() {
         {/* How it works */}
         <section id="how" className="scroll-mt-4 border-t border-line py-[clamp(48px,7vw,88px)]">
           <div className={wrap}>
-            <h2 className="reveal text-section mb-8 max-w-[18em]">Three steps. No back-and-forth.</h2>
+            <h2 className="reveal text-section mb-8 max-w-[18em]">Set up in three steps.</h2>
             <ol className="grid gap-4 md:grid-cols-3">
               {steps.map(({ n, Icon, title, body }, i) => (
                 <li key={n} className="reveal lift rounded-2xl border border-line bg-surface p-6" style={{ transitionDelay: `${i * 80}ms` }}>
@@ -90,7 +90,7 @@ export function Landing() {
         {/* Why */}
         <section className="border-t border-line py-[clamp(48px,7vw,88px)]">
           <div className={wrap}>
-            <h2 className="reveal text-section mb-8 max-w-[18em]">Built for people who sell their time.</h2>
+            <h2 className="reveal text-section mb-8 max-w-[18em]">Works with the tools you already use.</h2>
             <div className="grid gap-4 md:grid-cols-3">
               {features.map(({ Icon, title, body }, i) => (
                 <article key={title} className="reveal lift rounded-2xl border border-line bg-surface p-6" style={{ transitionDelay: `${i * 80}ms` }}>

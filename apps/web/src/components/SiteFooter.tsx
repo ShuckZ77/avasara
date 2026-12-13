@@ -15,7 +15,7 @@ export function SiteFooter() {
             <Logo />
           </Link>
           <p className="mt-3 max-w-[24em] text-muted-foreground">
-            A simple booking link for coaches, tutors and consultants.
+            The simple way to let people book time with you.
           </p>
         </div>
         <div>
