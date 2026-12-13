@@ -1,11 +1,13 @@
+import { useTheme } from "@/lib/theme"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-// Theme follows the device setting (same as the Dawn tokens). Toasts auto-hide after 4 s (docs/design.md).
+// Theme follows the site theme switcher. Toasts auto-hide after 4 s (docs/design.md).
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { dark } = useTheme()
   return (
     <Sonner
-      theme="system"
+      theme={dark ? "dark" : "light"}
       duration={4000}
       className="toaster group"
       icons={{

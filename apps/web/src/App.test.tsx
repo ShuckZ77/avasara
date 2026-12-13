@@ -26,4 +26,9 @@ describe('App routes', () => {
     renderAt('/u/priya')
     expect(screen.getByRole('heading', { name: '@priya' })).toBeInTheDocument()
   })
+
+  it('footer links to the real GitHub repo', () => {
+    renderAt('/')
+    expect(screen.getByRole('link', { name: /Open source on GitHub/ })).toHaveAttribute('href', 'https://github.com/ShuckZ77/avasara')
+  })
 })

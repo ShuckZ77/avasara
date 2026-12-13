@@ -8,7 +8,7 @@ export function BookingPage() {
     <div className="min-h-svh">
       <main className="mx-auto max-w-[420px] px-5 py-10">
         <div className="flex items-center gap-3">
-          <span className="grid size-12 place-items-center rounded-full bg-saffron-tint font-semibold uppercase">
+          <span className="grid size-12 place-items-center rounded-full bg-action-tint font-semibold uppercase">
             {handle.slice(0, 2)}
           </span>
           <div>

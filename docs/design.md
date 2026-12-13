@@ -1,32 +1,40 @@
-# Design: Dawn
+# Design: Dawn (light) + Royal (dark)
 
-Feel: a well-made paper planner. Warm cream, dark ink, one saffron action per screen, an editorial serif for titles. Motion only confirms what the user just did.
+Feel: a well-made paper planner by day, a royal evening by night. Warm cream or deep maroon-black, one action colour per screen, maroon and gold as quiet accents, an editorial serif for big titles. Motion confirms what the user did and gently introduces the page once.
 
-## Tokens (CSS variables; Tailwind reads them) · v1.1, contrast-checked 4 Dec 2026
-| Token | Light | Dark | Use |
+## Tokens (CSS variables; Tailwind reads them) · v1.2, contrast-checked 13 Dec 2026
+Light = **Dawn with royal accents**. Dark = **Royal dark**. Users pick Light / Dark / System with the switcher in the header (saved per device; default System).
+
+| Token | Light (Dawn + royal) | Dark (Royal) | Use |
 | --- | --- | --- | --- |
-| --paper | #FFF8EE | #17110C | Page background |
-| --surface | #FFFFFF | #221A14 | Cards, inputs |
-| --ink | #2A1A10 | #F6EBDD | Text, primary button fill |
-| --muted | #6E5A4A | #B9A693 | Secondary text |
-| --line | #F1D9B8 | #3A2C21 | Decorative dividers only |
-| --line-strong | #9C7F64 | #8A735E | Input and slot borders (≥3:1) |
-| --saffron | #FF8A3D | #FF9A55 | Fill for the one action and the selected slot. Text on it is always ink, never white (white = 2.35:1, fails) |
-| --saffron-tint | #FFE8D6 | #3A2516 | Selected nav item, highlights |
-| --saffron-ink | #C2410C | #FFB27A | Links, focus ring (4.91:1 on paper) |
-| --on-saffron | #2A1A10 | #2A1A10 | Text on saffron, both modes (dark-mode ink is cream and fails on saffron) |
-| --rose | #E0457B | #F0628F | Logo gradient end only |
-| --danger | #B8325F | #F0628F | Cancel, errors (tint #FBE6EC) |
-| --success | #2F7A4F | #5CB884 | Confirmed (tint #E6F2EA) |
-| --warning | #8A5A12 | #E0A84A | Waiting (agent bookings, unconfirmed) (tint #FBF0DC) |
+| --paper | #FFF8EE | #16100F | Page background |
+| --surface | #FFFFFF | #221819 | Cards, inputs |
+| --ink | #2A1A10 | #F3ECDF | Text, primary (ink) button fill |
+| --muted | #6E5A4A | #B8AE9F | Secondary text |
+| --line | #F1D9B8 | #3A2A2B | Decorative dividers only |
+| --line-strong | #9C7F64 | #7D6A5C | Input and slot borders (≥3:1) |
+| --action | #FF8A3D saffron | #D9B872 gold | The one action per screen, selected slot |
+| --on-action | #2A1A10 | #2A1A12 | Text on --action. Never white |
+| --action-tint | #FFE8D6 | #3A2226 | Selected nav item, highlights |
+| --accent-ink | #6E1A2F maroon | #E4C98F light gold | Links, focus ring, emphasised headline words, step numbers |
+| --gold | #C9A45C | #D9B872 | Decorative lines, hover borders. **Never text** (2.35:1 on white) |
+| --gold-ink | #8A6A2A | #D9B872 | Small gold text labels (4.77:1 light) |
+| --logo-from / --logo-to / --logo-glyph | #6E1A2F / #9B2D45 / #E4C98F | same | Logo only: maroon tile, gold अ |
+| --danger | #B8325F | #F0628F | Cancel, errors (tint #FBE6EC / #3A1A24) |
+| --success | #2F7A4F | #5CB884 | Confirmed (tint #E6F2EA / #1B2E22) |
+| --warning | #8A5A12 | #E0A84A | Waiting (tint #FBF0DC / #33270F) |
+
+Key ratios: maroon on paper 10.75 · on-action on saffron 7.14 · dark ink on paper 16.03 · dark muted on surface 7.91 · on-action on gold 8.80 · dark line-strong on surface 3.37.
+v1.1 → v1.2: `saffron*` tokens renamed to `action*`; saffron-ink replaced by maroon `accent-ink`; rose removed (logo is now maroon); dark mode is Royal.
 
 Visual reference: open `docs/design-board.html` in a browser. It shows every token, component state and screen, and agents can read its CSS directly.
 
-Rules: ~70% paper/surface, ~20% ink, <10% saffron. Rose only in the logo; destructive actions use danger. A host's accent replaces saffron on their guest pages; darken it automatically if text contrast is under 4.5:1.
+Rules: ~70% paper/surface, ~20% ink, <10% action colour, gold only as thin accents. Gradient only in the logo; destructive actions use danger. A host's accent replaces saffron on their guest pages; darken it automatically if text contrast is under 4.5:1.
 
 ## Type
 - Fraunces 600: page titles and event names only.
-- Instrument Sans: everything else; body 15–16 px, labels 13 px.
+- Poppins: everything else (UI and body); body 15–16 px, labels 13 px. Includes Devanagari.
+- Fluid sizes: `.text-display` (40–76 px), `.text-section` (28–44 px), `.text-lede` (16–19 px) via clamp().
 - Hindi: Tiro Devanagari Hindi for headings, Noto Sans Devanagari for body.
 - Times use tabular numbers (`font-variant-numeric: tabular-nums`).
 
@@ -46,9 +54,12 @@ Hover: surface 4% darker · Pressed: scale 0.98 · Focus: 2 px saffron-ink ring,
 | Confirmed | check mark draws once | 400 ms |
 | Toast | slide up, auto-hide 4 s | 200 ms |
 | Dialog | fade + scale 0.98 → 1 | 180 ms |
+| Hero entrance | fade + 14 px rise, staggered, once at load (no script) | 500 ms |
+| Sections below the fold | fade + 18 px rise once when scrolled into view | 500 ms |
+| Card hover | lift 4 px + gold border | 200 ms |
 | Loading | placeholder blocks, soft pulse; no spinners on guest pages | 1.2 s loop |
 
-Ease-out to enter, faster ease-in to exit. Animate opacity and transform only. `prefers-reduced-motion`: no slides, fades ≤ 100 ms. No confetti, parallax, scroll effects or auto-playing hero animation. CSS transitions first; the Motion library only for step transitions and the check mark.
+Ease-out to enter, faster ease-in to exit. Animate opacity and transform only. `prefers-reduced-motion`: no slides, fades ≤ 100 ms. No confetti, parallax, scroll-jacking or looping animation. One-time entrance and reveal are allowed (v1.2). CSS transitions first; the Motion library only for step transitions and the check mark.
 
 ## Components
 Button (ink, outline, quiet), Input, PhoneInput (+91 default), DayStrip, MonthCalendar, TimeSlot, TimezonePicker, FieldBuilder row, BookingCard, EmptyState, Toast, Dialog, Tabs, Table with phone card view, AvatarHeader, WhatsAppShare, DebugPanel.

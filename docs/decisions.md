@@ -30,3 +30,9 @@ Append new decisions at the bottom: date, decision, why. Never delete; mark supe
 | 2026-12-13 | New alias token `--on-saffron` = `#2A1A10` in both modes | Dark-mode ink is cream and gives 1.78:1 on saffron; the board hard-codes #2A1A10 on saffron (7.98:1 in dark). Not a new colour |
 | 2026-12-13 | shadcn/ui (radix-nova) themed onto Dawn: rings and backdrop blur replaced with 1 px borders, 2 px saffron-ink focus outline, 40% disabled, toast via `sonner` (shadcn's current toast) | design.md rules: borders not shadows, no glass blur |
 | 2026-12-13 | jsdom pinned to ^26 for tests | jsdom 31 needs Node ≥22.22; local machine has 22.13 |
+| 2026-12-13 | Light mode = Dawn with royal accents (maroon links/emphasis/focus, gold decorative lines); dark mode = Royal (maroon-black, gold action) | Owner's direction after comparing Dawn vs Royal; keeps Dawn's friendliness by day, premium feel at night |
+| 2026-12-13 | Light / Dark / System theme switcher in the header; choice saved per device; pre-paint script prevents a flash | Owner asked for a mode switcher; supersedes "no toggle in v1" |
+| 2026-12-13 | Tokens v1.2: `saffron*` renamed to semantic `action*`, `accent-ink`, `gold`, `gold-ink`; rose removed; logo maroon tile with gold अ | Same token must mean saffron in light and gold in dark |
+| 2026-12-13 | Body/UI font Poppins (replaces Instrument Sans); Fraunces kept for big headings | Owner's request for clearer text; Poppins includes Devanagari for Hindi |
+| 2026-12-13 | Landing: hero entrance runs without JS; below-fold sections reveal once on scroll; cards lift on hover; no parallax or looping motion | More fluid feel without hurting low-end phones or motion-sensitive users |
+| 2026-12-13 | Don't headline "open source" on the page; mention it once in the footer with a GitHub link to the real repo | Owner wants neutral positioning |

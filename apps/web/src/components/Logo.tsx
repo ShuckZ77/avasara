@@ -1,13 +1,14 @@
 import { cn } from '@/lib/utils'
 
-/** The Avasara mark. The saffron-to-rose gradient is allowed here and nowhere else (docs/design.md). */
+/** The Avasara mark: maroon tile, gold अ. The only place a gradient is allowed (docs/design.md). */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        'inline-grid size-9 place-items-center rounded-[10px] text-[19px] leading-none text-white',
-        'bg-[linear-gradient(140deg,#FF8A3D,#E0457B)] font-[Tiro_Devanagari_Hindi,serif]',
+        'inline-grid size-9 place-items-center rounded-[10px] text-[19px] leading-none',
+        'bg-[linear-gradient(140deg,var(--logo-from),var(--logo-to))] text-[var(--logo-glyph)]',
+        'font-[Tiro_Devanagari_Hindi,serif]',
         className,
       )}
     >

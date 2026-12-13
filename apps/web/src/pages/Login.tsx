@@ -1,13 +1,14 @@
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { SiteFooter } from '@/components/SiteFooter'
 import { SiteHeader } from '@/components/SiteHeader'
 
 export function Login() {
   return (
-    <div className="min-h-svh">
+    <div className="flex min-h-svh flex-col">
       <SiteHeader />
-      <main className="mx-auto max-w-md px-5 py-16">
+      <main className="mx-auto w-full flex-1 max-w-md px-5 py-16">
         <Card>
           <CardHeader>
             <CardTitle className="font-heading text-2xl">Sign in</CardTitle>
@@ -30,6 +31,7 @@ export function Login() {
           </CardContent>
         </Card>
       </main>
+      <SiteFooter />
     </div>
   )
 }

@@ -26,7 +26,7 @@ export function Dashboard() {
               aria-current={on ? 'page' : undefined}
               className={
                 'flex shrink-0 items-center gap-2 rounded-[10px] px-3 py-2 text-sm ' +
-                (on ? 'bg-saffron-tint font-semibold' : 'text-muted-foreground')
+                (on ? 'bg-action-tint font-semibold' : 'text-muted-foreground')
               }
             >
               <Icon className="size-4" strokeWidth={1.5} />

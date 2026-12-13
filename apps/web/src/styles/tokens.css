@@ -1,46 +1,57 @@
-/* Dawn design tokens v1.1 — source of truth: docs/design.md (contrast-checked 4 Dec 2026).
+/* Design tokens v1.2 — source of truth: docs/design.md.
+   Light = Dawn with royal accents. Dark = Royal dark. Contrast-checked 13 Dec 2026.
    Do not add colours here without updating docs/design.md. */
 :root {
   color-scheme: light;
+  /* surfaces and text */
   --paper: #FFF8EE;
   --surface: #FFFFFF;
   --ink: #2A1A10;
   --muted: #6E5A4A;
-  --line: #F1D9B8;
-  --line-strong: #9C7F64;
-  --saffron: #FF8A3D;
-  --saffron-tint: #FFE8D6;
-  --saffron-ink: #C2410C;
-  --rose: #E0457B;
+  --line: #F1D9B8;          /* decorative dividers only */
+  --line-strong: #9C7F64;   /* input and slot borders (>= 3:1) */
+  /* the one action per screen */
+  --action: #FF8A3D;        /* saffron */
+  --on-action: #2A1A10;     /* text on the action colour, never white */
+  --action-tint: #FFE8D6;   /* selected nav, highlights */
+  /* royal accents */
+  --accent-ink: #6E1A2F;    /* maroon: links, focus ring, emphasised words */
+  --gold: #C9A45C;          /* champagne gold: decorative lines, hover borders; never text */
+  --gold-ink: #8A6A2A;      /* gold for small text labels */
+  --logo-from: #6E1A2F;
+  --logo-to: #9B2D45;
+  --logo-glyph: #E4C98F;
+  /* status */
   --danger: #B8325F;
   --danger-tint: #FBE6EC;
   --success: #2F7A4F;
   --success-tint: #E6F2EA;
   --warning: #8A5A12;
   --warning-tint: #FBF0DC;
-  /* Text on saffron: light-mode ink in BOTH modes (design-board .btn.acc / .slot.sel). */
-  --on-saffron: #2A1A10;
 }
 
-/* Dark mode follows the device setting. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --paper: #17110C;
-    --surface: #221A14;
-    --ink: #F6EBDD;
-    --muted: #B9A693;
-    --line: #3A2C21;
-    --line-strong: #8A735E;
-    --saffron: #FF9A55;
-    --saffron-tint: #3A2516;
-    --saffron-ink: #FFB27A;
-    --rose: #F0628F;
-    --danger: #F0628F;
-    --danger-tint: #3A1A24;
-    --success: #5CB884;
-    --success-tint: #1B2E22;
-    --warning: #E0A84A;
-    --warning-tint: #33270F;
-  }
+/* Royal dark. Applied by the .dark class on <html> (set before first paint in index.html). */
+.dark {
+  color-scheme: dark;
+  --paper: #16100F;
+  --surface: #221819;
+  --ink: #F3ECDF;
+  --muted: #B8AE9F;
+  --line: #3A2A2B;
+  --line-strong: #7D6A5C;
+  --action: #D9B872;        /* gold */
+  --on-action: #2A1A12;
+  --action-tint: #3A2226;
+  --accent-ink: #E4C98F;
+  --gold: #D9B872;
+  --gold-ink: #D9B872;
+  --logo-from: #6E1A2F;
+  --logo-to: #9B2D45;
+  --logo-glyph: #E4C98F;
+  --danger: #F0628F;
+  --danger-tint: #3A1A24;
+  --success: #5CB884;
+  --success-tint: #1B2E22;
+  --warning: #E0A84A;
+  --warning-tint: #33270F;
 }
