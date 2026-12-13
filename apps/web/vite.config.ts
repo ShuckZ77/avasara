@@ -12,7 +12,8 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
-  server: { port: 5173, strictPort: true },
+  // 127.0.0.1 so both http://localhost:5173 and http://127.0.0.1:5173 work on Windows.
+  server: { host: '127.0.0.1', port: 5173, strictPort: true },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
