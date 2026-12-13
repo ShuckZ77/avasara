@@ -13,7 +13,7 @@ export function ChatMockup() {
               <LogoMark className="size-6 rounded-md text-[12px]" />
               <div className="min-w-0">
                 <p className="truncate text-[12px] font-semibold">Book a time with Priya</p>
-                <p className="truncate text-[11px] text-muted-foreground">Intro call · Coaching session</p>
+                <p className="truncate text-[11px] text-muted-foreground">Intro call · Session</p>
               </div>
             </div>
             <p className="truncate px-2 py-1.5 text-[11.5px] text-accent-ink">avasara.app/priya</p>

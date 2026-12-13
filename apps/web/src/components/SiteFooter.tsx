@@ -40,9 +40,8 @@ export function SiteFooter() {
           </span>
           <span className="flex items-center gap-4">
             <IndiaFlag />
-            <a href={REPO} className="inline-flex items-center gap-1.5 font-medium text-ink no-underline transition-colors hover:text-accent-ink">
-              <GitHubMark className="size-4" />
-              Open source on GitHub
+            <a href={REPO} aria-label="Avasara on GitHub" title="Avasara on GitHub" className="grid size-8 place-items-center rounded-full text-ink transition-colors hover:text-accent-ink">
+              <GitHubMark className="size-5" />
             </a>
           </span>
         </div>
