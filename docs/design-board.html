@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avasara Design Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600&family=Tiro+Devanagari+Hindi&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Dawn tokens (v1.1, contrast-checked 4 Dec 2026) */
+:root{
+  --paper:#FFF8EE;--surface:#FFFFFF;--ink:#2A1A10;--muted:#6E5A4A;--line:#F1D9B8;--line-strong:#9C7F64;
+  --saffron:#FF8A3D;--saffron-tint:#FFE8D6;--saffron-ink:#C2410C;--rose:#E0457B;--danger:#B8325F;--danger-tint:#FBE6EC;
+  --success:#2F7A4F;--success-tint:#E6F2EA;--warning:#8A5A12;--warning-tint:#FBF0DC;
+  --r-in:10px;--r-card:16px;
+  --serif:"Fraunces",Georgia,serif;--sans:"Instrument Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;--hi:"Tiro Devanagari Hindi",serif;
+}
+.dark{
+  --paper:#17110C;--surface:#221A14;--ink:#F6EBDD;--muted:#B9A693;--line:#3A2C21;--line-strong:#8A735E;
+  --saffron:#FF9A55;--saffron-tint:#3A2516;--saffron-ink:#FFB27A;--rose:#F0628F;--danger:#F0628F;--danger-tint:#3A1A24;
+  --success:#5CB884;--success-tint:#1B2E22;--warning:#E0A84A;--warning-tint:#33270F;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#EFE6DA;color:#2A1A10;font:15px/1.5 var(--sans)}
+.sheet{background:var(--paper);max-width:1440px;margin:0 auto 24px;padding:48px 56px 56px;break-before:page}
+.sheet:first-child{break-before:auto}
+.kicker{font:600 12px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--saffron-ink);margin-bottom:10px}
+h1{font:600 52px/1.05 var(--serif);margin:0 0 14px;letter-spacing:-.01em}
+h2{font:600 34px/1.1 var(--serif);margin:0 0 8px}
+h3{font:600 17px/1.3 var(--sans);margin:0 0 8px}
+p{margin:0 0 10px}
+.lede{color:var(--muted);font-size:17px;max-width:78ch;margin-bottom:26px}
+.note{color:var(--muted);font-size:13px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.box{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);padding:20px}
+code,.mono{font-family:var(--mono);font-size:12.5px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.06em}
+.pass{color:var(--success);font-weight:600}.fail{color:var(--danger);font-weight:600}
+
+/* cover */
+.cover{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:start}
+.mark{width:64px;height:64px;border-radius:18px;background:linear-gradient(140deg,#FF8A3D,#E0457B);display:grid;place-items:center;color:#fff;font:34px/1 var(--hi);margin-bottom:22px}
+.toc li{margin-bottom:6px}
+.principles{counter-reset:p;list-style:none;padding:0;margin:0}
+.principles li{counter-increment:p;padding:14px 0 14px 46px;border-top:1px solid var(--line);position:relative}
+.principles li::before{content:counter(p);position:absolute;left:0;top:12px;font:600 26px/1 var(--serif);color:var(--saffron-ink)}
+
+/* swatches */
+.sw{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.sw .chip{height:74px;display:flex;align-items:flex-end;padding:8px 10px;font:500 12px var(--mono)}
+.sw .meta{padding:10px 12px;font-size:13px}
+.sw .meta b{display:block;font-size:14px}
+.ratio{display:flex;height:34px;border-radius:10px;overflow:hidden;border:1px solid var(--line);margin:8px 0 6px}
+.ratio div{display:flex;align-items:center;padding-left:10px;font-size:12px;font-weight:600}
+
+/* type */
+.spec{display:grid;grid-template-columns:170px 1fr;gap:12px 24px;align-items:baseline}
+.spec .lbl{color:var(--muted);font-size:12.5px;font-family:var(--mono)}
+
+/* components */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:var(--r-in);font:600 15px var(--sans);border:1px solid transparent;cursor:pointer;white-space:nowrap}
+.btn.ink{background:var(--ink);color:var(--paper)}
+.btn.acc{background:var(--saffron);color:#2A1A10}
+.btn.out{background:var(--surface);color:var(--ink);border-color:var(--line-strong)}
+.btn.quiet{background:transparent;color:var(--ink)}
+.btn.danger{background:var(--surface);color:var(--danger);border-color:var(--danger)}
+.btn.focus{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--saffron-ink)}
+.btn.dis{opacity:.4}
+.btn.sm{height:34px;padding:0 12px;font-size:13.5px}
+.btn.wa{background:#fff;color:#1F7A45;border-color:#9FD3B4}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field label{font-size:13px;font-weight:600}
+.input{height:44px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--surface);padding:0 12px;display:flex;align-items:center;color:var(--ink);font-size:15px}
+.input.ph{color:var(--muted)}
+.input.focus{border-color:var(--ink);box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--saffron-ink)}
+.input.err{border-color:var(--danger)}
+.help{font-size:12.5px;color:var(--muted)}.help.err{color:var(--danger)}
+.slot{height:44px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--surface);display:grid;place-items:center;font:600 15px var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+.slot.hover{background:#F7EFE5}
+.slot.sel{background:var(--saffron);border:2px solid var(--ink);color:#2A1A10}
+.slot.off{opacity:.4;text-decoration:line-through}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.day{border:1px solid var(--line);border-radius:var(--r-in);background:var(--surface);text-align:center;padding:6px 0;font-size:12px;color:var(--muted)}
+.day b{display:block;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.day.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}.day.on b{color:var(--paper)}
+.day.none{opacity:.45}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:6px;font-size:12.5px;font-weight:600}
+.badge.ok{background:var(--success-tint);color:var(--success)}
+.badge.wait{background:var(--warning-tint);color:var(--warning)}
+.badge.no{background:var(--danger-tint);color:var(--danger)}
+.badge.src{background:var(--paper);color:var(--muted);border:1px solid var(--line)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.toast{display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--paper);border-radius:12px;padding:12px 14px;font-size:14px;max-width:360px}
+.toast .code{font-family:var(--mono);font-size:11.5px;opacity:.7}
+.empty{border:1px dashed var(--line-strong);border-radius:var(--r-card);padding:22px;text-align:left}
+.ico{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.comp h3{margin-bottom:12px}
+.comp .cap{font-size:12px;color:var(--muted);margin-top:6px;font-family:var(--mono)}
+
+/* phones */
+.phones{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;align-items:start}
+.phone{border:10px solid #1E140D;border-radius:38px;background:var(--paper);overflow:hidden;height:720px;position:relative;color:var(--ink)}
+.phone .bar{height:30px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font:600 12px var(--sans)}
+.phone .in{padding:8px 18px 18px}
+.cap2{font-size:13px;margin-top:10px}
+.cap2 b{display:block}
+.host{display:flex;gap:12px;align-items:center}
+.av{width:46px;height:46px;border-radius:50%;background:linear-gradient(140deg,#F3C9A6,#D98A6A);display:grid;place-items:center;font:600 17px var(--serif);color:#4A2A18;flex:none}
+.av.lg{width:76px;height:76px;font-size:28px}
+.ev{font:600 24px/1.15 var(--serif);margin:14px 0 6px}
+.metaline{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:14px}
+.metaline span{display:inline-flex;gap:5px;align-items:center}
+.metaline .ico{width:15px;height:15px}
+.evcard{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:12px 14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.evcard b{display:block;font-size:15px}.evcard span{font-size:12.5px;color:var(--muted)}
+.tz{font-size:12.5px;color:var(--muted);margin:10px 0 4px;display:flex;gap:6px;align-items:center}
+.tz u{color:var(--saffron-ink);text-decoration:underline;text-underline-offset:2px}
+.sticky{position:absolute;left:0;right:0;bottom:0;padding:14px 18px 18px;background:var(--paper);border-top:1px solid var(--line)}
+.sticky .btn{width:100%}
+.ask{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);background:var(--surface);margin-top:12px;display:flex;gap:8px;align-items:center}
+.check{width:64px;height:64px;border-radius:50%;background:var(--success-tint);display:grid;place-items:center;margin:26px auto 14px}
+.check .ico{width:32px;height:32px;stroke:var(--success);stroke-width:2.2}
+.center{text-align:center}
+.sumrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sumrow .ico{color:var(--muted)}
+.links{display:flex;gap:8px;justify-content:center;margin-top:10px;font-size:13px}
+.links a{color:var(--saffron-ink)}
+.social{display:flex;gap:8px;margin:10px 0 16px}
+.social span{border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:12px;color:var(--muted);background:var(--surface)}
+
+/* desktop */
+.desk{border:1px solid #D9C7B0;border-radius:14px;overflow:hidden;background:var(--paper);color:var(--ink)}
+.chrome{height:34px;background:#EADCCB;display:flex;align-items:center;gap:7px;padding:0 14px}
+.chrome i{width:10px;height:10px;border-radius:50%;background:#CDB79E;display:block}
+.chrome .url{margin-left:14px;background:#F7EFE5;border-radius:6px;padding:3px 12px;font:12px var(--mono);color:#6E5A4A}
+.app{display:grid;grid-template-columns:210px 1fr;min-height:560px}
+.side{border-right:1px solid var(--line);padding:18px 14px;background:var(--surface)}
+.brand{display:flex;gap:9px;align-items:center;font:600 18px var(--serif);margin-bottom:20px}
+.brand .m{width:28px;height:28px;border-radius:8px;background:linear-gradient(140deg,#FF8A3D,#E0457B);color:#fff;display:grid;place-items:center;font:16px/1 var(--hi)}
+.nav a{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;margin-bottom:2px}
+.nav a.on{background:var(--saffron-tint);font-weight:600}
+.nav a .ico{width:16px;height:16px;color:var(--muted)}
+.main{padding:24px 28px}
+.main h2{font-size:26px}
+.linkbar{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px 8px 8px 14px;margin:14px 0 20px}
+.linkbar .u{flex:1;font:13px var(--mono)}
+.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:20px}
+.list .item{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.list .t{font:600 15px var(--sans);font-variant-numeric:tabular-nums}
+.list .w{font-size:14px}.list .w span{display:block;font-size:12.5px;color:var(--muted)}
+.stat{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;margin-bottom:12px}
+.stat .n{font:600 30px/1 var(--serif);margin:6px 0 4px}
+.stat .l{font-size:12.5px;color:var(--muted)}
+.bars{display:flex;gap:6px;align-items:flex-end;height:60px;margin-top:10px}
+.bars div{flex:1;background:var(--line);border-radius:4px 4px 0 0}
+.bars div.hi{background:var(--saffron)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:12px 0 16px}
+.tabs span{padding:8px 12px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs span.on{color:var(--ink);font-weight:600;border-color:var(--ink)}
+.fb{display:grid;grid-template-columns:1.25fr 1fr;gap:20px}
+.frow{display:grid;grid-template-columns:22px 1fr auto auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px;margin-bottom:8px;font-size:14px}
+.frow .grip{color:var(--muted);letter-spacing:-2px;font-weight:700}
+.frow small{color:var(--muted);font-size:12px}
+.tog{width:34px;height:20px;border-radius:10px;background:var(--line-strong);position:relative}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.tog.on{background:var(--ink)}.tog.on::after{left:17px}
+.prev{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:16px}
+.tbl td{font-size:13.5px}
+.tbl .num{font-variant-numeric:tabular-nums}
+
+/* debug */
+.debug{position:absolute;right:16px;bottom:16px;width:470px;background:#1E140D;color:#F6EBDD;border-radius:14px;box-shadow:0 12px 40px rgba(30,20,13,.35);font:12.5px/1.45 var(--mono);overflow:hidden}
+.debug .dh{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #3A2C21}
+.debug .dt{display:flex;gap:2px;padding:6px 8px;border-bottom:1px solid #3A2C21}
+.debug .dt span{padding:4px 10px;border-radius:6px;color:#B9A693}
+.debug .dt span.on{background:#3A2C21;color:#F6EBDD}
+.debug table td,.debug table th{border-color:#3A2C21;padding:6px 10px;font-size:12px}
+.debug table th{color:#B9A693}
+.r{color:#FFB27A}.g{color:#5CB884}.y{color:#E0A84A}
+.callout{border-left:3px solid var(--saffron-ink);padding:6px 0 6px 14px;margin:10px 0}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.flow div{padding:14px;border-right:1px solid var(--line);font-size:13.5px}
+.flow div:last-child{border-right:0}
+.flow b{display:block;font:600 15px var(--sans);margin-bottom:4px}
+.flow .ms{font-family:var(--mono);font-size:12px;color:var(--saffron-ink)}
+@media print{html,body{background:var(--paper)} .sheet{margin:0;max-width:none}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+ <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
+ <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+ <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9H3z"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+ <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+ <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v7h-3"/></symbol>
+</svg>
+
+<!-- 1. COVER -->
+<section class="sheet" id="cover">
+ <div class="cover">
+  <div>
+   <div class="mark">अ</div>
+   <div class="kicker">Avasara · design board · v1.1 · 4 Dec 2026</div>
+   <h1>Dawn: how Avasara looks, feels and moves</h1>
+   <p class="lede">A booking app should feel like a well-made paper planner: warm, calm and quick. This board is the visual spec your coding agent builds from. Every colour pair here was contrast-checked against WCAG 2.2, and the screens use real content, not placeholders.</p>
+   <h3>Inside</h3>
+   <ol class="toc">
+    <li>Colour: tokens, light and dark, contrast results, and why Dawn</li>
+    <li>Type and spacing</li>
+    <li>Components and their states</li>
+    <li>Guest screens on a phone (the 60-second booking)</li>
+    <li>Host screens on a laptop (home, form builder, bookings)</li>
+    <li>Debug panel for nerds</li>
+    <li>Motion, accessibility and the "doesn't look AI-made" checklist</li>
+   </ol>
+  </div>
+  <div>
+   <h3>Five design principles</h3>
+   <ol class="principles">
+    <li><b>One job per screen.</b> A guest picks a day, then a time, then types their name. Nothing else competes.</li>
+    <li><b>One accent per screen.</b> Saffron marks the single thing to do next. Everything else is ink on cream.</li>
+    <li><b>Phone first for guests, laptop first for hosts.</b> Guests arrive from WhatsApp and Instagram; hosts set up at a desk.</li>
+    <li><b>Show the real thing.</b> Real names, real times, real time zones. No lorem ipsum, no stock illustrations.</li>
+    <li><b>Explain, don't hide.</b> Every error has a plain sentence and an AVA code; the debug panel shows why a slot is missing.</li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+<!-- 2. COLOUR -->
+<section class="sheet" id="colour">
+ <div class="kicker">1 · Colour</div>
+ <h2>Cream paper, dark ink, one saffron action</h2>
+ <p class="lede">These are the tokens your code uses as CSS variables. Light mode is the default; dark mode follows the phone's setting. Hosts can swap saffron for their own brand colour on their guest pages.</p>
+ <div class="grid4" style="grid-template-columns:repeat(6,1fr)">
+  <div class="sw"><div class="chip" style="background:#FFF8EE;color:#2A1A10;border-bottom:1px solid #F1D9B8">#FFF8EE</div><div class="meta"><b>paper</b>Page background</div></div>
+  <div class="sw"><div class="chip" style="background:#FFFFFF;color:#2A1A10;border-bottom:1px solid #F1D9B8">#FFFFFF</div><div class="meta"><b>surface</b>Cards, inputs</div></div>
+  <div class="sw"><div class="chip" style="background:#2A1A10;color:#FFF8EE">#2A1A10</div><div class="meta"><b>ink</b>Text, main button</div></div>
+  <div class="sw"><div class="chip" style="background:#6E5A4A;color:#FFF8EE">#6E5A4A</div><div class="meta"><b>muted</b>Secondary text</div></div>
+  <div class="sw"><div class="chip" style="background:#F1D9B8;color:#2A1A10">#F1D9B8</div><div class="meta"><b>line</b>Dividers (decorative)</div></div>
+  <div class="sw"><div class="chip" style="background:#9C7F64;color:#FFF8EE">#9C7F64</div><div class="meta"><b>line-strong</b>Input and slot borders</div></div>
+  <div class="sw"><div class="chip" style="background:#FF8A3D;color:#2A1A10">#FF8A3D</div><div class="meta"><b>saffron</b>Fill for the one action</div></div>
+  <div class="sw"><div class="chip" style="background:#FFE8D6;color:#2A1A10">#FFE8D6</div><div class="meta"><b>saffron-tint</b>Selected nav, highlights</div></div>
+  <div class="sw"><div class="chip" style="background:#C2410C;color:#FFF8EE">#C2410C</div><div class="meta"><b>saffron-ink</b>Links, focus ring</div></div>
+  <div class="sw"><div class="chip" style="background:#2F7A4F;color:#FFF8EE">#2F7A4F</div><div class="meta"><b>success</b>Confirmed</div></div>
+  <div class="sw"><div class="chip" style="background:#8A5A12;color:#FFF8EE">#8A5A12</div><div class="meta"><b>warning</b>Waiting to confirm</div></div>
+  <div class="sw"><div class="chip" style="background:#B8325F;color:#FFF8EE">#B8325F</div><div class="meta"><b>danger</b>Cancel, errors</div></div>
+ </div>
+ <div class="row" style="margin-top:12px;gap:18px">
+  <div class="sw" style="width:170px"><div class="chip" style="background:linear-gradient(140deg,#FF8A3D,#E0457B);color:#fff">#FF8A3D → #E0457B</div><div class="meta"><b>logo gradient</b>Only in the mark</div></div>
+  <div style="flex:1">
+   <h3>How much of each colour</h3>
+   <div class="ratio"><div style="width:70%;background:#FFF8EE">70% paper and surface</div><div style="width:20%;background:#2A1A10;color:#FFF8EE">20% ink</div><div style="width:10%;background:#FF8A3D;color:#2A1A10">&lt;10%</div></div>
+   <p class="note">If a screen has two saffron things, one of them is wrong.</p>
+  </div>
+ </div>
+
+ <div class="grid2" style="margin-top:26px">
+  <div>
+   <h3>Contrast results (WCAG 2.2: text needs 4.5:1, borders and focus rings 3:1)</h3>
+   <table>
+    <tr><th>Pair</th><th>Ratio</th><th>Result</th></tr>
+    <tr><td>ink on paper</td><td class="mono">15.88</td><td class="pass">AAA</td></tr>
+    <tr><td>muted on paper</td><td class="mono">6.18</td><td class="pass">AA</td></tr>
+    <tr><td>ink text on saffron (selected slot, accent button)</td><td class="mono">7.14</td><td class="pass">AAA</td></tr>
+    <tr><td>white text on saffron</td><td class="mono">2.35</td><td class="fail">Fails: never do this</td></tr>
+    <tr><td>saffron-ink links on paper</td><td class="mono">4.91</td><td class="pass">AA</td></tr>
+    <tr><td>line-strong input border on white</td><td class="mono">3.73</td><td class="pass">AA (non-text)</td></tr>
+    <tr><td>warning text on its tint</td><td class="mono">5.24</td><td class="pass">AA</td></tr>
+    <tr><td>danger text on its tint</td><td class="mono">4.82</td><td class="pass">AA</td></tr>
+    <tr><td>success on white</td><td class="mono">5.23</td><td class="pass">AA</td></tr>
+    <tr><td>dark mode: ink on paper / muted on surface</td><td class="mono">15.91 / 7.29</td><td class="pass">AAA / AAA</td></tr>
+   </table>
+   <p class="note" style="margin-top:8px">What changed from the first brand mockup: white text on saffron failed, so selected slots now use ink text with a 2 px ink border. Warning and danger were darkened for text, and saffron-ink and line-strong were added for links, focus rings and input borders. Rose stays in the logo only.</p>
+  </div>
+  <div>
+   <h3>Why Dawn, and when you'd pick something else</h3>
+   <table>
+    <tr><th>Direction</th><th>Feels</th><th>Pick it if</th></tr>
+    <tr><td><b>Dawn</b> (chosen)</td><td>Warm, calm, premium, Indian roots without clichés</td><td>Your users are coaches, counsellors and creators who sell trust. Calendly is blue and much of SaaS is blue, purple or black and white, so warm cream stands out in a screenshot and a GitHub README.</td></tr>
+    <tr><td>Indigo night</td><td>Technical, global, like Linear</td><td>Your main users were developers and dev teams.</td></tr>
+    <tr><td>Marigold pop</td><td>Loud, festive, playful</td><td>You only served Instagram creators and wanted maximum screenshot energy.</td></tr>
+   </table>
+   <div class="callout"><b>Product lesson.</b> Colour is a positioning decision, not decoration. Choose it from who the user is and where your product will be seen (README, WhatsApp previews, Instagram stories), then lock it with tokens so an AI agent can't drift.</div>
+   <h3 style="margin-top:14px">Host accent colour</h3>
+   <p class="note">A host's own colour replaces saffron on their guest pages. The app checks the contrast of ink on that colour and darkens it until it reaches 4.5:1, so a host can't make their page unreadable.</p>
+  </div>
+ </div>
+</section>
+
+<!-- 3. TYPE -->
+<section class="sheet" id="type">
+ <div class="kicker">2 · Type and spacing</div>
+ <h2>An editorial serif for names, a clear sans for everything else</h2>
+ <p class="lede">Fraunces gives event names a human, printed feel. Instrument Sans keeps forms and tables crisp. Both are free on Google Fonts, and we load only the weights we use so the page stays light.</p>
+ <div class="grid2">
+  <div class="box">
+   <div class="spec">
+    <div class="lbl">Display · Fraunces 600 · 40/44</div><div style="font:600 40px/1.1 var(--serif)">30-min intro call</div>
+    <div class="lbl">Title · Fraunces 600 · 26/32</div><div style="font:600 26px/1.2 var(--serif)">Good morning, Priya</div>
+    <div class="lbl">Heading · Sans 600 · 17/24</div><div style="font:600 17px/1.4 var(--sans)">Your details</div>
+    <div class="lbl">Body · Sans 400 · 16/24</div><div style="font:400 16px/1.5 var(--sans)">Pick a time that works for you. Times are shown in your time zone.</div>
+    <div class="lbl">Label · Sans 600 · 13/18</div><div style="font:600 13px/1.4 var(--sans)">Phone number</div>
+    <div class="lbl">Numbers · tabular</div><div style="font:600 18px var(--sans);font-variant-numeric:tabular-nums">09:30 · 11:30 · 14:00 · 16:30</div>
+    <div class="lbl">Hindi heading · Tiro Devanagari</div><div style="font:32px/1.3 var(--hi)">अपना समय चुनें</div>
+    <div class="lbl">Code · JetBrains Mono</div><div class="mono">AVA-3001 · req_7f3a9c</div>
+   </div>
+   <p class="note" style="margin-top:12px">Hindi line reads "Choose your time". Hindi body text uses Noto Sans Devanagari. The mono font appears only in the debug panel and API docs.</p>
+  </div>
+  <div>
+   <h3>Spacing and shape</h3>
+   <table>
+    <tr><th>Rule</th><th>Value</th></tr>
+    <tr><td>Spacing grid</td><td>4 px steps: 4, 8, 12, 16, 24, 32, 48</td></tr>
+    <tr><td>Tap targets</td><td>At least 44 × 44 px (slots, buttons, day chips)</td></tr>
+    <tr><td>Corner radius</td><td>10 px inputs, slots and buttons · 16 px cards · never fully round pills</td></tr>
+    <tr><td>Borders vs shadows</td><td>1 px borders everywhere; one soft shadow only on floating panels (dialogs, debug panel)</td></tr>
+    <tr><td>Width</td><td>Guest pages max 480 px wide even on desktop; host app 1200 px</td></tr>
+    <tr><td>Alignment</td><td>Left-aligned; centred only on the confirmation screen</td></tr>
+   </table>
+   <h3 style="margin-top:20px">Copy voice</h3>
+   <table>
+    <tr><th>Write</th><th>Not</th></tr>
+    <tr><td>Pick a time</td><td>Select your preferred timeslot!</td></tr>
+    <tr><td>You're booked</td><td>Woohoo! Your meeting is scheduled 🎉</td></tr>
+    <tr><td>Someone just took that time. Pick another.</td><td>Oops! Something went wrong.</td></tr>
+    <tr><td>Paste times</td><td>✨ AI Magic Scheduler</td></tr>
+   </table>
+  </div>
+ </div>
+</section>
+
+<!-- 4. COMPONENTS -->
+<section class="sheet" id="components">
+ <div class="kicker">3 · Components</div>
+ <h2>The parts, with every state the agent must build</h2>
+ <p class="lede">Built on shadcn/ui and restyled with Dawn tokens. Each component shows default, hover, focus, selected, disabled and error where they apply.</p>
+ <div class="grid3">
+  <div class="box comp">
+   <h3>Buttons</h3>
+   <div class="row"><span class="btn ink">Confirm booking</span><span class="btn acc">Get your link</span></div>
+   <div class="row" style="margin-top:10px"><span class="btn out">Reschedule</span><span class="btn quiet">Skip</span><span class="btn danger">Cancel booking</span></div>
+   <div class="row" style="margin-top:10px"><span class="btn ink focus">Focused</span><span class="btn ink dis">Disabled</span></div>
+   <div class="row" style="margin-top:10px"><span class="btn wa"><svg class="ico"><use href="#i-chat"/></svg>Share on WhatsApp</span></div>
+   <p class="cap">ink = main action · acc = once per page, marketing only · out/quiet = secondary · danger = destructive</p>
+  </div>
+  <div class="box comp">
+   <h3>Inputs</h3>
+   <div class="field"><label>Name</label><div class="input">Rahul Mehta</div></div>
+   <div class="field"><label>Email</label><div class="input focus">rahul@</div><span class="help">We'll send the invite here</span></div>
+   <div class="field"><label>Phone</label><div class="input err">+91 98765</div><span class="help err">Enter a 10-digit number</span></div>
+   <p class="cap">default · focus (ink border + saffron-ink ring) · error (danger + message)</p>
+  </div>
+  <div class="box comp">
+   <h3>Day strip and time slots</h3>
+   <div class="days"><div class="day">Mon<b>8</b></div><div class="day on">Tue<b>9</b></div><div class="day">Wed<b>10</b></div><div class="day none">Thu<b>11</b></div><div class="day">Fri<b>12</b></div></div>
+   <div class="grid2" style="gap:8px;margin-top:12px"><div class="slot">10:00</div><div class="slot hover">10:30</div><div class="slot sel">11:30</div><div class="slot off">14:00</div></div>
+   <p class="cap">slot: default · hover · selected (saffron + 2 px ink border, ink text) · taken (40%, struck)</p>
+  </div>
+  <div class="box comp">
+   <h3>Status badges</h3>
+   <div class="row"><span class="badge ok"><i class="dot"></i>Confirmed</span><span class="badge wait"><i class="dot"></i>Waiting for guest</span><span class="badge no"><i class="dot"></i>Cancelled</span></div>
+   <div class="row" style="margin-top:10px"><span class="badge src">Booking page</span><span class="badge src">Instagram</span><span class="badge src">AI agent</span><span class="badge src">API</span></div>
+   <p class="cap">Colour plus a word, never colour alone</p>
+  </div>
+  <div class="box comp">
+   <h3>Toast and error</h3>
+   <div class="toast"><svg class="ico"><use href="#i-check"/></svg><div>Link copied</div></div>
+   <div class="toast" style="margin-top:10px;background:var(--danger)"><div>Someone just took that time. Pick another.<div class="code">AVA-3001 · req_7f3a9c</div></div></div>
+   <p class="cap">Auto-hide after 4 s · code shown small for support and debugging</p>
+  </div>
+  <div class="box comp">
+   <h3>Empty state</h3>
+   <div class="empty"><b style="font:600 18px var(--serif)">No bookings yet</b><p class="note" style="margin:6px 0 12px">Share your link on WhatsApp or put it in your Instagram bio. Your first booking will show here.</p><div class="row"><span class="btn ink sm"><svg class="ico"><use href="#i-copy"/></svg>Copy link</span><span class="btn wa sm"><svg class="ico"><use href="#i-chat"/></svg>WhatsApp</span></div></div>
+   <p class="cap">Every empty screen says what to do next</p>
+  </div>
+ </div>
+</section>
+
+<!-- 5. GUEST SCREENS -->
+<section class="sheet" id="guest">
+ <div class="kicker">4 · Guest screens · phone, 375 px</div>
+ <h2>Book in under a minute, no account</h2>
+ <p class="lede">Most guests tap a link inside WhatsApp or Instagram, so these are designed for a thumb. The main button sits at the bottom of the screen where the thumb rests.</p>
+ <div class="phones">
+  <!-- host page -->
+  <div>
+   <div class="phone"><div class="bar"><span>9:41</span><span>avasara.app</span></div><div class="in">
+    <div class="center" style="margin-top:10px"><div class="av lg" style="margin:0 auto">PS</div>
+     <div style="font:600 24px/1.2 var(--serif);margin-top:10px">Priya Sharma</div>
+     <div class="note">Career coach · Bengaluru</div>
+     <p style="font-size:14px;margin:10px 0 0">I help early-career engineers plan their next move. Book a free intro, then decide.</p>
+    </div>
+    <div class="social" style="justify-content:center"><span>Instagram</span><span>YouTube</span><span>LinkedIn</span></div>
+    <div class="evcard"><div><b>30-min intro call</b><span>Free · Google Meet</span></div><svg class="ico"><use href="#i-arrow"/></svg></div>
+    <div class="evcard"><div><b>60-min coaching session</b><span>Google Meet</span></div><svg class="ico"><use href="#i-arrow"/></svg></div>
+    <div class="evcard"><div><b>CV review</b><span>45 min · Google Meet</span></div><svg class="ico"><use href="#i-arrow"/></svg></div>
+    <p class="note center" style="margin-top:18px">Booking by Avasara · open source</p>
+   </div></div>
+   <div class="cap2"><b>1 · Host page (link-in-bio)</b>One link for the Instagram bio. Lists event types; tapping one opens the picker.</div>
+  </div>
+  <!-- pick time -->
+  <div>
+   <div class="phone"><div class="bar"><span>9:41</span><span>avasara.app</span></div><div class="in">
+    <div class="host"><div class="av">PS</div><div><b style="font-size:15px">Priya Sharma</b><div class="note">Career coach</div></div></div>
+    <div class="ev">30-min intro call</div>
+    <div class="metaline"><span><svg class="ico"><use href="#i-clock"/></svg>30 min</span><span><svg class="ico"><use href="#i-video"/></svg>Google Meet</span></div>
+    <div style="font-weight:600;font-size:14px;margin-bottom:8px">December</div>
+    <div class="days"><div class="day">Mon<b>8</b></div><div class="day on">Tue<b>9</b></div><div class="day">Wed<b>10</b></div><div class="day none">Thu<b>11</b></div><div class="day">Fri<b>12</b></div></div>
+    <div class="tz"><svg class="ico" style="width:14px;height:14px"><use href="#i-globe"/></svg>Times in Asia/Kolkata · <u>change</u></div>
+    <div class="grid2" style="gap:8px;margin-top:6px"><div class="slot">10:00</div><div class="slot sel">11:30</div><div class="slot">14:00</div><div class="slot">16:30</div></div>
+    <div class="ask"><svg class="ico"><use href="#i-text"/></svg>Or type: "Thursday evening, I'm in Dubai"</div>
+   </div><div class="sticky"><span class="btn ink">Next: your details</span></div></div>
+   <div class="cap2"><b>2 · Pick a time</b>Day strip, then slots. The typing box appears only if the host turned AI on (P4).</div>
+  </div>
+  <!-- details -->
+  <div>
+   <div class="phone"><div class="bar"><span>9:41</span><span>avasara.app</span></div><div class="in">
+    <div class="row note" style="gap:6px"><svg class="ico"><use href="#i-back"/></svg>Tue 9 Dec · 11:30 to 12:00</div>
+    <div class="ev" style="font-size:22px">Your details</div>
+    <div class="field"><label>Name</label><div class="input">Rahul Mehta</div></div>
+    <div class="field"><label>Email</label><div class="input">rahul.mehta@gmail.com</div></div>
+    <div class="field"><label>Phone (optional)</label><div class="input">+91 98765 43210</div></div>
+    <div class="field"><label>What would you like to discuss?</label><div class="input ph" style="height:72px;align-items:flex-start;padding-top:10px">Switching from QA to product…</div></div>
+    <div class="row" style="font-size:13px;gap:8px"><span style="width:18px;height:18px;border-radius:5px;background:var(--ink);display:grid;place-items:center"><svg class="ico" style="width:13px;height:13px;stroke:#FFF8EE;stroke-width:2.4"><use href="#i-check"/></svg></span>Send me updates on WhatsApp</div>
+   </div><div class="sticky"><span class="btn ink">Confirm booking</span></div></div>
+   <div class="cap2"><b>3 · Your details</b>The host's own form. Name and email always; other fields from the form builder.</div>
+  </div>
+  <!-- confirmed -->
+  <div>
+   <div class="phone"><div class="bar"><span>9:41</span><span>avasara.app</span></div><div class="in">
+    <div class="check"><svg class="ico"><use href="#i-check"/></svg></div>
+    <div class="center" style="font:600 26px/1.2 var(--serif)">You're booked</div>
+    <p class="center note" style="margin:6px 0 16px">An invite with the Meet link is on its way to rahul.mehta@gmail.com</p>
+    <div class="sumrow"><svg class="ico"><use href="#i-cal"/></svg>Tue 9 Dec, 11:30 to 12:00</div>
+    <div class="sumrow"><svg class="ico"><use href="#i-user"/></svg>Priya Sharma · 30-min intro call</div>
+    <div class="sumrow"><svg class="ico"><use href="#i-video"/></svg>Google Meet link in the invite</div>
+    <div style="display:grid;gap:8px;margin-top:16px"><span class="btn out"><svg class="ico"><use href="#i-cal"/></svg>Add to calendar</span><span class="btn wa"><svg class="ico"><use href="#i-chat"/></svg>Message Priya on WhatsApp</span></div>
+    <div class="links"><a>Reschedule</a>·<a>Cancel</a></div>
+   </div></div>
+   <div class="cap2"><b>4 · Confirmed</b>The check mark draws once (400 ms). The only centred screen.</div>
+  </div>
+ </div>
+ <div class="grid2" style="margin-top:28px;grid-template-columns:300px 1fr;align-items:start">
+  <div class="dark">
+   <div class="phone" style="height:540px"><div class="bar"><span>21:41</span><span>avasara.app</span></div><div class="in">
+    <div class="host"><div class="av">PS</div><div><b style="font-size:15px">Priya Sharma</b><div class="note">Career coach</div></div></div>
+    <div class="ev">30-min intro call</div>
+    <div class="days"><div class="day">Mon<b>8</b></div><div class="day on">Tue<b>9</b></div><div class="day">Wed<b>10</b></div><div class="day none">Thu<b>11</b></div><div class="day">Fri<b>12</b></div></div>
+    <div class="tz"><svg class="ico" style="width:14px;height:14px"><use href="#i-globe"/></svg>Times in Asia/Kolkata · <u>change</u></div>
+    <div class="grid2" style="gap:8px;margin-top:6px"><div class="slot">10:00</div><div class="slot sel" style="border-color:#F6EBDD">11:30</div><div class="slot">14:00</div><div class="slot">16:30</div></div>
+   </div><div class="sticky"><span class="btn ink">Next: your details</span></div></div>
+  </div>
+  <div>
+   <h3>Dark mode</h3>
+   <p>Same layout, warm dark browns instead of black, so it still feels like Dawn at night. It follows the phone's setting; there is no toggle to build in v1.</p>
+   <h3 style="margin-top:18px">Why these choices</h3>
+   <table>
+    <tr><th>Choice</th><th>Reason</th></tr>
+    <tr><td>Day strip, not a month grid, on phones</td><td>1:1 calls are usually booked for the next few days; a strip is one thumb swipe and scrolls to later weeks. Desktop shows the month grid. (Check this against your own data after launch.)</td></tr>
+    <tr><td>Button pinned to the bottom</td><td>Thumb reach on large phones; the guest never scrolls to find "Next".</td></tr>
+    <tr><td>Time zone line under the days</td><td>The biggest booking mistake is the wrong zone; we show it before the times, with a change link.</td></tr>
+    <tr><td>No account, no password</td><td>Every extra step loses guests. The email confirmation is the identity check.</td></tr>
+    <tr><td>WhatsApp tick box, off by default</td><td>Consent first. It only unlocks a one-tap message from the host, nothing automatic.</td></tr>
+   </table>
+  </div>
+ </div>
+</section>
+
+<!-- 6. HOST SCREENS -->
+<section class="sheet" id="host">
+ <div class="kicker">5 · Host screens · laptop, 1200 px</div>
+ <h2>Home answers three questions: who's next, how do I share, how's my week</h2>
+ <p class="lede">Hosts set things up at a desk and check bookings on the go. The home screen is a list, not a dashboard of charts.</p>
+ <div class="desk">
+  <div class="chrome"><i></i><i></i><i></i><span class="url">avasara.app/#/app</span></div>
+  <div class="app">
+   <div class="side">
+    <div class="brand"><span class="m">अ</span>Avasara</div>
+    <nav class="nav">
+     <a class="on"><svg class="ico"><use href="#i-home"/></svg>Home</a>
+     <a><svg class="ico"><use href="#i-layers"/></svg>Event types</a>
+     <a><svg class="ico"><use href="#i-clock"/></svg>Availability</a>
+     <a><svg class="ico"><use href="#i-list"/></svg>Bookings</a>
+     <a><svg class="ico"><use href="#i-plug"/></svg>Integrations</a>
+     <a><svg class="ico"><use href="#i-user"/></svg>Profile</a>
+    </nav>
+   </div>
+   <div class="main">
+    <h2>Good morning, Priya</h2>
+    <div class="note">Tuesday 9 December · 3 meetings today</div>
+    <div class="linkbar"><svg class="ico"><use href="#i-globe"/></svg><span class="u">avasara.app/priya</span><span class="btn out sm"><svg class="ico"><use href="#i-copy"/></svg>Copy</span><span class="btn wa sm"><svg class="ico"><use href="#i-chat"/></svg>WhatsApp</span><span class="btn out sm"><svg class="ico"><use href="#i-qr"/></svg>QR</span></div>
+    <div class="cols">
+     <div>
+      <h3>Today</h3>
+      <div class="list">
+       <div class="item"><div class="t">11:30</div><div class="w">Rahul Mehta<span>30-min intro call · Google Meet</span></div><span class="badge ok"><i class="dot"></i>Confirmed</span></div>
+       <div class="item"><div class="t">14:00</div><div class="w">Ananya Rao<span>CV review · Google Meet</span></div><span class="badge wait"><i class="dot"></i>Waiting for guest</span></div>
+       <div class="item"><div class="t">16:30</div><div class="w">Arjun Nair<span>60-min coaching · Google Meet</span></div><span class="badge ok"><i class="dot"></i>Confirmed</span></div>
+      </div>
+      <h3 style="margin-top:22px">Paste times <span class="note" style="font-weight:400">(AI, P4)</span></h3>
+      <div class="input ph">Paste a message like "Tue or Wed after 3, 45 min"</div>
+     </div>
+     <div>
+      <div class="stat"><div class="l">This week</div><div class="n">9 bookings</div><div class="l">2 new today · 1 rescheduled</div>
+       <div class="bars"><div style="height:40%"></div><div class="hi" style="height:90%"></div><div style="height:55%"></div><div style="height:30%"></div><div style="height:65%"></div></div>
+       <div class="row note" style="justify-content:space-between;margin-top:4px"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span></div></div>
+      <div class="stat"><div class="l">Where bookings came from</div><div style="font-size:14px;margin-top:8px">WhatsApp 5 · Instagram 3 · Direct 1</div></div>
+      <div class="stat"><div class="l">Google Calendar</div><div class="row" style="margin-top:6px"><span class="badge ok"><i class="dot"></i>Connected</span><span class="note">checked 2 min ago</span></div></div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div class="cap2"><b>Host home</b>The waiting badge means an AI agent booked and the guest hasn't confirmed by email yet.</div>
+</section>
+
+<section class="sheet" id="host2">
+ <div class="kicker">5 · Host screens (continued)</div>
+ <h2>Form builder and bookings list</h2>
+ <p class="lede">The form builder is the most complex host screen. Fields on the left, a live phone preview on the right, so the host sees exactly what the guest will see.</p>
+ <div class="desk">
+  <div class="chrome"><i></i><i></i><i></i><span class="url">avasara.app/#/app/event-types/intro-call</span></div>
+  <div class="main">
+   <div class="row" style="justify-content:space-between"><h2 style="margin:0">30-min intro call</h2><div class="row"><span class="btn out sm">Preview page</span><span class="btn ink sm">Save</span></div></div>
+   <div class="tabs"><span>Basics</span><span>Availability</span><span class="on">Form</span><span>Notifications</span><span>Share</span></div>
+   <div class="fb">
+    <div>
+     <div class="frow"><span class="grip">⋮⋮</span><div>Name<br><small>Short text · always on</small></div><small>Required</small><span class="tog on"></span></div>
+     <div class="frow"><span class="grip">⋮⋮</span><div>Email<br><small>Email · always on</small></div><small>Required</small><span class="tog on"></span></div>
+     <div class="frow"><span class="grip">⋮⋮</span><div>Phone<br><small>Phone · +91 default · WhatsApp opt-in</small></div><small>Required</small><span class="tog"></span></div>
+     <div class="frow" style="border-color:var(--ink)"><span class="grip">⋮⋮</span><div>What would you like to discuss?<br><small>Long text · 500 characters</small></div><small>Required</small><span class="tog on"></span></div>
+     <div class="frow"><span class="grip">⋮⋮</span><div>Years of experience<br><small>Dropdown · 0–2, 3–5, 6+</small></div><small>Required</small><span class="tog"></span></div>
+     <span class="btn out sm" style="margin-top:6px"><svg class="ico"><use href="#i-plus"/></svg>Add field</span>
+     <p class="note" style="margin-top:10px">Field types in v1: short and long text, dropdown, single and multiple choice, number, date, URL, consent, hidden. File upload and "show if" come in v1.5.</p>
+    </div>
+    <div class="prev">
+     <div class="note" style="margin-bottom:8px">Live preview · phone</div>
+     <div style="font:600 20px var(--serif);margin-bottom:10px">Your details</div>
+     <div class="field"><label>Name</label><div class="input ph">Your name</div></div>
+     <div class="field"><label>Email</label><div class="input ph">you@example.com</div></div>
+     <div class="field"><label>Phone (optional)</label><div class="input ph">+91</div></div>
+     <div class="field"><label>What would you like to discuss?</label><div class="input ph" style="height:60px"></div></div>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div class="desk" style="margin-top:22px">
+  <div class="chrome"><i></i><i></i><i></i><span class="url">avasara.app/#/app/bookings</span></div>
+  <div class="main">
+   <div class="row" style="justify-content:space-between"><h2 style="margin:0">Bookings</h2><span class="btn out sm">Open Google Sheet (P2)</span></div>
+   <div class="tabs"><span class="on">Upcoming</span><span>Past</span><span>Cancelled</span></div>
+   <table class="tbl">
+    <tr><th>When</th><th>Guest</th><th>Event</th><th>Source</th><th>Status</th><th></th></tr>
+    <tr><td class="num">Tue 9 Dec · 11:30</td><td>Rahul Mehta<div class="note">rahul.mehta@gmail.com</div></td><td>30-min intro call</td><td><span class="badge src">WhatsApp</span></td><td><span class="badge ok"><i class="dot"></i>Confirmed</span></td><td><span class="btn quiet sm"><svg class="ico"><use href="#i-chat"/></svg>Remind</span></td></tr>
+    <tr><td class="num">Tue 9 Dec · 14:00</td><td>Ananya Rao<div class="note">ananya.r@outlook.com</div></td><td>CV review</td><td><span class="badge src">AI agent</span></td><td><span class="badge wait"><i class="dot"></i>Waiting for guest</span></td><td><span class="btn quiet sm"><svg class="ico"><use href="#i-chat"/></svg>Remind</span></td></tr>
+    <tr><td class="num">Wed 10 Dec · 10:00</td><td>Kabir Singh<div class="note">kabir@studio.in</div></td><td>60-min coaching</td><td><span class="badge src">Instagram</span></td><td><span class="badge ok"><i class="dot"></i>Confirmed</span></td><td><span class="btn quiet sm"><svg class="ico"><use href="#i-chat"/></svg>Remind</span></td></tr>
+   </table>
+   <p class="note" style="margin-top:10px">On a phone each row becomes a card. "Remind" opens WhatsApp with the reminder already typed; the host taps Send.</p>
+  </div>
+ </div>
+</section>
+
+<!-- 7. DEBUG -->
+<section class="sheet" id="debug">
+ <div class="kicker">6 · Debug panel · for you, not for guests</div>
+ <h2>See why a slot is missing, without reading code</h2>
+ <p class="lede">Open any page with <code>?debug=1</code> while signed in as that host (or run the app locally). A dark panel slides up with four tabs. It never shows tokens, keys or other people's data.</p>
+ <div class="desk" style="position:relative">
+  <div class="chrome"><i></i><i></i><i></i><span class="url">avasara.app/#/priya/intro-call?debug=1</span></div>
+  <div style="display:grid;grid-template-columns:420px 1fr;min-height:470px">
+   <div class="main" style="border-right:1px solid var(--line)">
+    <div class="ev" style="margin-top:0">30-min intro call</div>
+    <div class="days"><div class="day">Mon<b>8</b></div><div class="day on">Tue<b>9</b></div><div class="day">Wed<b>10</b></div><div class="day none">Thu<b>11</b></div><div class="day">Fri<b>12</b></div></div>
+    <div class="grid2" style="gap:8px;margin-top:14px"><div class="slot">10:00</div><div class="slot">13:00</div><div class="slot">14:00</div><div class="slot">16:00</div></div>
+    <p class="note" style="margin-top:12px">Hours 09:00 to 17:00, one start every hour. The guest sees four times. Where did 09:00, 11:00, 12:00, 15:00 and 17:00 go?</p>
+   </div>
+   <div></div>
+  </div>
+  <div class="debug">
+   <div class="dh"><span>Avasara debug · build 0.3.1 · ref abcd</span><span>×</span></div>
+   <div class="dt"><span>Requests</span><span class="on">Slots</span><span>Google</span><span>Env</span></div>
+   <table>
+    <tr><th>Time</th><th>Hidden because</th><th>Detail</th></tr>
+    <tr><td>09:00</td><td class="r">min_notice</td><td>starts in 40 min; rule is 1 h</td></tr>
+    <tr><td>11:00</td><td class="r">booked</td><td>Rahul Mehta, 11:00–11:45</td></tr>
+    <tr><td>12:00</td><td class="r">buffer</td><td>30 min buffer after the 11:45 end</td></tr>
+    <tr><td>15:00</td><td class="y">google_busy</td><td>busy 14:45–15:45 in Google</td></tr>
+    <tr><td>17:00</td><td class="r">outside_hours</td><td>would end 17:30; hours end 17:00</td></tr>
+   </table>
+   <div style="padding:8px 12px;border-top:1px solid #3A2C21;color:#B9A693">slots · req_7f3a9c · 182 ms · <span class="g">200</span> · freeBusy cached 41 s</div>
+  </div>
+ </div>
+ <div class="grid4" style="margin-top:22px">
+  <div class="box"><h3>Requests</h3><p class="note">Last 20 calls: function, request id, time taken, status, AVA code. Copy a request id into the logs to find the full story.</p></div>
+  <div class="box"><h3>Slots</h3><p class="note">Every hidden time and the rule that hid it: outside_hours, min_notice, buffer, google_busy, booked, daily_cap.</p></div>
+  <div class="box"><h3>Google</h3><p class="note">Connected or broken, which permissions were granted, last error. Explains AVA-1003 "reconnect Google".</p></div>
+  <div class="box"><h3>Env</h3><p class="note">Build number, Supabase project ref, feature flags (AI on or off, fake Google on or off). Never keys.</p></div>
+ </div>
+</section>
+
+<!-- 8. MOTION + A11Y -->
+<section class="sheet" id="motion">
+ <div class="kicker">7 · Motion, accessibility and polish</div>
+ <h2>Motion only confirms what you just did</h2>
+ <p class="lede">Small, fast and purposeful. Animate only opacity and position (cheap for phones), never layout. When the phone asks for reduced motion, slides are removed and fades drop to 100 ms.</p>
+ <div class="flow">
+  <div><b>Tap a day</b>times cross-fade, 8 px slide<div class="ms">200 ms ease-out</div></div>
+  <div><b>Pick a time</b>saffron fill fades in<div class="ms">150 ms</div></div>
+  <div><b>Next</b>screen slides 16 px and fades<div class="ms">220 ms</div></div>
+  <div><b>Confirm</b>button shows progress, then…<div class="ms">target under 2 s</div></div>
+  <div><b>Booked</b>check mark draws once<div class="ms">400 ms</div></div>
+ </div>
+ <div class="grid3" style="margin-top:24px">
+  <div>
+   <h3>Accessibility checklist (WCAG 2.2 AA)</h3>
+   <ul>
+    <li>Text contrast ≥ 4.5:1; borders and focus rings ≥ 3:1 (checked above)</li>
+    <li>Every action works with a keyboard; visible focus ring on everything</li>
+    <li>Slots are real buttons with labels like "11:30, Tuesday 9 December"</li>
+    <li>Status uses a word plus colour, never colour alone</li>
+    <li>Tap targets ≥ 44 px; text can zoom to 200%</li>
+    <li>Errors are announced to screen readers and sit next to the field</li>
+    <li><code>lang="hi"</code> on Hindi text so screen readers switch voice</li>
+   </ul>
+  </div>
+  <div>
+   <h3>Does it look AI-made? Check before each release</h3>
+   <ul>
+    <li>No purple or blue gradients, no glowing blobs</li>
+    <li>No sparkle icons on AI features; the button says what it does</li>
+    <li>No glass blur or heavy shadows</li>
+    <li>Not everything is a rounded card; data lives in lists and tables</li>
+    <li>No "Supercharge your scheduling" hero; a real screenshot and one sentence</li>
+    <li>No emoji as icons, no stock testimonials</li>
+    <li>Real names and times, never lorem ipsum</li>
+   </ul>
+  </div>
+  <div>
+   <h3>Loading and errors</h3>
+   <ul>
+    <li>Guest pages show grey placeholder blocks with a soft pulse, never a spinner</li>
+    <li>Target: slots visible within about a second on 4G. The page is static and needs one small API call, but Google's response time counts too, so measure it in Week 1</li>
+    <li>If Google is slow, the page says "Checking Priya's calendar…" after 2 s</li>
+    <li>Every error: one plain sentence, one action, and a small AVA code</li>
+   </ul>
+   <div class="callout" style="margin-top:14px"><b>Build order for the agent.</b> Tokens first (Day 1), then components with all states, then screens. Never let the agent invent a colour: if it isn't a token, it doesn't ship.</div>
+  </div>
+ </div>
+ <p class="note" style="margin-top:24px">Sample people and times are fictional. Icons are simple 1.5 px line drawings matching Lucide, which the app will use. Fonts: Fraunces, Instrument Sans, Tiro Devanagari Hindi, JetBrains Mono (all on Google Fonts).</p>
+</section>
+
+</body>
+</html>

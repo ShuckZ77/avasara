@@ -1,0 +1,23 @@
+# Error codes
+
+Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "error": { "code": "AVA-3001", "message": "<safe text for the user>", "requestId": "<id>" } }`. The UI shows the message and, in debug mode, the code and requestId.
+
+| Code | Area | Meaning | User sees | Fix / where to look |
+| --- | --- | --- | --- | --- |
+| AVA-1001 | Auth | Not signed in | "Please sign in again." | Session expired; sign in |
+| AVA-1002 | Auth | Google refresh token missing | "Reconnect Google to continue." | Sign-in did not request offline access; check `access_type=offline`, `prompt=consent` |
+| AVA-1003 | Auth | Google refresh failed (revoked or expired) | "Google access was removed. Reconnect Google." | Host removed access or testing-mode token expired; set `google_tokens.status='broken'` |
+| AVA-1004 | Auth | Missing scope | "Avasara needs calendar access. Reconnect Google." | Host unticked a permission on the consent screen |
+| AVA-2001 | Host | Username not found | "This booking link doesn't exist." | Typo or deleted host |
+| AVA-2002 | Host | Event type not found or inactive | "This meeting type isn't available." | Paused or deleted |
+| AVA-2003 | Host | Host has no availability set | "No times are open yet." | Host must set hours |
+| AVA-3001 | Booking | Slot no longer free | "Someone just took that time. Pick another." | Overlap constraint or Google busy re-check |
+| AVA-3002 | Booking | Calendar event creation failed | "We couldn't create the meeting. The host has been notified." | See logs with requestId; Google 4xx/5xx |
+| AVA-3003 | Booking | Form validation failed | Field-level messages | Check `form` schema |
+| AVA-3004 | Booking | Too many bookings from this guest or IP | "Too many attempts. Try again later." | Rate limit (P1) |
+| AVA-3005 | Booking | Outside notice window or daily cap | "That time can't be booked anymore." | Event rules |
+| AVA-4001 | Google | Google rate limit (429 / 403 usageLimits) | "Busy right now, try again in a minute." | Back-off and retry |
+| AVA-4002 | Google | Google server error | Same as above | Retry with back-off |
+| AVA-5001 | AI | AI reply was not valid JSON for the schema | (none; calendar shows normally) | Fall back to the normal calendar; log the provider and model |
+| AVA-5002 | AI | AI provider quota or key error | "AI help is off right now." | Free-tier limit hit or bad key; hide the AI box |
+| AVA-9001 | System | Unexpected error | "Something went wrong. Try again." | Logs with requestId |
