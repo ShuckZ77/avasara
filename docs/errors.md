@@ -11,6 +11,8 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-2001 | Host | Username not found | "This booking link doesn't exist." | Typo or deleted host |
 | AVA-2002 | Host | Event type not found or inactive | "This meeting type isn't available." | Paused or deleted |
 | AVA-2003 | Host | Host has no availability set | "No times are open yet." | Host must set hours |
+| AVA-2004 | Host | Link name already taken | "That link name is taken. Try another." | Someone else has this handle; suggest variants |
+| AVA-2005 | Host | Setup details invalid | "Check the setup details and try again." | Bad handle, name under 2 chars, no hours, end before start, or empty meeting |
 | AVA-3001 | Booking | Slot no longer free | "Someone just took that time. Pick another." | Overlap constraint or Google busy re-check |
 | AVA-3002 | Booking | Calendar event creation failed | "We couldn't create the meeting. The host has been notified." | See logs with requestId; Google 4xx/5xx |
 | AVA-3003 | Booking | Form validation failed | Field-level messages | Check `form` schema |

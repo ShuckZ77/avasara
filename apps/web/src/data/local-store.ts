@@ -1,12 +1,13 @@
 // Local mode: the whole data model in this browser's storage. Same contract as the Supabase adapter,
 // including the server-side re-check before saving a booking. Not shared between devices (by design).
 import { checkBookable } from '@core/booking.ts'
-import { AvasaraError, type Availability, type Booking, type EventType, type Profile, type PublicHost } from '@core/model.ts'
+import { AvasaraError, handleProblem, type Availability, type Booking, type EventType, type HostAccount, type Profile, type PublicHost } from '@core/model.ts'
 import { buildSlots } from '@core/slots.ts'
-import type { BookingReceipt, DataStore, GuestDetails } from './store'
+import type { BookingReceipt, DataStore, GuestDetails, SetupInput } from './store'
 import { SEED_HOST_ID, seedBusy, seedPriya } from './seed'
 
 export const DB_KEY = 'avasara-db'
+export const SESSION_KEY = 'avasara-session'
 const LEGACY_DEMO_KEY = 'avasara-demo-bookings-priya'
 
 interface Db {
@@ -23,6 +24,9 @@ const MESSAGES: Record<string, string> = {
   'AVA-2002': "This meeting type isn't available.",
   'AVA-3001': 'Someone just took that time. Pick another.',
   'AVA-3005': "That time can't be booked anymore.",
+  'AVA-1001': 'Please sign in again.',
+  'AVA-2004': 'That link name is taken. Try another.',
+  'AVA-2005': 'Check the setup details and try again.',
 }
 const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code]) }
 
@@ -146,5 +150,80 @@ export class LocalStore implements DataStore {
     db.bookings.push(booking)
     this.save(db)
     return { id: booking.id, start: booking.start, end: booking.end, cancelToken: booking.cancelToken }
+  }
+
+  // ---- Host side ----
+
+  private account(db: Db, profile: Profile): HostAccount {
+    const eventTypes = db.eventTypes.filter((e) => e.hostId === profile.id)
+    const availability = db.availability.find((a) => a.hostId === profile.id) ?? { hostId: profile.id, weekly: [], overrides: [] }
+    const setupComplete = !!profile.handle && availability.weekly.length > 0 && eventTypes.some((e) => e.active)
+    return { profile, eventTypes, availability, setupComplete }
+  }
+
+  private sessionHostId(): string | null {
+    try { return this.storage.getItem(SESSION_KEY) } catch { return null }
+  }
+
+  async currentHost(): Promise<HostAccount | null> {
+    const id = this.sessionHostId()
+    if (!id) return null
+    const db = this.load()
+    const profile = db.profiles.find((p) => p.id === id)
+    return profile ? this.account(db, profile) : null
+  }
+
+  async signIn(): Promise<HostAccount> {
+    const existing = await this.currentHost()
+    if (existing) return existing
+    const db = this.load()
+    let tz = 'Asia/Kolkata'
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz } catch { /* keep default */ }
+    const profile: Profile = { id: `local-${random(6)}`, handle: '', name: '', timeZone: tz, role: 'host' }
+    db.profiles.push(profile)
+    db.availability.push({ hostId: profile.id, weekly: [], overrides: [] })
+    this.save(db)
+    this.storage.setItem(SESSION_KEY, profile.id)
+    return this.account(db, profile)
+  }
+
+  async signOut(): Promise<void> {
+    this.storage.removeItem(SESSION_KEY)
+  }
+
+  async isHandleAvailable(handle: string): Promise<boolean> {
+    const h = handle.toLowerCase()
+    if (handleProblem(h)) return false
+    const me = this.sessionHostId()
+    return !this.load().profiles.some((p) => p.handle === h && p.id !== me)
+  }
+
+  async completeSetup(input: SetupInput): Promise<HostAccount> {
+    const id = this.sessionHostId()
+    const db = this.load()
+    const profile = id ? db.profiles.find((p) => p.id === id) : undefined
+    if (!profile) return fail('AVA-1001')
+    const handle = input.handle.trim().toLowerCase()
+    const name = input.name.trim()
+    const badHours = input.weekly.length === 0 || input.weekly.some((w) => !(w.end > w.start) || w.weekday < 0 || w.weekday > 6)
+    if (handleProblem(handle) || name.length < 2 || badHours || !input.firstEvent.title.trim() || input.firstEvent.durationMin <= 0) return fail('AVA-2005')
+    if (db.profiles.some((p) => p.handle === handle && p.id !== profile.id)) return fail('AVA-2004')
+
+    profile.handle = handle
+    profile.name = name
+    profile.timeZone = input.timeZone
+    const avail = db.availability.find((a) => a.hostId === profile.id)
+    if (avail) avail.weekly = input.weekly
+    else db.availability.push({ hostId: profile.id, weekly: input.weekly, overrides: [] })
+
+    const base = input.firstEvent.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'meeting'
+    let slug = base
+    for (let n = 2; db.eventTypes.some((e) => e.hostId === profile.id && e.slug === slug); n++) slug = `${base}-${n}`
+    db.eventTypes.push({
+      id: `${profile.id}-${slug}`, hostId: profile.id, slug, title: input.firstEvent.title.trim(), meeting: input.firstEvent.meeting,
+      durationMin: input.firstEvent.durationMin, minNoticeMin: 120, windowDays: 60, active: true,
+    })
+    this.save(db)
+    return this.account(db, profile)
   }
 }

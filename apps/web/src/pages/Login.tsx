@@ -1,40 +1,58 @@
-import { toast } from 'sonner'
-import { Toaster } from '@/components/ui/sonner'
+import { useState } from 'react'
+import { Info } from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { SiteHeader } from '@/components/layout/SiteHeader'
+import { getStore } from '@/data/store'
+import { useHost } from '@/hooks/useHost'
+import { track } from '@/lib/analytics'
 
 export function Login() {
+  const { host } = useHost()
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const local = getStore().kind === 'local'
+
+  if (host) return <Navigate to={host.setupComplete ? '/app' : '/setup'} replace />
+
+  async function signIn() {
+    setBusy(true)
+    const before = await getStore().currentHost()
+    const account = await getStore().signIn()
+    track('host_signed_in', { new_host: !before && !account.setupComplete })
+    navigate(account.setupComplete ? '/app' : '/setup', { replace: true })
+  }
+
   return (
     <div className="flex min-h-svh flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full flex-1 max-w-md px-5 py-16">
+      <main className="mx-auto w-full max-w-md flex-1 px-5 py-16">
         <Card>
           <CardHeader>
             <CardTitle className="font-heading text-2xl">Sign in</CardTitle>
             <CardDescription>
-              Use the Google account whose calendar guests should book into.
+              Use the Google account whose calendar people should book into.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {/* Google sign-in is wired up on Day 2 (docs/tasks/day-02.md). */}
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={() => toast('Google sign-in is not connected yet.', { description: 'It arrives on Day 2.' })}
-            >
-              Continue with Google
+            <Button className="w-full" size="lg" onClick={signIn} disabled={busy || host === undefined} aria-busy={busy}>
+              {busy ? 'Signing in…' : 'Continue with Google'}
             </Button>
             <p className="mt-4 text-[13px] text-muted-foreground">
-              We only read when you are busy and add the meetings guests book.
+              We only check when you are busy and add the meetings people book.
             </p>
+            {local && (
+              <p className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-action-tint/60 p-3 text-[13px]">
+                <Info className="mt-0.5 size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
+                Local mode: this creates a test account in this browser only. Real Google sign-in arrives when accounts are connected.
+              </p>
+            )}
           </CardContent>
         </Card>
       </main>
       <SiteFooter />
-      {/* Toasts are only used here so far; the library loads with this page only. */}
-      <Toaster position="bottom-center" />
     </div>
   )
 }

@@ -11,6 +11,8 @@ export interface Profile {
   timeZone: string
   /** Country or city shown to guests, e.g. "India". */
   place?: string
+  /** host: books meetings. admin: runs the installation (P10 admin screens). */
+  role?: 'host' | 'admin'
 }
 
 /** `event_types`: one bookable meeting. */
@@ -46,6 +48,29 @@ export interface Booking extends TimeRange {
   status: BookingStatus
   cancelToken: string
   createdAt: Date
+}
+
+/** Everything a signed-in host can edit. */
+export interface HostAccount {
+  profile: Profile
+  eventTypes: EventType[]
+  availability: Availability
+  /** Link name, hours and at least one meeting are set. */
+  setupComplete: boolean
+}
+
+/** Link names: 3-30 of a-z, 0-9 and hyphens, not starting or ending with a hyphen. */
+export const HANDLE_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/
+/** Words that would clash with app routes or look official. */
+export const RESERVED_HANDLES = new Set(['app', 'admin', 'api', 'login', 'logout', 'setup', 'stats', 'settings', 'help', 'support', 'u', 'www', 'avasara', 'privacy', 'terms', 'about', 'docs', 'status'])
+
+/** Why a link name can't be used, or null if it can (availability is checked separately). */
+export function handleProblem(handle: string): string | null {
+  if (handle.length < 3) return 'Use at least 3 characters.'
+  if (handle.length > 30) return 'Use 30 characters or fewer.'
+  if (!HANDLE_PATTERN.test(handle)) return 'Use only small letters, numbers and hyphens (not at the start or end).'
+  if (RESERVED_HANDLES.has(handle)) return 'That name is reserved. Try another.'
+  return null
 }
 
 /** What a guest may see about a host. */

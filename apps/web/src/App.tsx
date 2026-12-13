@@ -7,6 +7,7 @@ const Login = lazy(() => import('@/pages/Login').then((m) => ({ default: m.Login
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })))
 const BookingPage = lazy(() => import('@/pages/BookingPage').then((m) => ({ default: m.BookingPage })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((m) => ({ default: m.NotFound })))
+const Setup = lazy(() => import('@/pages/host/Setup').then((m) => ({ default: m.Setup })))
 const Stats = lazy(() => import('@/pages/Stats').then((m) => ({ default: m.Stats })))
 
 /** Start each new page at the top, unless the link asks to scroll to a section. */
@@ -18,7 +19,7 @@ function ScrollToTop() {
   return null
 }
 
-const KNOWN = ['/', '/login', '/app', '/stats']
+const KNOWN = ['/', '/login', '/app', '/setup', '/stats']
 /** Route pattern only: never the handle or anything a person typed. */
 const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : '404')
 
@@ -41,6 +42,7 @@ export function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/app" element={<Dashboard />} />
+        <Route path="/setup" element={<Setup />} />
         <Route path="/u/:handle" element={<BookingPage />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="*" element={<NotFound />} />

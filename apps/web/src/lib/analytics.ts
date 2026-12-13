@@ -15,6 +15,9 @@ export interface EventMap {
   timezone_changed: Record<string, never>
   part_of_day_switched: { part: DayPart }
   theme_changed: { theme: 'light' | 'dark' | 'system' }
+  host_signed_in: { new_host: boolean }
+  setup_completed: { days_per_week: number; duration_min: number }
+  link_shared: { via: 'copy' | 'whatsapp' | 'open' }
 }
 export type EventName = keyof EventMap
 
@@ -32,6 +35,9 @@ const ALLOWED: { [E in EventName]: (keyof EventMap[E])[] } = {
   timezone_changed: [],
   part_of_day_switched: ['part'],
   theme_changed: ['theme'],
+  host_signed_in: ['new_host'],
+  setup_completed: ['days_per_week', 'duration_min'],
+  link_shared: ['via'],
 }
 
 export interface TrackedEvent {

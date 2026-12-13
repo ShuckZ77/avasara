@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: DataStore + LocalStore (booking re-check, AVA-3001/3005, conflict UX), route code splitting, CI bundle budget
-- State: 81 unit + 9 e2e tests; booking page reads/writes through the store; local mode only
-- Next: host setup on local mode (Day 3: link name, hours, meeting types, dev sign-in); then Supabase adapter
+- Last task: host sign-in (local) + 3-step setup wizard + Home with link/copy/WhatsApp; e2e host journey
+- State: 86 unit + 11 e2e tests; a host can create a working link and a guest can book it (this browser only)
+- Next: 1b host pages to edit meeting types, hours, profile; then bookings list + cancel
 - Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13
 
@@ -11,7 +11,7 @@
 - [ ] Day 0 — accounts and keys (human) — `setup/day-0-accounts.md`
 - [x] Day 1 — app shell, Dawn tokens, GitHub Pages deploy — `tasks/day-01.md`
 - [ ] Day 2 — database, RLS, Google sign-in, token saved — `tasks/day-02.md`
-- [ ] Day 3 — host setup: link, hours, first event type — `tasks/day-03.md`
+- [~] Day 3 (done on local mode; Supabase later) — host setup: link, hours, first event type — `tasks/day-03.md`
 - [~] Day 4 (core + tests done; `slots` function needs Supabase) — slot engine + tests + `slots` function — `tasks/day-04.md`
 - [~] Day 5 (guest page done on sample data; `book` function needs Supabase) — guest booking page + `book` function — `tasks/day-05.md`
 - [ ] Day 6 — bookings list, confirmation, WhatsApp share, debug panel — `tasks/day-06.md`

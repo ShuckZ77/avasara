@@ -1,0 +1,223 @@
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import type { HostAccount } from '@core/model.ts'
+import { ArrowLeft, ArrowRight, Check, Globe, Loader2 } from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { AvasaraError, handleProblem } from '@core/model.ts'
+import type { WeeklyHours } from '@core/types.ts'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { HoursEditor } from '@/components/host/HoursEditor'
+import { SiteHeader } from '@/components/layout/SiteHeader'
+import { getStore } from '@/data/store'
+import { useHost } from '@/hooks/useHost'
+import { track } from '@/lib/analytics'
+import { zoneLongName } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
+
+const STEPS = ['Your link', 'Your hours', 'First meeting'] as const
+const DURATIONS = [15, 30, 45, 60, 90]
+const MEETINGS = ['Google Meet', 'Phone call', 'In person']
+
+const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30)
+
+/** Three steps from sign-in to a working booking link: link name -> hours -> first meeting. */
+export function Setup() {
+  const { host } = useHost()
+  if (host === undefined) return <div className="min-h-svh" aria-busy="true" />
+  if (host === null) return <Navigate to="/login" replace />
+  if (host.setupComplete) return <Navigate to="/app" replace />
+  return <SetupForm host={host} />
+}
+
+function SetupForm({ host }: { host: HostAccount }) {
+  const navigate = useNavigate()
+  const [step, setStep] = useState(0)
+  // Start from what the host already has (a returning host who left mid-setup).
+  const [name, setName] = useState(host.profile.name)
+  const [typedHandle, setTypedHandle] = useState<string | null>(host.profile.handle || null)
+  const [checked, setChecked] = useState<{ handle: string; free: boolean } | null>(null)
+  const [tz, setTz] = useState(host.profile.timeZone)
+  const [tzOpen, setTzOpen] = useState(false)
+  const [weekly, setWeekly] = useState<WeeklyHours[]>([1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: '09:00', end: '17:00' })))
+  const [title, setTitle] = useState('Intro call')
+  const [duration, setDuration] = useState(30)
+  const [meeting, setMeeting] = useState(MEETINGS[0])
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  // The link name follows the person's name until they type their own.
+  const handle = typedHandle ?? slugify(name)
+  const problem = handle ? handleProblem(handle) : null
+  const handleState: 'idle' | 'checking' | 'free' | 'taken' =
+    !handle || problem ? 'idle' : checked?.handle === handle ? (checked.free ? 'free' : 'taken') : 'checking'
+
+  // Live availability check, debounced; only the async result is stored.
+  useEffect(() => {
+    if (!handle || problem) return
+    const t = window.setTimeout(async () => {
+      const free = await getStore().isHandleAvailable(handle)
+      setChecked({ handle, free })
+    }, 300)
+    return () => window.clearTimeout(t)
+  }, [handle, problem])
+
+  useEffect(() => { heading.current?.focus() }, [step])
+
+  const badHours = weekly.length === 0 || weekly.some((w) => !(w.end > w.start))
+  const canNext = [
+    name.trim().length >= 2 && handleState === 'free',
+    !badHours,
+    title.trim().length > 0,
+  ][step]
+
+  async function finish() {
+    setSaving(true)
+    setError(null)
+    try {
+      await getStore().completeSetup({ name, handle, timeZone: tz, weekly, firstEvent: { title, durationMin: duration, meeting } })
+      track('setup_completed', { days_per_week: weekly.length, duration_min: duration })
+      navigate('/app', { replace: true, state: { welcome: true } })
+    } catch (e) {
+      setSaving(false)
+      setError(e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.')
+      if (e instanceof AvasaraError && e.code === 'AVA-2004') { setStep(0); setChecked({ handle, free: false }) }
+    }
+  }
+
+  const linkPreview = `${window.location.host}${import.meta.env.BASE_URL}#/u/${handle || 'yourname'}`
+
+  return (
+    <div className="flex min-h-svh flex-col">
+      <SiteHeader />
+      <main className="mx-auto w-full max-w-xl flex-1 px-[clamp(16px,4vw,32px)] py-8 md:py-12">
+        {/* Progress */}
+        <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Setup progress">
+          {STEPS.map((s, i) => (
+            <li key={s} aria-current={i === step ? 'step' : undefined}>
+              <div className={cn('h-1.5 rounded-full transition-colors duration-300', i <= step ? 'bg-accent-ink' : 'bg-muted')} />
+              <p className={cn('mt-2 text-[12.5px]', i === step ? 'font-semibold text-ink' : 'text-muted-foreground')}>
+                {i < step ? <Check className="mr-1 inline size-3.5" aria-hidden="true" /> : null}{s}
+              </p>
+            </li>
+          ))}
+        </ol>
+
+        <div key={step} className="enter rounded-2xl border border-line bg-surface p-4 sm:p-7">
+          {step === 0 && (
+            <>
+              <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Create your link</h1>
+              <p className="mt-1 text-[14.5px] text-muted-foreground">This is what you'll share. People open it to book you.</p>
+              <div className="mt-6 grid gap-5">
+                <div>
+                  <label htmlFor="s-name" className="mb-1.5 block text-[14px] font-medium">Your name</label>
+                  <Input id="s-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Anita Rao" />
+                </div>
+                <div>
+                  <label htmlFor="s-handle" className="mb-1.5 block text-[14px] font-medium">Link name</label>
+                  <div className="flex items-center rounded-lg border border-input bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-ink">
+                    <span className="truncate pl-3 text-[14px] text-muted-foreground">…/u/</span>
+                    <input
+                      id="s-handle"
+                      value={handle}
+                      onChange={(e) => setTypedHandle(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
+                      aria-describedby="s-handle-msg"
+                      aria-invalid={!!problem || handleState === 'taken'}
+                      className="h-11 min-w-0 flex-1 bg-transparent px-1 text-base outline-none"
+                      placeholder="anita"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                    />
+                  </div>
+                  <p id="s-handle-msg" aria-live="polite" className={cn('mt-1.5 flex items-center gap-1.5 text-[13px]', problem || handleState === 'taken' ? 'text-danger' : handleState === 'free' ? 'text-success' : 'text-muted-foreground')}>
+                    {problem ?? (handleState === 'checking' ? <><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />Checking…</>
+                      : handleState === 'taken' ? 'That link name is taken. Try another.'
+                      : handleState === 'free' ? <><Check className="size-3.5" aria-hidden="true" />Available</>
+                      : 'Small letters, numbers and hyphens.')}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-gold bg-paper px-3 py-2.5 text-[14px]">
+                  <span className="text-muted-foreground">Your link: </span>
+                  <span className="break-all font-medium">{linkPreview}</span>
+                </div>
+                <p className="flex flex-wrap items-center gap-x-2 text-[13.5px] text-muted-foreground">
+                  <Globe className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                  Your time zone: <span className="text-ink">{tz && zoneLongName(tz)}</span>
+                  <button type="button" onClick={() => setTzOpen(true)} aria-label="Change time zone" className="font-medium text-accent-ink hover:underline">Change</button>
+                </p>
+              </div>
+              {tzOpen && (
+                <Suspense fallback={null}>
+                  <TimeZonePicker open={tzOpen} onOpenChange={setTzOpen} value={tz} onChange={setTz} />
+                </Suspense>
+              )}
+            </>
+          )}
+
+          {step === 1 && (
+            <>
+              <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">When can people book you?</h1>
+              <p className="mt-1 mb-5 text-[14.5px] text-muted-foreground">Pick a preset or set each day. You can change this any time.</p>
+              <HoursEditor value={weekly} onChange={setWeekly} />
+              {weekly.length === 0 && <p className="mt-3 text-[13px] text-danger">Choose at least one day.</p>}
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Your first meeting</h1>
+              <p className="mt-1 text-[14.5px] text-muted-foreground">You can add more types later, like a longer paid session.</p>
+              <div className="mt-6 grid gap-5">
+                <div>
+                  <label htmlFor="s-title" className="mb-1.5 block text-[14px] font-medium">Meeting name</label>
+                  <Input id="s-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Intro call" />
+                </div>
+                <fieldset>
+                  <legend className="mb-2 text-[14px] font-medium">Length</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {DURATIONS.map((d) => (
+                      <button key={d} type="button" aria-pressed={d === duration} onClick={() => setDuration(d)}
+                        className={cn('tabular rounded-full border px-4 py-1.5 text-[14px] transition-colors', d === duration ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')}>
+                        {d} min
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="mb-2 text-[14px] font-medium">Where</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {MEETINGS.map((m) => (
+                      <button key={m} type="button" aria-pressed={m === meeting} onClick={() => setMeeting(m)}
+                        className={cn('rounded-full border px-4 py-1.5 text-[14px] transition-colors', m === meeting ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')}>
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+            </>
+          )}
+
+          {error && <p role="alert" className="mt-5 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{error}</p>}
+
+          <div className="mt-7 flex items-center justify-between gap-3">
+            {step > 0 ? (
+              <Button variant="ghost" onClick={() => setStep(step - 1)} disabled={saving}><ArrowLeft className="size-4" aria-hidden="true" />Back</Button>
+            ) : <span />}
+            {step < STEPS.length - 1 ? (
+              <Button variant="action" size="lg" disabled={!canNext} onClick={() => setStep(step + 1)}>
+                Next <ArrowRight className="size-4" aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button variant="action" size="lg" disabled={!canNext || saving} aria-busy={saving} onClick={finish}>
+                {saving ? 'Creating your link…' : 'Create my link'}
+              </Button>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}

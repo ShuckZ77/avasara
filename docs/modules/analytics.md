@@ -5,7 +5,8 @@ Own, privacy-first event tracking. No third-party scripts, no cookies, no person
 ## Questions we need to answer
 1. **Do guests finish booking?** Booking funnel: opened → picked a time → entered details → booked. Where do they drop off?
 2. **Does the landing page explain the product?** Share of visitors who try the demo card or open a booking page.
-3. **Do our design choices help?** For example: are Afternoon/Evening tabs used, how often guests change time zone, how many hit form errors.
+3. **Do hosts get to a working link?** Sign-in → setup completed → link shared (activation).
+4. **Do our design choices help?** For example: are Afternoon/Evening tabs used, how often guests change time zone, how many hit form errors.
 
 North-star (after launch, needs real accounts): completed bookings per active host per week.
 
@@ -30,6 +31,9 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 | `timezone_changed` | Guest picks a new zone | (none; the zone itself is not sent) |
 | `part_of_day_switched` | Guest switches tab | `part` |
 | `theme_changed` | Light/Dark/System chosen | `theme` |
+| `host_signed_in` | Host signs in | `new_host`: boolean |
+| `setup_completed` | Host finishes the 3-step setup (activation) | `days_per_week` · `duration_min` |
+| `link_shared` | Host copies, shares or opens their link | `via`: `copy` · `whatsapp` · `open` |
 
 Every event also carries: `ts` (ISO time), `session` (random id), `width` (`phone` < 640 ≤ `tablet` < 1024 ≤ `desktop`).
 
