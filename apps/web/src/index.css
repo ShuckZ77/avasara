@@ -135,7 +135,7 @@
 /* ---- Demo booking card (DemoCard) ---- */
 /* Highlight that glides between the five day columns. */
 .day-glider {
-  width: calc((100% - 4 * var(--gap)) / 5);
+  width: calc((100% - (var(--n, 5) - 1) * var(--gap)) / var(--n, 5));
   transform: translateX(calc(var(--i) * (100% + var(--gap))));
   transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }

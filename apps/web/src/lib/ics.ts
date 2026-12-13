@@ -1,0 +1,38 @@
+// Calendar files for the guest. Format: RFC 5545 https://datatracker.ietf.org/doc/html/rfc5545
+// Google Calendar "add event" link (calendar/render?action=TEMPLATE): widely used, but Google publishes no
+// official doc page for it. If it ever breaks, the .ics download still works.
+
+const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (c) => `\\${c}`)
+
+export interface CalendarEvent {
+  uid: string
+  start: Date
+  end: Date
+  title: string
+  description: string
+}
+
+export function icsFile(e: CalendarEvent): string {
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Avasara//Booking//EN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${e.uid}@avasara`,
+    `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART:${stamp(e.start)}`,
+    `DTEND:${stamp(e.end)}`,
+    `SUMMARY:${esc(e.title)}`,
+    `DESCRIPTION:${esc(e.description)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n')
+}
+
+export function googleCalendarUrl(e: CalendarEvent): string {
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: `${stamp(e.start)}/${stamp(e.end)}`, details: e.description })
+  return `https://calendar.google.com/calendar/render?${p}`
+}

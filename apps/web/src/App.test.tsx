@@ -22,9 +22,10 @@ describe('App routes', () => {
     expect(screen.getByRole('heading', { name: /does not exist/i })).toBeInTheDocument()
   })
 
-  it('shows the host handle on a booking page', () => {
+  it('shows the sample host booking page', () => {
     renderAt('/u/priya')
-    expect(screen.getByRole('heading', { name: '@priya' })).toBeInTheDocument()
+    expect(screen.getByText('Priya Sharma')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'What would you like to book?' })).toBeInTheDocument()
   })
 
   it('footer links to the real GitHub repo', () => {

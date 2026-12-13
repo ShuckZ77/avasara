@@ -1,0 +1,86 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BookingPage } from './BookingPage'
+
+// Monday 4 Jan 2027, 08:00 in Kolkata. Priya works 09:30–13:00 and 14:30–19:30 IST; 2 h notice.
+const NOW = new Date('2027-01-04T02:30:00Z')
+
+function renderAt(path = '/u/priya') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/u/:handle" element={<BookingPage now={NOW} />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  localStorage.setItem('avasara-guest-tz', 'Asia/Kolkata')
+})
+afterEach(() => vi.useRealTimers())
+
+describe('BookingPage', () => {
+  it('unknown link explains itself', () => {
+    renderAt('/u/nobody')
+    expect(screen.getByRole('heading', { name: 'No booking page here yet' })).toBeInTheDocument()
+  })
+
+  it('books end to end and the booked time disappears', () => {
+    vi.useFakeTimers()
+    renderAt()
+    fireEvent.click(screen.getByRole('button', { name: /Intro call/ }))
+    expect(screen.getByRole('heading', { name: 'Pick a time' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pick a time to continue' })).toBeDisabled()
+
+    const morning = screen.getByRole('group', { name: 'Morning times' })
+    fireEvent.click(within(morning).getAllByRole('button')[0])
+    fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
+    expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument()
+
+    // Empty form shows errors and focuses the first problem.
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+    expect(screen.getByText('Enter your name.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveFocus()
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rahul Verma' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rahul@example' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+    expect(screen.getByText(/Enter an email like/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rahul@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+    expect(screen.getByRole('button', { name: 'Booking…' })).toBeDisabled()
+    act(() => vi.advanceTimersByTime(700))
+
+    expect(screen.getByRole('heading', { name: "You're booked" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Add to Google Calendar/ })).toHaveAttribute('href', expect.stringContaining('calendar.google.com'))
+    expect(JSON.parse(localStorage.getItem('avasara-demo-bookings-priya')!)).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Book another time' }))
+    const first = within(screen.getByRole('group', { name: 'Morning times' })).getAllByRole('button')[0]
+    expect(first).not.toHaveTextContent(/^10:00/)
+  })
+
+  it('prefills +91 for guests in India', () => {
+    renderAt()
+    fireEvent.click(screen.getByRole('button', { name: /Intro call/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Morning times' })).getAllByRole('button')[0])
+    fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
+    expect(screen.getByLabelText('Phone (optional)')).toHaveValue('+91 ')
+  })
+
+  it('guest can change time zone and sees the host time', () => {
+    renderAt()
+    fireEvent.click(screen.getByRole('button', { name: /Coaching session/ }))
+    expect(screen.getByText('India Standard Time')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.change(screen.getByLabelText('Search time zones'), { target: { value: 'new york' } })
+    fireEvent.click(screen.getByRole('button', { name: /New York/ }))
+    expect(screen.getByText(/Eastern Standard Time/)).toBeInTheDocument()
+    expect(screen.getByText(/Priya is in India/)).toBeInTheDocument()
+    expect(localStorage.getItem('avasara-guest-tz')).toBe('America/New_York')
+  })
+})

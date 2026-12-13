@@ -1,31 +1,376 @@
-import { useParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, CalendarPlus, ChevronLeft, ChevronRight, Clock, Download, Globe, Info, Video } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { addDays, toZoned } from '@core/tz.ts'
+import type { TimeRange } from '@core/types.ts'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { DayStrip } from '@/components/booking/DayStrip'
+import { SlotPicker } from '@/components/booking/SlotPicker'
+import { TimeZonePicker } from '@/components/booking/TimeZonePicker'
 import { LogoMark } from '@/components/Logo'
+import { ThemeToggle } from '@/components/ThemeToggle'
+import { googleCalendarUrl, icsFile, type CalendarEvent } from '@/lib/ics'
+import { detectTimeZone, noonOf, timeFormatter, zoneCity, zoneLongName } from '@/lib/format'
+import { SAMPLE_HOSTS, availability, type SampleEventType, type SampleHost } from '@/lib/sample-host'
+import { cn } from '@/lib/utils'
 
-export function BookingPage() {
+const WEEK = 7
+const MAX_WEEKS = 8
+const TZ_KEY = 'avasara-guest-tz'
+const bookingsKey = (handle: string) => `avasara-demo-bookings-${handle}`
+
+type Step = 'type' | 'time' | 'details' | 'booking' | 'done'
+interface Details { name: string; email: string; phone: string; notes: string }
+
+function loadBookings(handle: string): TimeRange[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(bookingsKey(handle)) ?? '[]') as { start: string; end: string }[]
+    return raw.map((b) => ({ start: new Date(b.start), end: new Date(b.end) }))
+  } catch {
+    return []
+  }
+}
+
+function initialTimeZone(): string {
+  try {
+    return localStorage.getItem(TZ_KEY) || detectTimeZone()
+  } catch {
+    return detectTimeZone()
+  }
+}
+
+/** Country calling code guess from the time zone (India first; others left blank for the guest). */
+const phonePrefix = (tz: string) => (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta' ? '+91 ' : '')
+
+export function BookingPage({ now: nowProp }: { now?: Date } = {}) {
   const { handle = '' } = useParams()
+  const host = SAMPLE_HOSTS[handle.toLowerCase()]
+  if (!host) return <NoSuchPage handle={handle} />
+  return <Booking host={host} now={nowProp} />
+}
+
+function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
+  const [now] = useState(() => nowProp ?? new Date())
+  const [tz, setTz] = useState(initialTimeZone)
+  const [tzOpen, setTzOpen] = useState(false)
+  const [event, setEvent] = useState<SampleEventType | null>(host.eventTypes.length === 1 ? host.eventTypes[0] : null)
+  const [step, setStep] = useState<Step>(event ? 'time' : 'type')
+  const [week, setWeek] = useState(0)
+  const [dayIdx, setDayIdx] = useState<number | null>(null)
+  const [dir, setDir] = useState<1 | -1>(1)
+  const [pick, setPick] = useState<Date | null>(null)
+  const [bookings, setBookings] = useState<TimeRange[]>(() => loadBookings(host.handle))
+  const [details, setDetails] = useState<Details>(() => ({ name: '', email: '', phone: phonePrefix(initialTimeZone()), notes: '' }))
+  const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({})
+  const timer = useRef<number | undefined>(undefined)
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  // Each step change moves focus to its heading, so screen readers and keyboards follow the flow.
+  const firstStep = useRef(true)
+  useEffect(() => {
+    if (firstStep.current) { firstStep.current = false; return }
+    if (step !== 'booking') heading.current?.focus()
+  }, [step])
+
+  const fmtTime = useMemo(() => timeFormatter(tz), [tz])
+  const fmtHost = useMemo(() => timeFormatter(host.timeZone), [host.timeZone])
+  const fmtDow = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: tz }), [tz])
+  const fmtLong = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }), [tz])
+  const fmtMonth = useMemo(() => new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: tz }), [tz])
+
+  const today = toZoned(now, tz).date
+  const weekStart = addDays(today, week * WEEK)
+  const days = useMemo(() => {
+    if (!event) return []
+    return availability({ host, durationMin: event.durationMin, guestTimeZone: tz, now, startDate: weekStart, count: WEEK, bookings }).map((d) => {
+      const noon = noonOf(d.date, tz)
+      return { ...d, label: d.date === today ? 'Today' : fmtDow.format(noon), dayNum: Number(d.date.slice(8, 10)), long: fmtLong.format(noon), count: d.slots.length }
+    })
+  }, [event, host, tz, now, weekStart, bookings, today, fmtDow, fmtLong])
+
+  const firstOpen = days.findIndex((d) => d.count > 0)
+  const active = dayIdx !== null && days[dayIdx]?.count ? dayIdx : Math.max(firstOpen, 0)
+  const day = days[active]
+  const differentZone = toZoned(now, tz).time !== toZoned(now, host.timeZone).time
+
+  function changeWeek(delta: number) {
+    setWeek((w) => w + delta)
+    setDayIdx(null)
+    setDir(delta > 0 ? 1 : -1)
+    setPick(null)
+  }
+
+  function selectDay(i: number) {
+    if (i === active) return
+    setDir(i > active ? 1 : -1)
+    setDayIdx(i)
+    setPick(null)
+  }
+
+  function chooseZone(z: string) {
+    setTz(z)
+    setPick(null)
+    setDayIdx(null)
+    try { localStorage.setItem(TZ_KEY, z) } catch { /* private mode */ }
+  }
+
+  function validate(d: Details) {
+    const e: Partial<Record<keyof Details, string>> = {}
+    if (d.name.trim().length < 2) e.name = 'Enter your name.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim())) e.email = 'Enter an email like name@example.com.'
+    const digits = d.phone.replace(/\D/g, '')
+    if (digits.length > 0 && digits.length !== phonePrefix(tz).replace(/\D/g, '').length && (digits.length < 7 || digits.length > 15)) e.phone = 'Enter a phone number with 7 to 15 digits, or leave it empty.'
+    return e
+  }
+
+  function confirm(e: React.FormEvent) {
+    e.preventDefault()
+    const errs = validate(details)
+    setErrors(errs)
+    if (Object.keys(errs).length) {
+      document.getElementById(`f-${Object.keys(errs)[0]}`)?.focus()
+      return
+    }
+    setStep('booking')
+    timer.current = window.setTimeout(() => {
+      const next = [...bookings, { start: pick!, end: new Date(pick!.getTime() + event!.durationMin * 60_000) }]
+      setBookings(next)
+      try { localStorage.setItem(bookingsKey(host.handle), JSON.stringify(next)) } catch { /* private mode */ }
+      setStep('done')
+    }, 600)
+  }
+
+  function again() {
+    setPick(null)
+    setDayIdx(null)
+    setStep('time')
+  }
+
+  const calEvent: CalendarEvent | null = pick && event
+    ? {
+        uid: `${host.handle}-${pick.getTime()}`,
+        start: pick,
+        end: new Date(pick.getTime() + event.durationMin * 60_000),
+        title: `${event.title} with ${host.name}`,
+        description: `${event.description}\nBooked with Avasara (demo).`,
+      }
+    : null
+
+  function downloadIcs() {
+    if (!calEvent) return
+    const url = URL.createObjectURL(new Blob([icsFile(calEvent)], { type: 'text/calendar' }))
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'avasara-booking.ics' })
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const pickLabel = pick && day ? `${fmtLong.format(pick)}, ${fmtTime.format(pick)}` : ''
 
   return (
-    <div className="min-h-svh">
-      <main className="mx-auto max-w-[420px] px-5 py-10">
-        <div className="flex items-center gap-3">
-          <span className="grid size-12 place-items-center rounded-full bg-action-tint font-semibold uppercase">
-            {handle.slice(0, 2)}
-          </span>
-          <div>
-            <h1 className="text-2xl">@{handle}</h1>
-            <p className="text-sm text-muted-foreground">Booking page</p>
-          </div>
-        </div>
-        <div className="mt-8 rounded-2xl border border-line bg-surface p-5">
-          <h2 className="text-lg">Pick a time</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Available times appear here once this host has set up their hours.
+    <div className="flex min-h-svh flex-col">
+      <div className="border-b border-line bg-action-tint/60">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-[clamp(16px,4vw,32px)] py-2">
+          <p className="flex flex-1 items-center gap-2 text-[13px]">
+            <Info className="size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
+            Demo page with sample data. Bookings stay in this browser; no emails are sent.
           </p>
+          <ThemeToggle />
         </div>
-        <p className="mt-10 flex items-center justify-center gap-2 text-[13px] text-muted-foreground">
-          <LogoMark className="size-5 rounded-md text-[11px]" /> Booked with Avasara
-        </p>
+      </div>
+
+      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-6 px-[clamp(16px,4vw,32px)] py-6 md:grid-cols-[300px_1fr] md:py-10">
+        {/* Host and meeting summary */}
+        <aside className="md:sticky md:top-6 md:self-start">
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-action-tint text-lg font-semibold">{host.initials}</span>
+              <div>
+                <p className="font-heading text-xl">{host.name}</p>
+                <p className="text-[13.5px] text-muted-foreground">{host.headline}</p>
+              </div>
+            </div>
+          </div>
+          {event && (
+            <dl className="mt-5 grid gap-2.5 rounded-2xl border border-line bg-surface p-4 text-[14px]">
+              <dt className="sr-only">Meeting</dt>
+              <dd className="font-semibold">{event.title}</dd>
+              <dt className="sr-only">Length</dt>
+              <dd className="flex items-center gap-2 text-muted-foreground"><Clock className="size-4" strokeWidth={1.5} aria-hidden="true" />{event.durationMin} minutes</dd>
+              <dt className="sr-only">Where</dt>
+              <dd className="flex items-center gap-2 text-muted-foreground"><Video className="size-4" strokeWidth={1.5} aria-hidden="true" />{event.meeting}</dd>
+              {pick && step !== 'time' && (
+                <>
+                  <dt className="sr-only">When</dt>
+                  <dd className="border-t border-line pt-2.5 font-medium">{pickLabel}</dd>
+                </>
+              )}
+            </dl>
+          )}
+          {event && host.eventTypes.length > 1 && (step === 'time' || step === 'details') && (
+            <button type="button" onClick={() => { setEvent(null); setPick(null); setStep('type') }} className="mt-3 inline-flex items-center gap-1 text-[13.5px] text-accent-ink hover:underline">
+              <ArrowLeft className="size-4" aria-hidden="true" /> Choose a different meeting
+            </button>
+          )}
+        </aside>
+
+        {/* Steps */}
+        <section className="relative self-start rounded-2xl border border-line bg-surface p-4 sm:p-6" aria-live="polite">
+          {step === 'type' && (
+            <div className="enter">
+              <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">What would you like to book?</h1>
+              <ul className="mt-5 grid gap-3">
+                {host.eventTypes.map((t) => (
+                  <li key={t.slug}>
+                    <button
+                      type="button"
+                      onClick={() => { setEvent(t); setStep('time'); setDayIdx(null); setPick(null) }}
+                      className="lift group flex w-full items-center gap-4 rounded-2xl border border-line-strong p-4 text-left"
+                    >
+                      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-action-tint font-semibold text-accent-ink tabular">{t.durationMin}′</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{t.title}</span>
+                        <span className="block text-[14px] text-muted-foreground">{t.durationMin} min · {t.meeting}</span>
+                        <span className="mt-1 block text-[14px] text-muted-foreground">{t.description}</span>
+                      </span>
+                      <ArrowRight className="size-5 text-accent-ink transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {step === 'time' && event && day && (
+            <div className="enter">
+              <div className="flex items-center justify-between gap-3">
+                <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Pick a time</h1>
+                <div className="flex items-center gap-1">
+                  <span className="mr-1 hidden text-[13.5px] text-muted-foreground sm:inline">{fmtMonth.format(noonOf(weekStart, tz))}</span>
+                  <Button variant="outline" size="icon" aria-label="Previous week" disabled={week === 0} onClick={() => changeWeek(-1)}><ChevronLeft className="size-4" /></Button>
+                  <Button variant="outline" size="icon" aria-label="Next week" disabled={week >= MAX_WEEKS - 1} onClick={() => changeWeek(1)}><ChevronRight className="size-4" /></Button>
+                </div>
+              </div>
+
+              <DayStrip className="mt-4" days={days} active={active} onSelect={selectDay} />
+
+              <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
+              {firstOpen === -1
+                ? <p className="py-8 text-center text-sm text-muted-foreground">No free times this week. Try the next week.</p>
+                : <SlotPicker key={`${day.date}-${tz}`} slots={day.slots} timeZone={tz} picked={pick} onPick={setPick} dir={dir} />}
+
+              <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+                <Globe className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                Times in <span className="text-ink">{zoneLongName(tz, now)}</span>
+                <button type="button" onClick={() => setTzOpen(true)} className="font-medium text-accent-ink hover:underline">Change</button>
+              </div>
+              {differentZone && (
+                <p className="mt-1 text-[13px] text-muted-foreground">
+                  {host.name.split(' ')[0]} is in {host.place}{pick && <>: that's {fmtHost.format(pick)} for her</>}.
+                </p>
+              )}
+
+              {/* Sticky on phones so the next step is always in reach. */}
+              <div className="sticky bottom-3 mt-5">
+                <Button variant="action" size="lg" className="group w-full" disabled={!pick} onClick={() => setStep('details')}>
+                  {pick ? <>Continue · {fmtDow.format(pick)} {fmtTime.format(pick)} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></> : 'Pick a time to continue'}
+                </Button>
+              </div>
+              <TimeZonePicker open={tzOpen} onOpenChange={setTzOpen} value={tz} onChange={chooseZone} />
+            </div>
+          )}
+
+          {(step === 'details' || step === 'booking') && pick && event && (
+            <form className="enter" onSubmit={confirm} noValidate>
+              <button type="button" onClick={() => setStep('time')} className="mb-3 inline-flex items-center gap-1 text-[13.5px] text-accent-ink hover:underline" disabled={step === 'booking'}>
+                <ArrowLeft className="size-4" aria-hidden="true" /> Change time
+              </button>
+              <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Your details</h1>
+              <p className="mt-1 text-[14px] text-muted-foreground">{pickLabel} · {event.durationMin} min</p>
+              <div className="mt-5 grid gap-4">
+                <Field id="f-name" label="Name" error={errors.name}>
+                  <Input id="f-name" autoComplete="name" value={details.name} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'f-name-err' : undefined} onChange={(e) => setDetails({ ...details, name: e.target.value })} placeholder="Rahul Verma" />
+                </Field>
+                <Field id="f-email" label="Email" hint="Your calendar invite goes here." error={errors.email}>
+                  <Input id="f-email" type="email" inputMode="email" autoComplete="email" value={details.email} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'f-email-err' : 'f-email-hint'} onChange={(e) => setDetails({ ...details, email: e.target.value })} placeholder="rahul@example.com" />
+                </Field>
+                <Field id="f-phone" label="Phone (optional)" hint="For a WhatsApp reminder." error={errors.phone}>
+                  <Input id="f-phone" type="tel" inputMode="tel" autoComplete="tel" value={details.phone} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'f-phone-err' : 'f-phone-hint'} onChange={(e) => setDetails({ ...details, phone: e.target.value })} />
+                </Field>
+                <Field id="f-notes" label="Anything to share before the call? (optional)">
+                  <textarea id="f-notes" rows={3} value={details.notes} onChange={(e) => setDetails({ ...details, notes: e.target.value })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
+                </Field>
+              </div>
+              <Button type="submit" variant="action" size="lg" className="relative mt-6 w-full overflow-hidden" disabled={step === 'booking'} aria-busy={step === 'booking'}>
+                {step === 'booking' ? 'Booking…' : 'Confirm booking'}
+                {step === 'booking' && <span aria-hidden="true" className="book-progress absolute inset-x-0 bottom-0 h-[3px] bg-on-action/70" />}
+              </Button>
+            </form>
+          )}
+
+          {step === 'done' && pick && event && calEvent && (
+            <div className="enter py-4 text-center">
+              <div className="relative mx-auto mb-4 grid size-18 place-items-center rounded-full bg-success-tint">
+                <span aria-hidden="true" className="done-ring absolute inset-0 rounded-full border-2 border-gold" />
+                <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" className="animate-draw fill-none stroke-success [stroke-dasharray:30] [stroke-dashoffset:30]" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <h1 ref={heading} tabIndex={-1} className="text-3xl outline-none">You're booked</h1>
+              <p className="mt-2 text-lg">{pickLabel}</p>
+              <p className="text-[14px] text-muted-foreground">
+                {event.title} with {host.name}, {event.durationMin} min · {event.meeting}
+                {differentZone && <><br />That's {fmtHost.format(pick)} {zoneCity(host.timeZone)} time for {host.name.split(' ')[0]}.</>}
+              </p>
+              <p className="mx-auto mt-4 max-w-sm text-[13.5px] text-muted-foreground">
+                In the real app, a calendar invite with a Meet link goes to {details.email.trim()}. This demo doesn't send emails.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-2">
+                <Button variant="outline" asChild>
+                  <a href={googleCalendarUrl(calEvent)} target="_blank" rel="noopener noreferrer" className="text-ink no-underline"><CalendarPlus className="size-4" aria-hidden="true" />Add to Google Calendar</a>
+                </Button>
+                <Button variant="outline" onClick={downloadIcs}><Download className="size-4" aria-hidden="true" />Download invite (.ics)</Button>
+              </div>
+              <button type="button" onClick={again} className="mt-5 text-[14px] font-medium text-accent-ink hover:underline">Book another time</button>
+            </div>
+          )}
+        </section>
       </main>
+
+      <p className="pb-8 text-center text-[13px] text-muted-foreground">
+        <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
+          <LogoMark className="size-5 rounded-md text-[11px]" /> Booked with Avasara · Get your own link
+        </Link>
+      </p>
+    </div>
+  )
+}
+
+function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-[14px] font-medium">{label}</label>
+      {children}
+      {error
+        ? <p id={`${id}-err`} className="mt-1.5 text-[13px] text-danger">{error}</p>
+        : hint && <p id={`${id}-hint`} className={cn('mt-1.5 text-[13px] text-muted-foreground')}>{hint}</p>}
+    </div>
+  )
+}
+
+function NoSuchPage({ handle }: { handle: string }) {
+  return (
+    <div className="flex min-h-svh flex-col items-center justify-center px-5 text-center">
+      <LogoMark className="size-12 rounded-xl text-2xl" />
+      <h1 className="mt-5 text-3xl">No booking page here yet</h1>
+      <p className="mt-2 max-w-sm text-muted-foreground">
+        Nobody uses the link <span className="font-medium text-ink">/u/{handle}</span> yet. Check the link with the person who sent it.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Button variant="outline" asChild><Link to="/u/priya" className="text-ink no-underline">See a demo page</Link></Button>
+        <Button variant="action" asChild><Link to="/login" className="text-on-action no-underline">Get your own link</Link></Button>
+      </div>
     </div>
   )
 }

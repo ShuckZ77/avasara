@@ -4,6 +4,7 @@ import { toZoned } from '@core/tz.ts'
 import type { TimeRange } from '@core/types.ts'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { detectTimeZone, noonOf, timeFormatter, zoneLongName } from '@/lib/format'
 import { PRIYA, availability } from '@/lib/sample-host'
@@ -33,7 +34,6 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
   const [dir, setDir] = useState<1 | -1>(1)
   const [pick, setPick] = useState<Date | null>(null)
   const [phase, setPhase] = useState<Phase>('pick')
-  const dayRefs = useRef<(HTMLButtonElement | null)[]>([])
   const timer = useRef<number | undefined>(undefined)
   const doneHeading = useRef<HTMLHeadingElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -77,19 +77,6 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
     setDir(i > active ? 1 : -1)
     setDayIdx(i)
     setPick(null)
-  }
-
-  function onDayKey(e: React.KeyboardEvent) {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
-    e.preventDefault()
-    const step = e.key === 'ArrowRight' ? 1 : -1
-    let i = active
-    do i += step
-    while (i >= 0 && i < DAYS_SHOWN && days[i].slots.length === 0)
-    if (i >= 0 && i < DAYS_SHOWN) {
-      selectDay(i)
-      dayRefs.current[i]?.focus()
-    }
   }
 
   function book() {
@@ -138,35 +125,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
         </button>
       )}
 
-      {/* Days: equal columns that always fit; a highlight glides to the selected day. */}
-      <div role="group" aria-label="Pick a day" onKeyDown={onDayKey} className="relative mt-4 grid grid-cols-5 gap-[var(--gap)] [--gap:0.375rem] sm:[--gap:0.5rem]" style={{ '--i': active } as React.CSSProperties}>
-        <span aria-hidden="true" className="day-glider pointer-events-none absolute inset-y-0 left-0 rounded-[10px] border-2 border-accent-ink bg-action-tint" />
-        {days.map((d, i) => {
-          const off = d.slots.length === 0
-          const on = i === active
-          return (
-            <button
-              key={d.date}
-              ref={(el) => { dayRefs.current[i] = el }}
-              type="button"
-              aria-pressed={on}
-              aria-label={`${d.long}, ${off ? 'no times' : `${d.slots.length} times`}`}
-              tabIndex={on ? 0 : -1}
-              disabled={off}
-              onClick={() => selectDay(i)}
-              className={cn(
-                'relative z-10 rounded-[10px] border py-2 text-center transition-[border-color,opacity,transform] duration-150 active:scale-[0.97]',
-                on ? 'border-transparent' : 'border-line-strong hover:border-gold',
-                off && 'cursor-not-allowed opacity-40',
-              )}
-            >
-              <span className="block truncate text-[11px] text-muted-foreground sm:text-[11.5px]">{d.dow}</span>
-              <span className="tabular block text-[17px] leading-tight font-semibold">{d.dayNum}</span>
-              <span className="mt-0.5 block text-[10.5px] text-muted-foreground">{off ? 'Off' : `${d.slots.length} free`}</span>
-            </button>
-          )
-        })}
-      </div>
+      <DayStrip className="mt-4" days={days.map((x) => ({ ...x, label: x.dow, count: x.slots.length }))} active={active} onSelect={selectDay} />
 
       {/* Times */}
       <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
