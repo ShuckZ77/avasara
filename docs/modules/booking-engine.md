@@ -2,6 +2,11 @@
 
 Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. The same files run in Supabase Edge Functions (Deno) now and in Node (Docker) in P8, so keep them free of Deno or Node APIs.
 
+## Files
+- `core/types.ts` inputs and outputs · `core/tz.ts` all time zone math (Intl only) · `core/slots.ts` `buildSlots(input)`
+- `core/calendar.ts` `CalendarProvider` interface (freeBusy, createEvent, cancelEvent). Google implements it now, Microsoft later · `core/fake-calendar.ts` in-memory provider for tests and sample data
+- Tests: `core/*.test.ts` (run by `pnpm test`)
+
 ## How it works
 
 1. **Inputs**: event type (duration, buffers before/after, minimum notice, booking window in days, daily cap), the host's weekly hours in the host's time zone, date overrides, existing Avasara bookings, and Google busy blocks from `freeBusy`.

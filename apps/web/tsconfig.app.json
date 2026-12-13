@@ -7,7 +7,7 @@
     "types": ["vite/client"],
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
-    "paths": { "@/*": ["./src/*"] },
+    "paths": { "@/*": ["./src/*"], "@core/*": ["../../supabase/functions/_shared/core/*"] },
 
     /* Bundler mode */
     "moduleResolution": "bundler",
@@ -24,5 +24,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src", "../../supabase/functions/_shared/core"],
+  "exclude": ["../../supabase/**/*.test.ts"]
 }

@@ -10,13 +10,19 @@ export default defineConfig({
   base: '/avasara/',
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: { '@': path.resolve(import.meta.dirname, './src') },
+    alias: {
+      '@': path.resolve(import.meta.dirname, './src'),
+      '@core': path.resolve(import.meta.dirname, '../../supabase/functions/_shared/core'),
+    },
   },
   // 127.0.0.1 so both http://localhost:5173 and http://127.0.0.1:5173 work on Windows.
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   test: {
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    // Web app tests + the shared booking core (supabase/functions/_shared/core).
+    dir: '../..',
+    include: ['apps/web/src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/core/**/*.test.ts'],
+    setupFiles: [path.resolve(import.meta.dirname, './src/test/setup.ts')],
     css: true,
   },
 })
