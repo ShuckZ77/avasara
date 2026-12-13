@@ -40,3 +40,4 @@ Append new decisions at the bottom: date, decision, why. Never delete; mark supe
 | 2026-12-13 | Guest time zone = device setting (Intl) with a city-search override; no country picker, no IP lookup | Countries span several zones; IP needs a paid third party, is slower, wrong on VPN/mobile, and is personal data |
 | 2026-12-13 | Times grouped Morning/Afternoon/Evening, max 6 shown + "Show more" | Choice overload with 12+ buttons; proven local pattern (Practo) |
 | 2026-12-13 | Demo booking page /u/priya runs on sample data + localStorage until Supabase exists; banner says so | Lets anyone try the full guest flow now; honest about being a demo |
+| 2026-12-13 | Body/UI font Plus Jakarta Sans (replaces Poppins); minimum text size 12 px | Owner preferred it in a 5-font side-by-side; crisper and more compact than Poppins (Poppins was widest, I/l alike). No Devanagari, so Hindi pairs with Noto Sans Devanagari |

@@ -8,8 +8,8 @@
 
 @theme inline {
   --font-heading: "Fraunces", Georgia, serif;
-  /* Poppins: clear UI text, includes Devanagari for Hindi. Fraunces only for big headings. */
-  --font-sans: "Poppins", system-ui, sans-serif;
+  /* Plus Jakarta Sans: crisp, compact UI text. Fraunces only for big headings. Hindi later: Noto Sans Devanagari. */
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
 
   /* Tokens as Tailwind colours: bg-paper, text-ink, bg-action, text-accent-ink, border-gold ... */
   --color-paper: var(--paper);
@@ -80,6 +80,10 @@
   .dark body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  /* Jakarta sets small sizes slightly tight; open them up a touch for legibility. */
+  :where(.text-xs, .text-sm, [class*="text-[1"]) {
+    letter-spacing: 0.01em;
   }
   h1, h2, h3 {
     font-family: var(--font-heading);
