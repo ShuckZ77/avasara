@@ -4,7 +4,7 @@
 - Last task: day-01 built and verified locally (tests 3/3, build, lint, screenshots light/dark at 1280 and 375 px)
 - State: app shell with Dawn tokens, 5 routes, shadcn Button/Card/Input/Dialog/Toast; deploy.yml written but not yet run (no GitHub repo yet)
 - Next: human creates GitHub repo + pushes, enables Pages (Actions) to finish day-01; Supabase (day-0) deferred by choice, then day-02
-- Open problems: GitHub org/user name unknown (vite base is /avasara/); Node 22.13 locally (CI uses 22)
+- Open problems: Node 22.13 locally (CI uses 22)
 - Agent used: Claude Code (Opus 5.5), 2026-12-13
 
 ## MVP showcase (days 0–8)

@@ -13,7 +13,7 @@
 > Status: in development. See `docs/progress.md`.
 
 ## Try it
-- Hosted showcase: `https://<github-user>.github.io/avasara` (placeholder)
+- Hosted showcase: https://shuckz77.github.io/avasara/
 - Self-host: `docs/setup/` (Docker guide arrives in P8)
 
 ## For contributors and AI agents

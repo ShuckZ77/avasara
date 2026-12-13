@@ -20,7 +20,7 @@ An AI agent cannot click through these consoles for you. Do them once, in order,
 - [ ] OAuth consent screen (Google Auth Platform): User type **External**, app name Avasara, your support email, publishing status **Testing**. Add yourself and up to a few friends as **test users**.
 - [ ] Data access / scopes: add `openid`, `email`, `profile`, `.../auth/calendar.freebusy`, `.../auth/calendar.events.owned`.
 - [ ] Clients → Create **OAuth client ID** → type **Web application**.
-  - Authorized JavaScript origins: `http://localhost:5173` and `https://<your-github-name>.github.io`
+  - Authorized JavaScript origins: `http://localhost:5173` and `https://shuckz77.github.io`
   - Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`
 - [ ] Copy the **Client ID** and **Client secret**.
 
@@ -28,14 +28,14 @@ Note: while the app is in Testing, Google refresh tokens expire after 7 days, so
 
 ## 4. Connect Google to Supabase
 - [ ] Supabase → Authentication → Sign In / Providers → Google: turn on, paste Client ID and secret.
-- [ ] Authentication → URL Configuration: Site URL `https://<your-github-name>.github.io/avasara/`; add redirect URLs `http://localhost:5173/**` and `https://<your-github-name>.github.io/avasara/**`.
+- [ ] Authentication → URL Configuration: Site URL `https://shuckz77.github.io/avasara/`; add redirect URLs `http://localhost:5173/**` and `https://shuckz77.github.io/avasara/**`.
 
 ## 5. Function secrets
 Generate an encryption key: `openssl rand -base64 32`. Then:
 
 ```bash
 supabase secrets set GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... \
-  TOKEN_ENCRYPTION_KEY=... APP_URL=https://<your-github-name>.github.io/avasara
+  TOKEN_ENCRYPTION_KEY=... APP_URL=https://shuckz77.github.io/avasara
 ```
 
 ## 6. Coding agent

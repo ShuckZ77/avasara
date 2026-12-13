@@ -1,6 +1,6 @@
 # Day 1: app shell, Dawn look, live on GitHub Pages
 
-**Goal:** a styled empty app is live at `https://<github-name>.github.io/avasara/`.
+**Goal:** a styled empty app is live at `https://shuckz77.github.io/avasara/`.
 
 **Read:** `docs/design.md` (tokens and type only).
 
