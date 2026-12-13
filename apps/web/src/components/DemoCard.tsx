@@ -1,52 +1,20 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowRight, CalendarClock } from 'lucide-react'
-import { buildSlots } from '@core/slots.ts'
-import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
-import type { TimeRange, WeeklyHours } from '@core/types.ts'
+import { toZoned } from '@core/tz.ts'
+import type { TimeRange } from '@core/types.ts'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { SlotPicker } from '@/components/booking/SlotPicker'
+import { detectTimeZone, noonOf, timeFormatter, zoneLongName } from '@/lib/format'
+import { PRIYA, availability } from '@/lib/sample-host'
 
 /**
  * Interactive preview of the guest booking flow on the landing page.
  * Uses the real slot engine with sample host data. Times show in the visitor's own time zone.
  */
-const HOST = { name: 'Priya Sharma', initials: 'PS', timeZone: 'Asia/Kolkata', place: 'India' }
-const HOURS: WeeklyHours[] = [1, 2, 3, 4, 5, 6].flatMap((weekday) => [
-  { weekday, start: '10:00', end: '13:00' },
-  { weekday, start: '15:00', end: '18:00' },
-])
+const HOST = PRIYA
+const EVENT = PRIYA.eventTypes[0]
 const DAYS_SHOWN = 5
-
-/** Deterministic "already busy" blocks so the sample week looks lived-in. */
-function sampleBusy(fromDate: string, days: number): TimeRange[] {
-  const busy: TimeRange[] = []
-  for (let i = 0; i < days; i++) {
-    const d = addDays(fromDate, i)
-    const n = Number(d.slice(8, 10))
-    const at = (t: string) => zonedToUtc(d, t, HOST.timeZone)
-    if (n % 2) busy.push({ start: at('11:00'), end: at('12:00') })
-    if (n % 3 === 0) busy.push({ start: at('15:30'), end: at('16:30') })
-    if (n % 4 === 1) busy.push({ start: at('17:00'), end: at('18:00') })
-  }
-  return busy
-}
-
-function detectTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || HOST.timeZone
-  } catch {
-    return HOST.timeZone
-  }
-}
-
-function zoneName(tz: string, at: Date): string {
-  try {
-    const p = new Intl.DateTimeFormat('en-GB', { timeZone: tz, timeZoneName: 'long' }).formatToParts(at)
-    return p.find((x) => x.type === 'timeZoneName')?.value ?? tz
-  } catch {
-    return tz
-  }
-}
 
 interface Props {
   className?: string
@@ -67,44 +35,26 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
   const [phase, setPhase] = useState<Phase>('pick')
   const dayRefs = useRef<(HTMLButtonElement | null)[]>([])
 
-  const fmtTime = useMemo(() => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: tz }), [tz])
-  const fmtHostTime = useMemo(() => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: HOST.timeZone }), [])
+  const fmtTime = useMemo(() => timeFormatter(tz), [tz])
+  const fmtHostTime = useMemo(() => timeFormatter(HOST.timeZone), [])
   const fmtDow = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: tz }), [tz])
   const fmtLong = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }), [tz])
 
   // Visitor-local days starting today, each with its free slots from the real engine.
-  const days = useMemo(() => {
-    const today = toZoned(now, tz).date
-    const from = zonedToUtc(today, '00:00', tz)
-    const to = zonedToUtc(addDays(today, DAYS_SHOWN), '00:00', tz)
-    const { free } = buildSlots({
-      rules: { durationMin: 30, minNoticeMin: 120, windowDays: 14 },
-      hostTimeZone: HOST.timeZone,
-      weeklyHours: HOURS,
-      busy: sampleBusy(addDays(toZoned(from, HOST.timeZone).date, -1), DAYS_SHOWN + 2),
-      bookings: booked,
-      from,
-      to,
-      now,
-    })
-    return Array.from({ length: DAYS_SHOWN }, (_, i) => {
-      const date = addDays(today, i)
-      const noon = zonedToUtc(date, '12:00', tz)
-      return {
-        date,
-        dow: i === 0 ? 'Today' : fmtDow.format(noon),
-        dayNum: Number(date.slice(8, 10)),
-        long: fmtLong.format(noon),
-        slots: free.filter((s) => toZoned(s.start, tz).date === date).map((s) => s.start),
-      }
-    })
-  }, [now, tz, booked, fmtDow, fmtLong])
+  const days = useMemo(
+    () =>
+      availability({ host: HOST, durationMin: EVENT.durationMin, guestTimeZone: tz, now, count: DAYS_SHOWN, bookings: booked }).map((d, i) => {
+        const noon = noonOf(d.date, tz)
+        return { ...d, dow: i === 0 ? 'Today' : fmtDow.format(noon), dayNum: Number(d.date.slice(8, 10)), long: fmtLong.format(noon) }
+      }),
+    [now, tz, booked, fmtDow, fmtLong],
+  )
 
   const firstOpen = days.findIndex((d) => d.slots.length > 0)
   const active = dayIdx ?? Math.max(firstOpen, 0)
   const day = days[active]
   const nextAvailable = firstOpen >= 0 ? { idx: firstOpen, at: days[firstOpen].slots[0] } : null
-  const zone = zoneName(tz, now)
+  const zone = zoneLongName(tz, now)
   const sameZone = toZoned(now, tz).time === toZoned(now, HOST.timeZone).time
 
   function selectDay(i: number) {
@@ -154,7 +104,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-action-tint font-semibold">{HOST.initials}</span>
         <div className="min-w-0">
           <p className="truncate font-semibold">{HOST.name}</p>
-          <p className="truncate text-[13.5px] text-muted-foreground">30-min intro call · Google Meet</p>
+          <p className="truncate text-[13.5px] text-muted-foreground">{EVENT.durationMin}-min {EVENT.title.toLowerCase()} · {EVENT.meeting}</p>
         </div>
       </div>
 
@@ -202,30 +152,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
 
       {/* Times */}
       <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
-      <div key={day.date} className="grid min-h-[6.5rem] grid-cols-3 content-start gap-2" role="group" aria-label="Pick a time">
-        {day.slots.length === 0 && <p className="col-span-3 py-6 text-center text-sm text-muted-foreground">No times this day.</p>}
-        {day.slots.map((s, i) => {
-          const on = pick?.getTime() === s.getTime()
-          return (
-            <button
-              key={s.getTime()}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setPick(s)}
-              style={{ animationDelay: `${Math.min(i, 8) * 28}ms`, '--dir': dir } as React.CSSProperties}
-              className={cn(
-                'slot-in tabular rounded-[10px] py-2.5 text-[14.5px] whitespace-nowrap',
-                'transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97]',
-                on
-                  ? 'slot-picked border-2 border-accent-ink bg-action font-semibold text-on-action'
-                  : 'border border-line-strong hover:-translate-y-px hover:border-gold',
-              )}
-            >
-              {fmtTime.format(s)}
-            </button>
-          )
-        })}
-      </div>
+      <SlotPicker key={day.date} slots={day.slots} timeZone={tz} picked={pick} onPick={setPick} dir={dir} />
 
       {/* Book */}
       <Button

@@ -28,7 +28,7 @@ describe('DemoCard', () => {
     expect(screen.getByRole('heading', { name: "You're booked" })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Book another time' }))
-    const times = screen.getByRole('group', { name: 'Pick a time' })
+    const times = screen.getByRole('group', { name: 'Morning times' })
     expect(times).not.toHaveTextContent(/^10:00/)
     expect(screen.getByRole('button', { name: /Next available: Today 10:30/i })).toBeInTheDocument()
   })
