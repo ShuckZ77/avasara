@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ChevronDown, Sun, Sunrise, Sunset } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { DAY_PARTS, dayPart, timeFormatter, timeRange, type DayPart } from '@/lib/format'
+import { track } from '@/lib/analytics'
 
 // Each part of the day carries its own light: dawn gold, midday saffron, dusk rose (tokens.css).
 const PART_STYLE: Record<DayPart, { Icon: typeof Sun; key: string }> = {
@@ -105,6 +106,7 @@ export function SlotPicker({ slots, timeZone, picked, onPick, dir = 1, maxVisibl
                 setSlide(DAY_PARTS.indexOf(p) > partIdx ? 1 : -1)
                 setPart(p)
                 setOpen(false)
+                track('part_of_day_switched', { part: p })
               }}
               className={cn(
                 'relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[13px] font-semibold transition-[border-color,color,transform] duration-200 active:scale-[0.96]',

@@ -8,6 +8,7 @@ import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { detectTimeZone, noonOf, timeFormatter, zoneLongName } from '@/lib/format'
 import { PRIYA, availability } from '@/lib/sample-host'
+import { track } from '@/lib/analytics'
 
 /**
  * Interactive preview of the guest booking flow on the landing page.
@@ -83,7 +84,10 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
     if (!pick) return
     setPhase('booking')
     // Short pause so the "booking" state is visible; the real page waits for the server here.
-    timer.current = window.setTimeout(() => setPhase('done'), 650)
+    timer.current = window.setTimeout(() => {
+      setPhase('done')
+      track('demo_booked')
+    }, 650)
   }
 
   function again() {

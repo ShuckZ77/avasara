@@ -1,0 +1,46 @@
+# Analytics (product events)
+
+Own, privacy-first event tracking. No third-party scripts, no cookies, no personal data. Code: `apps/web/src/lib/analytics.ts`. Funnel view: `#/stats`.
+
+## Questions we need to answer
+1. **Do guests finish booking?** Booking funnel: opened → picked a time → entered details → booked. Where do they drop off?
+2. **Does the landing page explain the product?** Share of visitors who try the demo card or open a booking page.
+3. **Do our design choices help?** For example: are Afternoon/Evening tabs used, how often guests change time zone, how many hit form errors.
+
+North-star (after launch, needs real accounts): completed bookings per active host per week.
+
+## Rules
+- **Never** send names, emails, phone numbers, notes or exact booking times. Allowed: event name, page, step, coarse context (screen width bucket, time zone, theme), counts, and booleans.
+- Respect `navigator.doNotTrack === '1'` and Global Privacy Control (`navigator.globalPrivacyControl`): record nothing.
+- One random session id per browser tab (`sessionStorage`), never linked to a person.
+- Event names are `object_action`, past tense, lower snake case. Add new events to this table in the same change.
+
+## Event dictionary
+| Event | When | Properties |
+| --- | --- | --- |
+| `page_viewed` | Any route change | `path` (route pattern, e.g. `/u/:handle`) |
+| `cta_clicked` | Landing buttons | `cta`: `get_link` · `see_booking_page` · `how_it_works` |
+| `demo_booked` | Landing demo card booked | (none) |
+| `booking_page_opened` | Guest opens a booking page | `host_known`: boolean |
+| `event_type_selected` | Guest picks a meeting | `duration_min` |
+| `time_picked` | Guest picks a time | `part`: Morning/Afternoon/Evening · `days_ahead` |
+| `details_started` | Guest presses Continue | (none) |
+| `details_invalid` | Submit with errors | `fields`: list of field names with errors |
+| `booking_completed` | Confirmation shown | `duration_min` · `days_ahead` · `tz_differs`: boolean |
+| `timezone_changed` | Guest picks a new zone | (none; the zone itself is not sent) |
+| `part_of_day_switched` | Guest switches tab | `part` |
+| `theme_changed` | Light/Dark/System chosen | `theme` |
+
+Every event also carries: `ts` (ISO time), `session` (random id), `width` (`phone` < 640 ≤ `tablet` < 1024 ≤ `desktop`).
+
+## Where events go
+- **Now:** a ring buffer of the last 500 events in this browser's `localStorage` (`avasara-events`); `#/stats` reads it. In development, each event is also printed to the console.
+- **After Supabase (Day 2+):** an `events` table (insert-only for the anon key, row-level security on, no reads from the browser). The sink in `analytics.ts` swaps; call sites stay the same.
+
+## What can go wrong
+| Risk | Guard |
+| --- | --- |
+| Personal data slips into an event | `track()` accepts only the typed properties above; unit test rejects unknown keys |
+| Events double-count (React strict mode, re-renders) | Track in event handlers, not in render; page views fire once per route change |
+| Ad blockers drop events | Same-origin storage now; own endpoint later (no third-party domain) |
+| Numbers read as truth from one browser | `#/stats` labels itself "this browser only" until server data exists |

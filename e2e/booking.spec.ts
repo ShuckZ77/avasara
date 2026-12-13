@@ -43,6 +43,15 @@ test('a guest books a meeting end to end, and that time is then gone', async ({ 
 
   await page.getByRole('button', { name: 'Book another time' }).click()
   await expect(page.getByRole('group', { name: /times$/ }).getByRole('button', { name: picked, exact: true })).toHaveCount(0)
+
+  // Analytics recorded the whole funnel for this visit, with no personal data.
+  await page.goto('#/stats')
+  const booked = page.getByRole('list', { name: 'Funnel steps' }).getByRole('listitem').last()
+  await expect(booked).toContainText('Booked')
+  await expect(booked).toContainText('1 visit')
+  const stored = await page.evaluate(() => localStorage.getItem('avasara-events') ?? '')
+  expect(stored).not.toContain('rahul')
+  expect(stored).not.toContain('Verma')
   expect(errors).toEqual([])
 })
 

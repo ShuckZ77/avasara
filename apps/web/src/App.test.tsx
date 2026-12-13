@@ -34,3 +34,16 @@ describe('App routes', () => {
     expect(screen.getByRole('img', { name: 'Flag of India' })).toBeInTheDocument()
   })
 })
+
+describe('Stats page', () => {
+  it('shows the funnel from recorded events', () => {
+    localStorage.setItem('avasara-events', JSON.stringify([
+      { name: 'booking_page_opened', session: 'a', props: {}, ts: '', width: 'phone' },
+      { name: 'booking_page_opened', session: 'b', props: {}, ts: '', width: 'phone' },
+      { name: 'time_picked', session: 'a', props: {}, ts: '', width: 'phone' },
+    ]))
+    renderAt('/stats')
+    expect(screen.getByRole('heading', { name: 'Booking funnel' })).toBeInTheDocument()
+    expect(screen.getByText(/50% of previous/)).toBeInTheDocument()
+  })
+})

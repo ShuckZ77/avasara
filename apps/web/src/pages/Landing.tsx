@@ -7,6 +7,7 @@ import { DemoCard } from '@/components/DemoCard'
 import { SiteFooter } from '@/components/SiteFooter'
 import { SiteHeader } from '@/components/SiteHeader'
 import { useReveal } from '@/hooks/useReveal'
+import { track } from '@/lib/analytics'
 
 // Two sides of the product, named explicitly (practice: make personas explicit).
 const youSteps = [
@@ -67,7 +68,7 @@ export function Landing() {
   return (
     <div className="min-h-svh">
       <SiteHeader>
-        <Link to="/" state={{ scrollTo: 'how' }} className="hidden px-2 text-[15px] text-ink no-underline hover:text-accent-ink md:inline">
+        <Link to="/" state={{ scrollTo: 'how' }} onClick={() => track('cta_clicked', { cta: 'how_it_works' })} className="hidden px-2 text-[15px] text-ink no-underline hover:text-accent-ink md:inline">
           How it works
         </Link>
         <Button variant="ghost" asChild>
@@ -92,10 +93,10 @@ export function Landing() {
             </p>
             <div className="enter flex flex-wrap gap-3 [animation-delay:240ms]">
               <Button variant="action" size="lg" asChild>
-                <Link to="/login" className="text-on-action no-underline">Get your free link</Link>
+                <Link to="/login" onClick={() => track('cta_clicked', { cta: 'get_link' })} className="text-on-action no-underline">Get your free link</Link>
               </Button>
               <Button variant="outline" size="lg" asChild>
-                <Link to="/u/priya" className="text-ink no-underline">See a booking page</Link>
+                <Link to="/u/priya" onClick={() => track('cta_clicked', { cta: 'see_booking_page' })} className="text-ink no-underline">See a booking page</Link>
               </Button>
             </div>
             <p className="enter mt-5 text-[14px] text-muted-foreground [animation-delay:280ms]">

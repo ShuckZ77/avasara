@@ -14,6 +14,8 @@ import { googleCalendarUrl, icsFile, type CalendarEvent } from '@/lib/ics'
 import { detectTimeZone, noonOf, timeFormatter, zoneCity, zoneLongName } from '@/lib/format'
 import { SAMPLE_HOSTS, availability, type SampleEventType, type SampleHost } from '@/lib/sample-host'
 import { cn } from '@/lib/utils'
+import { track } from '@/lib/analytics'
+import { dayPart } from '@/lib/format'
 
 const WEEK = 7
 const MAX_WEEKS = 8
@@ -46,6 +48,12 @@ const phonePrefix = (tz: string) => (tz === 'Asia/Kolkata' || tz === 'Asia/Calcu
 export function BookingPage({ now: nowProp }: { now?: Date } = {}) {
   const { handle = '' } = useParams()
   const host = SAMPLE_HOSTS[handle.toLowerCase()]
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current) return
+    opened.current = true
+    track('booking_page_opened', { host_known: !!host })
+  }, [host])
   if (!host) return <NoSuchPage handle={handle} />
   return <Booking host={host} now={nowProp} />
 }
@@ -95,6 +103,12 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
   const day = days[active]
   const differentZone = toZoned(now, tz).time !== toZoned(now, host.timeZone).time
 
+  const daysAhead = (d: Date) => Math.max(0, Math.round((d.getTime() - now.getTime()) / 86_400_000))
+  function pickTime(s: Date) {
+    setPick(s)
+    track('time_picked', { part: dayPart(s, tz), days_ahead: daysAhead(s) })
+  }
+
   function changeWeek(delta: number) {
     setWeek((w) => w + delta)
     setDayIdx(null)
@@ -114,6 +128,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
     setPick(null)
     setDayIdx(null)
     try { localStorage.setItem(TZ_KEY, z) } catch { /* private mode */ }
+    track('timezone_changed')
   }
 
   function validate(d: Details) {
@@ -130,6 +145,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
     const errs = validate(details)
     setErrors(errs)
     if (Object.keys(errs).length) {
+      track('details_invalid', { fields: Object.keys(errs) })
       document.getElementById(`f-${Object.keys(errs)[0]}`)?.focus()
       return
     }
@@ -139,6 +155,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
       setBookings(next)
       try { localStorage.setItem(bookingsKey(host.handle), JSON.stringify(next)) } catch { /* private mode */ }
       setStep('done')
+      track('booking_completed', { duration_min: event!.durationMin, days_ahead: daysAhead(pick!), tz_differs: differentZone })
     }, 600)
   }
 
@@ -234,7 +251,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
                   <li key={t.slug}>
                     <button
                       type="button"
-                      onClick={() => { setEvent(t); setStep('time'); setDayIdx(null); setPick(null) }}
+                      onClick={() => { setEvent(t); setStep('time'); setDayIdx(null); setPick(null); track('event_type_selected', { duration_min: t.durationMin }) }}
                       className="lift group flex w-full items-center gap-4 rounded-2xl border border-line-strong p-4 text-left"
                     >
                       <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-action-tint font-semibold text-accent-ink tabular">{t.durationMin}′</span>
@@ -267,7 +284,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
               <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
               {firstOpen === -1
                 ? <p className="py-8 text-center text-sm text-muted-foreground">No free times this week. Try the next week.</p>
-                : <SlotPicker key={`${day.date}-${tz}`} slots={day.slots} timeZone={tz} picked={pick} onPick={setPick} dir={dir} />}
+                : <SlotPicker key={`${day.date}-${tz}`} slots={day.slots} timeZone={tz} picked={pick} onPick={pickTime} dir={dir} />}
 
               <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
                 <Globe className="size-4" strokeWidth={1.5} aria-hidden="true" />
@@ -282,7 +299,7 @@ function Booking({ host, now: nowProp }: { host: SampleHost; now?: Date }) {
 
               {/* Sticky on phones so the next step is always in reach. */}
               <div className="sticky bottom-3 mt-5">
-                <Button variant="action" size="lg" className="group w-full" disabled={!pick} onClick={() => setStep('details')}>
+                <Button variant="action" size="lg" className="group w-full" disabled={!pick} onClick={() => { setStep('details'); track('details_started') }}>
                   {pick ? <>Continue · {fmtDow.format(pick)} {fmtTime.format(pick)} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></> : 'Pick a time to continue'}
                 </Button>
               </div>

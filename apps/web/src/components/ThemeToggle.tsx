@@ -1,6 +1,12 @@
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { setThemePref, useTheme, type ThemePref } from '@/lib/theme'
+import { track } from '@/lib/analytics'
+
+function choose(theme: ThemePref) {
+  setThemePref(theme)
+  track('theme_changed', { theme })
+}
 
 const options: { value: ThemePref; label: string; Icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', Icon: Sun },
@@ -18,7 +24,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       {/* Phones: one button that cycles Light -> Dark -> System, to save header space. */}
       <button
         type="button"
-        onClick={() => setThemePref(next.value)}
+        onClick={() => choose(next.value)}
         aria-label={`Theme: ${current.label}. Switch to ${next.label}`}
         title={`Theme: ${current.label}`}
         className={cn('grid size-9 place-items-center rounded-[10px] border border-line-strong text-ink sm:hidden', className)}
@@ -35,7 +41,7 @@ export function ThemeToggle({ className }: { className?: string }) {
               aria-pressed={on}
               aria-label={label}
               title={label}
-              onClick={() => setThemePref(value)}
+              onClick={() => choose(value)}
               className={cn(
                 'grid size-8 place-items-center rounded-[8px] text-muted-foreground transition-colors duration-150',
                 on ? 'bg-action-tint text-ink' : 'hover:text-ink',
