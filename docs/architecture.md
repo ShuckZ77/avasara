@@ -14,9 +14,17 @@ Supabase
 Google Calendar API (free/busy, create event + Meet, invite guest)
 ```
 
+## Identity, connectors and setup (decided 13 Dec 2026)
+- **Identity (who you are):** Google or a one-time email link at launch (Supabase Auth); Microsoft with the Outlook/Teams phase. No passwords, no GitHub login for hosts.
+- **Connectors (what Avasara may use for you):** calendar (Google / Microsoft / none), video (Meet / Teams / Zoom / phone), notifications (email / WhatsApp), Google Sheet mirror, analytics sink. Shown and managed on the host's **Integrations** page; independent of the login method (log in by email, connect Google Calendar later).
+- **Host setup:** per person, in the app (3-step wizard, then Integrations).
+- **Instance setup:** once per installation by the operator. Hosted: secrets live in server settings, never in pages. Self-hosted (P8): the first account becomes **admin** and gets an admin page (sign-ups on/off, email provider, health).
+- **Data:** Supabase Postgres is the source of truth (one shared place = no double bookings). The host's **Google Sheet is a mirror** (P2). GitHub Pages has no backend, so local mode only works in one browser.
+- **Lite link** (no-signup link with WhatsApp/email confirmation): under evaluation.
+
 ## Five layers
 1. Screens (`apps/web/src/pages`)
-2. Dawn design system (`apps/web/src/components/ui`, tokens in `tailwind.config.ts`)
+2. Design system (`apps/web/src/components/ui`, tokens in `apps/web/src/styles/tokens.css`)
 3. Core logic (`supabase/functions/_shared/core`) — shared by web, functions, tests, later Docker
 4. API runtime (Supabase edge functions now; Node in Docker P8; Cloudflare Workers P10)
 5. Data and integrations (Postgres/SQLite, Google, AI providers)

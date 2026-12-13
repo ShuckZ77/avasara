@@ -51,3 +51,8 @@ Append new decisions at the bottom: date, decision, why. Never delete; mark supe
 | 2026-12-13 | Route-level code splitting + lazy zone picker + toasts only on sign-in; CI size budget (entry ≤ 100 KB, chunk ≤ 40 KB gzip) | Bundle had grown to 141 KB; booking page now about 114 KB |
 | 2026-12-13 | Host setup = 3-step wizard (link name with live check → hours with presets → first meeting), then Home with the link first (copy, WhatsApp, open) | Shortest path to activation: a working link in under 2 minutes; the link is the product |
 | 2026-12-13 | Local-mode sign-in creates a test host in this browser, clearly labelled; Google sign-in replaces it with Supabase | Build and test every host flow now without accounts; honest about limits |
+| 2026-12-13 | Host sign-in: Google + one-time email link at launch; Microsoft with the Outlook/Teams phase; no GitHub login or passwords for hosts | Covers Gmail users and people who avoid Google; GitHub is not our audience; passwords add risk |
+| 2026-12-13 | Identity (login) and connectors (calendar, video, notifications, Sheet) are separate; one dashboard whatever the login | Hosts can mix (email login + Google Calendar); simpler mental model |
+| 2026-12-13 | Google Sheet = mirror of the database, not the database; Sheets-only stays an optional self-host mode later | Sheets has no transactions (double bookings), tight quotas, high setup friction; mirror keeps the "your data in your Google" promise |
+| 2026-12-13 | Instance admin: hosted = secrets in server settings; self-hosted = first account becomes admin | Never expose secrets in pages; standard pattern (WordPress, Ghost, Cal.com) |
+| 2026-12-13 | Lite link: evaluate with a one-pager before building | It changes the product's front door |
