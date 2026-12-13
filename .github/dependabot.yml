@@ -8,6 +8,10 @@ updates:
     open-pull-requests-limit: 5
     groups:
       minor-and-patch: { update-types: [minor, patch] }
+    ignore:
+      # jsdom 27+ needs Node >= 22.22; the dev machine runs 22.13. Remove when Node is upgraded locally.
+      - dependency-name: jsdom
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
