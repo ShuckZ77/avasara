@@ -43,4 +43,4 @@ Append new decisions at the bottom: date, decision, why. Never delete; mark supe
 | 2026-12-13 | Body/UI font Plus Jakarta Sans (replaces Poppins); minimum text size 12 px | Owner preferred it in a 5-font side-by-side; crisper and more compact than Poppins (Poppins was widest, I/l alike). No Devanagari, so Hindi pairs with Noto Sans Devanagari |
 | 2026-12-13 | Keep Morning/Afternoon/Evening tabs (not "Suggested + sectioned list") | Owner's choice after the competitor comparison; familiar pattern for Indian users (clinic/travel apps). Revisit with funnel data |
 | 2026-12-13 | Playwright for end-to-end tests (dev dependency), using installed Chrome; runs in CI before every deploy | Owner approved after a demo; catches broken flows and layout issues unit tests miss (it found the phone layout gap) |
-| 2026-12-13 | Removed "Made in India" and the flag from the footer | Owner's request; keep the footer neutral |
+| 2026-12-13 | Footer: removed the words "Made in India"; the waving India flag stays | Owner's request (the flag was removed by mistake in 218e8e8 and restored) |
