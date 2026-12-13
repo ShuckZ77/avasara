@@ -73,8 +73,13 @@
     @apply font-sans;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-foreground;
     font-size: 16px;
+  }
+  /* Thin smoothing only on dark backgrounds (reduces glow); normal weight on light. macOS only. */
+  .dark body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   h1, h2, h3 {
     font-family: var(--font-heading);

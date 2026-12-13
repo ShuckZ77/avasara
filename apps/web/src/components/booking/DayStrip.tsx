@@ -60,9 +60,9 @@ export function DayStrip({ days, active, onSelect, className }: { days: DayItem[
               off && 'cursor-not-allowed opacity-40',
             )}
           >
-            <span className="block truncate text-[11px] text-muted-foreground sm:text-[11.5px]">{d.label}</span>
+            <span className="block truncate text-[12px] font-medium text-muted-foreground">{d.label}</span>
             <span className="tabular block text-[17px] leading-tight font-semibold">{d.dayNum}</span>
-            <span className="mt-0.5 block truncate text-[10.5px] text-muted-foreground">{off ? 'Off' : `${d.count} free`}</span>
+            <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{off ? 'Off' : <>{d.count}<span className="max-sm:hidden"> free</span></>}</span>
           </button>
         )
       })}
