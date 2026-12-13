@@ -70,7 +70,8 @@ export function SlotPicker({ slots, timeZone, picked, onPick, dir = 1, maxVisibl
   }
 
   return (
-    <div>
+    // A container query: tabs adapt to the picker's own width (narrow cards on tablets), not the screen's.
+    <div className="@container">
       <div role="group" aria-label="Part of day" className="mb-3 grid grid-cols-3 gap-1.5">
         {DAY_PARTS.map((p) => {
           const list = groups[p]
@@ -93,8 +94,8 @@ export function SlotPicker({ slots, timeZone, picked, onPick, dir = 1, maxVisibl
                 n === 0 && 'cursor-not-allowed opacity-40',
               )}
             >
-              {/* Phones: label only so all three fit; the icon joins on wider screens. */}
-              <Icon className="size-4 shrink-0 max-sm:hidden" strokeWidth={1.5} aria-hidden="true" />
+              {/* Label only when the picker is narrow; the icon joins when there is room. */}
+              <Icon className="hidden size-4 shrink-0 @sm:block" strokeWidth={1.5} aria-hidden="true" />
               <span className="truncate">{p}</span>
             </button>
           )

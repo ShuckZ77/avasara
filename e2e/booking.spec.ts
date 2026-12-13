@@ -66,3 +66,22 @@ test('unknown links explain themselves', async ({ page }) => {
   await page.goto('#/no/such/page')
   await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible()
 })
+
+// Responsive guard: small phone and tablet widths. Runs once (desktop project), resizing the window.
+test('no sideways scrolling and no cut-off tab labels at 320 and 768 px', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'covered by the desktop project with explicit sizes')
+  for (const width of [320, 768]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const hash of ['#/', '#/u/priya', '#/login', '#/app', '#/nothing']) {
+      await page.goto(hash)
+      if (hash === '#/u/priya') await page.getByRole('button', { name: /Intro call/ }).click()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow, `${hash} at ${width}px`).toBe(0)
+      // Part-of-day tab labels must fit (truncation shows as scrollWidth > clientWidth).
+      const cut = await page.getByRole('group', { name: 'Part of day' }).first().locator('button span.truncate')
+        .evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
+        .catch(() => [] as string[])
+      expect(cut, `${hash} at ${width}px`).toEqual([])
+    }
+  }
+})

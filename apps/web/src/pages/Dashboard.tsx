@@ -19,7 +19,7 @@ export function Dashboard() {
         </Button>
       </SiteHeader>
       <div className="mx-auto grid max-w-5xl gap-8 px-5 py-8 md:grid-cols-[200px_1fr]">
-        <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto md:flex-col">
+        <nav aria-label="Dashboard" className="grid grid-cols-2 gap-1 md:flex md:flex-col">
           {nav.map(({ label, icon: Icon, on }) => (
             <span
               key={label}
