@@ -252,13 +252,15 @@ describe('SupabaseStore (host side)', () => {
         id: 'b1', guest_name: 'Rahul', guest_email: 'r@x.io', guest_phone: null, notes: null, start_utc: '2027-01-04T05:00:00Z',
         end_utc: '2027-01-04T05:30:00Z', status: 'confirmed', created_at: '2026-12-14T00:00:00Z', event_types: { title: 'Intro call', duration_min: 30, meeting: 'Google Meet' },
       }] }
-      if (c.path === 'bookings' && c.method === 'PATCH') return { body: [] }
+      if (c.path === 'host-actions') return { status: 404, body: { error: { code: 'AVA-2007', message: 'That booking was not found.' } } }
     }, { signedIn: true })
     const list = await store.listMyBookings()
     expect(list[0]).toMatchObject({ guestName: 'Rahul', eventTitle: 'Intro call', durationMin: 30 })
     expect(calls[0].query.get('status')).toBe('neq.failed')
     expect(await code(store.cancelBooking('nope'))).toBe('AVA-2007')
-    expect(calls.at(-1)?.body).toEqual({ status: 'cancelled' })
+    // Through the server (so the Google event goes too), as this host.
+    expect(calls.at(-1)).toMatchObject({ path: 'host-actions', body: { action: 'cancel', id: 'nope' } })
+    expect(calls.at(-1)?.headers.get('Authorization')).toMatch(/^Bearer ey/)
   })
 
   it("Google's own button: the ID token and the RAW nonce are handed to Supabase; a refusal is AVA-1005", async () => {

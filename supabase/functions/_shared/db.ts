@@ -5,6 +5,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import type { BookingRecord, Calendars, Db } from './booking-api.ts'
 import type { ConnectDeps } from './connect-api.ts'
+import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { accessToken, busy, cancelEvent, createEvent, GoogleRevoked, moveEvent, type GoogleDeps } from './google.ts'
 import type { HostData } from './core/scheduling.ts'
@@ -119,5 +120,19 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
       if (error) throw error
     },
     decrypt: (value) => decrypt(key, value),
+  }
+}
+
+/** Dependencies of the host-actions function. */
+export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps {
+  return {
+    async userFromJwt(jwt) {
+      const { data, error } = await sb.auth.getUser(jwt)
+      return error ? null : data.user?.id ?? null
+    },
+    bookingById: (id) => db.bookingById(id),
+    cancelBooking: (id) => db.updateBooking(id, { status: 'cancelled' }),
+    calendars: cals,
+    log,
   }
 }

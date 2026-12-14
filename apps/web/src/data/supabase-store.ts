@@ -345,11 +345,10 @@ export class SupabaseStore implements DataStore {
     return (rows as unknown as BookingJoin[]).map(hostBookingFromJoin)
   }
 
+  /** Through the server, so the Google Calendar event is removed too (and Google tells the guest). */
   async cancelBooking(bookingId: string): Promise<void> {
     await this.requireUser()
-    const c = await this.client()
-    const rows = await this.run(c.from('bookings').update({ status: 'cancelled' }).eq('id', bookingId).select('id'))
-    if (!rows?.length) fail('AVA-2007')
+    await this.hostFn('host-actions', { action: 'cancel', id: bookingId })
   }
 }
 
