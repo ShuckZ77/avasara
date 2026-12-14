@@ -1,25 +1,28 @@
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
+import { PageLoading } from '@/components/layout/PageLoading'
 import { track } from '@/lib/analytics'
+import { nextPages, pages, preloadWhenIdle } from '@/lib/preload'
+import { hasSessionHint } from '@/lib/session-hint'
 // Each page is its own chunk: a guest opening a booking link downloads only the booking page.
-const Landing = lazy(() => import('@/pages/Landing').then((m) => ({ default: m.Landing })))
-const Login = lazy(() => import('@/pages/Login').then((m) => ({ default: m.Login })))
-const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })))
-const BookingPage = lazy(() => import('@/pages/BookingPage').then((m) => ({ default: m.BookingPage })))
-const DemoBooking = lazy(() => import('@/pages/Demo').then((m) => ({ default: m.DemoBooking })))
-const DemoManage = lazy(() => import('@/pages/Demo').then((m) => ({ default: m.DemoManage })))
-const NotFound = lazy(() => import('@/pages/NotFound').then((m) => ({ default: m.NotFound })))
-const HostShell = lazy(() => import('@/components/host/HostShell').then((m) => ({ default: m.HostShell })))
-const Bookings = lazy(() => import('@/pages/host/Bookings').then((m) => ({ default: m.Bookings })))
-const Meetings = lazy(() => import('@/pages/host/Meetings').then((m) => ({ default: m.Meetings })))
-const Hours = lazy(() => import('@/pages/host/Hours').then((m) => ({ default: m.Hours })))
-const Profile = lazy(() => import('@/pages/host/Profile').then((m) => ({ default: m.Profile })))
-const Setup = lazy(() => import('@/pages/host/Setup').then((m) => ({ default: m.Setup })))
-const Database = lazy(() => import('@/pages/Database').then((m) => ({ default: m.Database })))
-const ManageBooking = lazy(() => import('@/pages/ManageBooking').then((m) => ({ default: m.ManageBooking })))
-const Privacy = lazy(() => import('@/pages/legal/Privacy').then((m) => ({ default: m.Privacy })))
-const Terms = lazy(() => import('@/pages/legal/Terms').then((m) => ({ default: m.Terms })))
-const Stats = lazy(() => import('@/pages/Stats').then((m) => ({ default: m.Stats })))
+const Landing = lazy(() => pages.landing().then((m) => ({ default: m.Landing })))
+const Login = lazy(() => pages.login().then((m) => ({ default: m.Login })))
+const Dashboard = lazy(() => pages.dashboard().then((m) => ({ default: m.Dashboard })))
+const BookingPage = lazy(() => pages.booking().then((m) => ({ default: m.BookingPage })))
+const DemoBooking = lazy(() => pages.demo().then((m) => ({ default: m.DemoBooking })))
+const DemoManage = lazy(() => pages.demo().then((m) => ({ default: m.DemoManage })))
+const NotFound = lazy(() => pages.notFound().then((m) => ({ default: m.NotFound })))
+const HostShell = lazy(() => pages.hostShell().then((m) => ({ default: m.HostShell })))
+const Bookings = lazy(() => pages.bookings().then((m) => ({ default: m.Bookings })))
+const Meetings = lazy(() => pages.meetings().then((m) => ({ default: m.Meetings })))
+const Hours = lazy(() => pages.hours().then((m) => ({ default: m.Hours })))
+const Profile = lazy(() => pages.profile().then((m) => ({ default: m.Profile })))
+const Setup = lazy(() => pages.setup().then((m) => ({ default: m.Setup })))
+const Database = lazy(() => pages.database().then((m) => ({ default: m.Database })))
+const ManageBooking = lazy(() => pages.manage().then((m) => ({ default: m.ManageBooking })))
+const Privacy = lazy(() => pages.privacy().then((m) => ({ default: m.Privacy })))
+const Terms = lazy(() => pages.terms().then((m) => ({ default: m.Terms })))
+const Stats = lazy(() => pages.stats().then((m) => ({ default: m.Stats })))
 
 /** Start each new page at the top, unless the link asks to scroll to a section. */
 function ScrollToTop() {
@@ -47,13 +50,21 @@ function PageViews() {
   return null
 }
 
+/** Fetch the next likely pages while the browser is idle, so clicks open instantly. */
+function Preload() {
+  const { pathname } = useLocation()
+  useEffect(() => preloadWhenIdle(nextPages(pathname, hasSessionHint())), [pathname])
+  return null
+}
+
 export function App() {
   return (
     <>
       <ScrollToTop />
       <PageViews />
-      {/* Plain paper while a page chunk loads (usually instant; no spinner on guest pages). */}
-      <Suspense fallback={<div className="min-h-svh" aria-busy="true" />}>
+      <Preload />
+      {/* While a page chunk loads: nothing for 200 ms (most loads finish first), then a calm loading screen. */}
+      <Suspense fallback={<PageLoading label="Loading…" />}>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />

@@ -35,8 +35,17 @@ export function setThemePref(pref: ThemePref): void {
   } catch {
     /* storage blocked: still apply for this visit */
   }
-  applyTheme(pref)
+  crossFade(() => applyTheme(pref))
   listeners.forEach((l) => l())
+}
+
+/** Briefly animate colours while the theme flips (only when the person switches; never on load). */
+function crossFade(change: () => void): void {
+  const root = document.documentElement
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return change()
+  root.classList.add('theme-fade')
+  change()
+  window.setTimeout(() => root.classList.remove('theme-fade'), 300)
 }
 
 function subscribe(cb: () => void) {

@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { CalendarDays, Clock, Home, LogOut, UserRound, Video } from 'lucide-react'
 import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -56,7 +57,10 @@ export function HostShell() {
         </nav>
         <main className="min-w-0">
           <HostAreaContext.Provider value={{ host, setHost }}>
-            <Outlet />
+            {/* Switching tabs keeps the header and menu; only the page area waits (quietly). */}
+            <Suspense fallback={<div aria-busy="true" className="loading-in h-40 rounded-2xl bg-muted/60" />}>
+              <Outlet />
+            </Suspense>
           </HostAreaContext.Provider>
         </main>
       </div>

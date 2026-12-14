@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { GitHubMark } from '@/components/brand/GitHubMark'
 import { IndiaFlag } from '@/components/brand/IndiaFlag'
 import { Logo } from '@/components/brand/Logo'
+import { hasSessionHint } from '@/lib/session-hint'
 
 const REPO = 'https://github.com/ShuckZ77/avasara'
 
@@ -23,7 +24,7 @@ export function SiteFooter() {
           <ul className="grid gap-2">
             <li><Link to="/" state={{ scrollTo: 'how' }} className={linkCls}>How it works</Link></li>
             <li><Link to="/demo" className={linkCls}>Booking page demo</Link></li>
-            <li><Link to="/login" className={linkCls}>Sign in</Link></li>
+            <li>{hasSessionHint() ? <Link to="/app" className={linkCls}>Dashboard</Link> : <Link to="/login" className={linkCls}>Sign in</Link>}</li>
           </ul>
         </div>
         <div>
