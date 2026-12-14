@@ -8,6 +8,7 @@ import { getStore, type HostBooking } from '@/data/store'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
 import { cn } from '@/lib/utils'
+import { EMPTY_CANCELLED, EMPTY_PAST, EMPTY_UPCOMING, useFunLine } from '@/lib/fun'
 
 type Tab = 'upcoming' | 'past' | 'cancelled'
 
@@ -16,6 +17,7 @@ export function Bookings() {
   const { host } = useHostArea()
   const { items, error, reload } = useMyBookings()
   const [tab, setTab] = useState<Tab>('upcoming')
+  const emptyUpcoming = useFunLine(EMPTY_UPCOMING), emptyPast = useFunLine(EMPTY_PAST), emptyCancelled = useFunLine(EMPTY_CANCELLED)
   const [cancelling, setCancelling] = useState<string | null>(null)
   const [cancelError, setCancelError] = useState('')
   const [now] = useState(() => Date.now())
@@ -73,7 +75,7 @@ export function Bookings() {
         <div className="mt-6 rounded-2xl border border-dashed border-line-strong px-6 py-12 text-center">
           <CalendarDays className="mx-auto size-6 text-gold-ink" strokeWidth={1.5} aria-hidden="true" />
           <p className="mt-2 font-medium">{tab === 'upcoming' ? 'No upcoming bookings' : tab === 'past' ? 'No past bookings yet' : 'No cancelled bookings'}</p>
-          {tab === 'upcoming' && <p className="mt-1 text-sm text-muted-foreground">Share your link from Home. New bookings appear here.</p>}
+          <p className="mt-1 text-sm text-muted-foreground">{tab === 'upcoming' ? emptyUpcoming : tab === 'past' ? emptyPast : emptyCancelled}</p>
         </div>
       ) : (
         <div className="mt-6 grid gap-6">

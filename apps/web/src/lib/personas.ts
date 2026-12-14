@@ -26,7 +26,7 @@ const GUESTS: GuestCard[] = [
 ]
 
 /** Automated runs (unit tests, Playwright) get a fixed cast so results never depend on luck. */
-function automated(): boolean {
+export function automated(): boolean {
   try { return import.meta.env.MODE === 'test' || (typeof navigator !== 'undefined' && navigator.webdriver === true) } catch { return false }
 }
 const pick = <T,>(list: T[]) => (automated() ? list[0] : list[Math.floor(Math.random() * list.length)])

@@ -13,6 +13,7 @@ import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
 import { LoadError } from '@/components/layout/LoadError'
 import { CalendarCard } from '@/components/host/CalendarCard'
+import { EMPTY_UPCOMING, useFunLine } from '@/lib/fun'
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const fmt = (t: string) => {
@@ -126,6 +127,7 @@ function LinkCard({ host }: { host: HostAccount }) {
 function UpcomingPreview() {
   const { host } = useHostArea()
   const { items, error, reload } = useMyBookings()
+  const emptyLine = useFunLine(EMPTY_UPCOMING)
   const [now] = useState(() => Date.now())
   const tz = host.profile.timeZone
   const next = (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() >= now).sort((a, b) => a.start.getTime() - b.start.getTime())
@@ -143,7 +145,7 @@ function UpcomingPreview() {
       ) : items === null ? (
         <div aria-busy="true" className="mt-3 h-14 animate-pulse rounded-xl bg-muted" />
       ) : next.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">No upcoming bookings. Share your link and they show up here.</p>
+        <p className="mt-3 text-sm text-muted-foreground">No upcoming bookings. <span className="text-accent-ink">{emptyLine}</span></p>
       ) : (
         <div className="mt-3 grid gap-2">
           {next.slice(0, 3).map((b) => (

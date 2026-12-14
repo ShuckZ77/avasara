@@ -10,6 +10,7 @@ import { detectTimeZone, noonOf, timeFormatter, zoneLongName } from '@/lib/forma
 import { PRIYA, availability } from '@/lib/sample-host'
 import { track } from '@/lib/analytics'
 import { DEMO_HOST } from '@/lib/personas'
+import { BOOKED_LINES, useFunLine } from '@/lib/fun'
 
 /**
  * Interactive preview of the guest booking flow on the landing page.
@@ -29,6 +30,7 @@ interface Props {
 type Phase = 'pick' | 'booking' | 'done'
 
 export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
+  const bookedLine = useFunLine(BOOKED_LINES)
   const [now] = useState(() => nowProp ?? new Date())
   const [tz] = useState(() => tzProp ?? detectTimeZone())
   const [booked, setBooked] = useState<TimeRange[]>([])
@@ -183,6 +185,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
               </svg>
             </div>
             <h3 ref={doneHeading} tabIndex={-1} className="text-2xl outline-none">You're booked</h3>
+            <p className="mt-0.5 text-[14px] text-accent-ink">{bookedLine}</p>
             <p className="mt-1.5 text-ink">{day.long} · {fmtTime.format(pick)}</p>
             <p className="mt-1 mb-5 text-sm text-muted-foreground">
               with {DEMO_HOST.name}{!sameZone && <> ({fmtHostTime.format(pick)} their time)</>}. An invite is on its way.

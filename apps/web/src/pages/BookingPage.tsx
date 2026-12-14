@@ -22,6 +22,7 @@ import { dayPart } from '@/lib/format'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { PLACEHOLDER } from '@/lib/personas'
+import { BOOKED_LINES, useFunLine } from '@/lib/fun'
 
 const WEEK = 7
 const MAX_WEEKS = 8
@@ -86,6 +87,7 @@ export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date;
 function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const { store, base } = useGuestStore()
   const paths = guestPaths(base)
+  const bookedLine = useFunLine(BOOKED_LINES) // demo only (see the confirmation)
   const [now] = useState(() => nowProp ?? new Date())
   const [tz, setTz] = useState(initialTimeZone)
   const [tzOpen, setTzOpen] = useState(false)
@@ -282,8 +284,9 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
           <div className="flex items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-action-tint font-semibold md:size-14 md:text-lg">{host.initials}</span>
             <div className="min-w-0">
-              <p className="truncate font-heading text-lg md:text-xl">{host.name}</p>
-              <p className="truncate text-[13.5px] text-muted-foreground">{host.headline}</p>
+              {/* Wrap up to two lines (was one line with "…", which cut headlines short on phones). */}
+              <p className="line-clamp-2 break-words font-heading text-lg md:text-xl">{host.name}</p>
+              <p className="line-clamp-2 break-words text-[13.5px] text-muted-foreground">{host.headline}</p>
             </div>
           </div>
           {/* Phones: one line, hidden on the confirmation (it repeats there). */}
@@ -440,6 +443,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 </svg>
               </div>
               <h1 ref={heading} tabIndex={-1} className="text-3xl outline-none">You're booked</h1>
+              {store.kind === 'local' && <p className="mt-1 text-[14px] text-accent-ink">{bookedLine}</p>}
               <p className="mt-2 text-lg">{pickLabel}</p>
               <p className="text-[14px] text-muted-foreground">
                 {event.title} with {host.name}, {event.durationMin} min · {event.meeting}
