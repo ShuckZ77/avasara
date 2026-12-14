@@ -86,6 +86,8 @@ jobs:
           VITE_DATA_STORE: ${{ vars.VITE_DATA_STORE }}
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # Public Google OAuth web client ID: turns on Google's own sign-in button (repository variable).
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
       - name: Deploy to Cloudflare Pages
         if: steps.cf.outputs.enabled == 'true'
         # The token is visible to this step only. https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/

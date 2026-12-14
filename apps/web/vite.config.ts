@@ -17,6 +17,7 @@ function csp(): Plugin {
   let pathRoutes = false
   let siteUrl = ''
   let policy = ''
+  let gsi = false
   return {
     name: 'avasara-csp',
     apply: 'build',
@@ -33,6 +34,9 @@ function csp(): Plugin {
       }
       // Cloud builds may talk to their own Supabase project, and nothing else.
       const url = config.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '') ?? ''
+      // Google's sign-in button (cloud builds with a client ID): allow exactly what Google documents, nothing more.
+      // https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#content_security_policy
+      gsi = config.env.VITE_DATA_STORE === 'supabase' && !!config.env.VITE_GOOGLE_CLIENT_ID?.trim()
       api = config.env.VITE_DATA_STORE === 'supabase' && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ? ` ${url}` : ''
     },
     transformIndexHtml(html) {
@@ -41,11 +45,12 @@ function csp(): Plugin {
       )
       policy = [
         "default-src 'self'",
-        `script-src 'self' ${hashes.join(' ')}`,
-        "style-src 'self' 'unsafe-inline'", // React style attributes (glider positions, flag)
+        `script-src 'self' ${hashes.join(' ')}${gsi ? ' https://accounts.google.com/gsi/client' : ''}`,
+        `style-src 'self' 'unsafe-inline'${gsi ? ' https://accounts.google.com/gsi/style' : ''}`, // React style attributes (glider positions, flag)
         "img-src 'self' data:",
         "font-src 'self'",
-        `connect-src 'self'${api}`,
+        `connect-src 'self'${api}${gsi ? ' https://accounts.google.com/gsi/' : ''}`,
+        `frame-src ${gsi ? 'https://accounts.google.com/gsi/' : "'none'"}`,
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",

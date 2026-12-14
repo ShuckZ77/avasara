@@ -52,7 +52,9 @@ export function Privacy() {
 
       <h2>Cookies and storage</h2>
       <p>
-        We don’t use advertising or tracking cookies, and the site loads no third-party scripts or fonts. We store a few small
+        We don’t use advertising or tracking cookies, and the site loads no third-party fonts. The only third-party script
+        is Google’s sign-in button, loaded on the sign-in page only (Google’s privacy policy applies to it); booking pages
+        load none. We store a few small
         settings in your browser: your theme (light or dark), your chosen time zone, and, for hosts, your signed-in session.
       </p>
 

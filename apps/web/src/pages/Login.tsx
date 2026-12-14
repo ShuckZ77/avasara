@@ -12,6 +12,8 @@ import { AvasaraError } from '@core/model.ts'
 import { hasSessionHint } from '@/lib/session-hint'
 import { PageLoading } from '@/components/layout/PageLoading'
 import { GoogleG } from '@/components/brand/GoogleG'
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton'
+import type { SupabaseStore } from '@/data/supabase-store'
 
 export function Login() {
   const { host } = useHost()
@@ -21,6 +23,11 @@ export function Login() {
   const [error, setError] = useState(params.get('signin') === 'failed' ? MESSAGES['AVA-1005'] : '')
   const local = getStore().kind === 'local'
   const [hintedIn] = useState(hasSessionHint)
+  // Cloud mode with a Google client ID: Google's own button (no redirect via supabase.co). Otherwise, or if
+  // Google's script can't load, the redirect sign-in below.
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
+  const [googleDown, setGoogleDown] = useState(false)
+  const useGoogleButton = !local && !!clientId && !googleDown
 
   if (host) return <Navigate to={host.setupComplete ? '/app' : '/setup'} replace />
   // Probably signed in already: a calm wait instead of flashing the sign-in form.
@@ -42,6 +49,19 @@ export function Login() {
     }
   }
 
+  async function signInWithGoogle(credential: string, nonce: string) {
+    setBusy(true)
+    setError('')
+    try {
+      const account = await (getStore() as SupabaseStore).signInWithGoogleIdToken(credential, nonce)
+      track('host_signed_in', { new_host: !account.setupComplete })
+      navigate(account.setupComplete ? '/app' : '/setup', { replace: true })
+    } catch (e) {
+      setError(e instanceof AvasaraError ? e.message : MESSAGES['AVA-1005'])
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="flex min-h-svh flex-col">
       <SiteHeader />
@@ -56,6 +76,9 @@ export function Login() {
           <CardContent>
             {/* Google's branding rules: the G keeps its colours on a neutral button (light: white with a grey edge,
                 dark: near-black). https://developers.google.com/identity/branding-guidelines */}
+            {useGoogleButton && !busy ? (
+              <GoogleSignInButton clientId={clientId!} onCredential={signInWithGoogle} onUnavailable={() => setGoogleDown(true)} />
+            ) : (
             <button
               type="button" onClick={signIn} disabled={busy || host === undefined} aria-busy={busy}
               className="flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white px-4 text-[15px] font-medium text-[#1F1F1F] transition-[background-color,box-shadow] hover:bg-[#F8F8F8] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink active:scale-[0.99] disabled:opacity-60 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]"
@@ -65,6 +88,7 @@ export function Login() {
               </span>
               {busy ? 'Signing in…' : 'Continue with Google'}
             </button>
+            )}
             {error && (
               <p role="alert" className="mt-4 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{error}</p>
             )}

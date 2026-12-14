@@ -1,0 +1,53 @@
+import { useEffect, useRef, useState } from 'react'
+import { loadGoogleIdentity, makeNonce } from '@/lib/google-identity'
+import { useTheme } from '@/lib/theme'
+
+/** Google's own "Continue with Google" button (rendered by Google, so it always meets their branding rules).
+ *  The ID token comes back to this page; `onCredential` gets it with the raw nonce for Supabase.
+ *  If Google's script is blocked or slow, `onUnavailable` lets the page fall back to the redirect sign-in. */
+export function GoogleSignInButton({ clientId, onCredential, onUnavailable }: {
+  clientId: string
+  onCredential: (credential: string, nonce: string) => void
+  onUnavailable: () => void
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const { dark } = useTheme()
+  const [ready, setReady] = useState(false)
+  // Latest callbacks for Google's (long-lived) callback, updated after each render.
+  const latest = useRef({ onCredential, onUnavailable })
+  useEffect(() => { latest.current = { onCredential, onUnavailable } })
+
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const [gsi, nonce] = await Promise.all([loadGoogleIdentity(), makeNonce()])
+        if (!alive || !box.current) return
+        // https://developers.google.com/identity/gsi/web/reference/js-reference
+        gsi.initialize({
+          client_id: clientId,
+          nonce: nonce.hashed,
+          use_fedcm_for_prompt: true, // Chrome's privacy-friendly sign-in (third-party-cookie phase-out)
+          callback: (r) => latest.current.onCredential(r.credential, nonce.raw),
+        })
+        box.current.innerHTML = ''
+        gsi.renderButton(box.current, {
+          type: 'standard', theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'pill',
+          text: 'continue_with', logo_alignment: 'center', width: Math.min(400, box.current.clientWidth || 320),
+        })
+        setReady(true)
+      } catch {
+        if (alive) latest.current.onUnavailable()
+      }
+    })()
+    return () => { alive = false }
+  }, [clientId, dark])
+
+  // Same height as Google's large button, so nothing jumps when it appears.
+  return (
+    <div className="relative h-11">
+      {!ready && <div aria-hidden="true" className="breathe absolute inset-0 rounded-full border border-line-strong bg-muted/50" />}
+      <div ref={box} className="flex justify-center" aria-label="Continue with Google" />
+    </div>
+  )
+}

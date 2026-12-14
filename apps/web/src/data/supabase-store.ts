@@ -196,6 +196,14 @@ export class SupabaseStore implements DataStore {
   }
 
   /** Ends the session everywhere; if the server can't be reached, still forgets it in this browser (shared computers). */
+  /** Sign-in with Google's own button: the ID token comes straight to our page (no redirect via supabase.co).
+   *  `nonce` is the RAW value; Google was given its SHA-256. https://supabase.com/docs/reference/javascript/auth-signinwithidtoken */
+  async signInWithGoogleIdToken(token: string, nonce: string): Promise<HostAccount> {
+    const { error } = await (await this.client()).auth.signInWithIdToken({ provider: 'google', token, nonce })
+    if (error) throw avaError('AVA-1005')
+    return (await this.currentHost()) ?? fail('AVA-1005')
+  }
+
   async signOut(): Promise<void> {
     const { auth } = await this.client()
     const { error } = await auth.signOut()

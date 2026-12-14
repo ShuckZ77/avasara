@@ -260,4 +260,21 @@ describe('SupabaseStore (host side)', () => {
     expect(await code(store.cancelBooking('nope'))).toBe('AVA-2007')
     expect(calls.at(-1)?.body).toEqual({ status: 'cancelled' })
   })
+
+  it("Google's own button: the ID token and the RAW nonce are handed to Supabase; a refusal is AVA-1005", async () => {
+    const got: unknown[] = []
+    let refuse = false
+    const fake = {
+      auth: {
+        signInWithIdToken: async (args: unknown) => { got.push(args); return { error: refuse ? { message: 'bad nonce' } : null } },
+        getSession: async () => ({ data: { session: refuse ? null : { user: { id: UID, user_metadata: {} } } } }),
+      },
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: accountRow(), error: null }) }) }) }),
+    }
+    const store = new SupabaseStore({ url: URL_, key: 'sb_publishable_test' }, { makeClient: async () => fake as never })
+    expect((await store.signInWithGoogleIdToken('google-id-token', 'raw-nonce')).profile.handle).toBe('anita')
+    expect(got[0]).toEqual({ provider: 'google', token: 'google-id-token', nonce: 'raw-nonce' })
+    refuse = true
+    expect(await code(store.signInWithGoogleIdToken('x', 'y'))).toBe('AVA-1005')
+  })
 })
