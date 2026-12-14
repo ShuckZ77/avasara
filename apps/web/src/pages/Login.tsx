@@ -76,7 +76,13 @@ export function Login() {
           <CardContent>
             {/* Google's branding rules: the G keeps its colours on a neutral button (light: white with a grey edge,
                 dark: near-black). https://developers.google.com/identity/branding-guidelines */}
-            {useGoogleButton && !busy ? (
+            {!local && clientId && googleDown ? (
+              // Google's own button is the only cloud sign-in (Google sees only our domain; no supabase.co redirect).
+              <div role="alert" className="rounded-xl border border-line bg-action-tint/60 p-4 text-[14px]">
+                <p>Google sign-in couldn't load. If you use an ad or tracker blocker, allow <span className="font-medium">accounts.google.com</span> for this site, then try again.</p>
+                <button type="button" onClick={() => setGoogleDown(false)} className="tap mt-3 font-medium text-accent-ink hover:underline">Try again</button>
+              </div>
+            ) : useGoogleButton && !busy ? (
               <GoogleSignInButton clientId={clientId!} onCredential={signInWithGoogle} onUnavailable={() => setGoogleDown(true)} />
             ) : (
             <button
