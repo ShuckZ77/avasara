@@ -1,10 +1,10 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: Google Calendar + Meet: 0006 (encrypted server-only tokens), google.ts/crypto.ts, google-calendar function (connect/disconnect), slots/book/manage use the host calendar (soft-fail), Home card with Google's consent popup, Meet link on the guest confirmation
-- State: 203 unit + 24/4 e2e green; live after owner sets Calendar scopes (calendar.freebusy + calendar.events.owned) and the three function secrets; first real connect will confirm the popup code exchange and refresh-token behaviour
-- Next: live test with the owner; host cancel syncs Google (route through a function); Sheets mirror (drive.file); bot check + rate limit; verification submissions
-- Notes: sign-in uses Google's own button (no supabase.co hop); domain optional
+- Last task (14 Dec): Google sign-in button (no supabase.co hop); Google Calendar + Meet (busy times, events, invites, reschedule/cancel sync incl. host cancel); Google Sheets mirror (15 snake_case columns, Booking ID first, reconnect finds the tagged sheet); Cloudflare main site (bookavasara.pages.dev), GitHub Pages forwards; mobile pass; rotating Marvel x The Boys demo cast + placeholders (swap before launch)
+- State: 212 unit + 24/4 e2e green; migrations 0001-0007 applied; functions deploy from CI; health check every 6 h
+- Next (resume): owner's live test (Calendar On, Turn on bookings sheet, test booking -> event + invite + row, cancel); 15 Dec: Branding "I have fixed the issues" -> Proceed (24 h after Search Console); then Calendar verification pack (justification + video script); bot check + rate limit; speed options A/B (roadmap 2c)
+- Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
 
 ## MVP showcase (days 0–8)
