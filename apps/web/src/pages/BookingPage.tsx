@@ -447,7 +447,9 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               <p className="mx-auto mt-4 max-w-sm text-[13.5px] text-muted-foreground">
                 {store.kind === 'local'
                   ? <>In the real app, a calendar invite with a Meet link goes to {details.email.trim()}. This demo doesn't send emails.</>
-                  : <>Add it to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
+                  : receipt?.meetUrl
+                    ? <>A Google Calendar invite with the Meet link is on its way to {details.email.trim()}. <a href={receipt.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join with Google Meet</a></>
+                    : <>Add it to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 <Button variant="outline" asChild>

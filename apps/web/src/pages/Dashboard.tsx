@@ -12,6 +12,7 @@ import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
 import { LoadError } from '@/components/layout/LoadError'
+import { CalendarCard } from '@/components/host/CalendarCard'
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const fmt = (t: string) => {
@@ -37,6 +38,7 @@ export function Dashboard() {
         )}
 
         <LinkCard host={host} />
+        <CalendarCard />
 
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           <section aria-labelledby="h-types" className="rounded-2xl border border-line bg-surface p-5">

@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { AvasaraError, handleProblem, type HostAccount, type PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import type { CloudConfig } from './config'
-import { avaError, fail } from './errors'
+import { avaError, fail, MESSAGES } from './errors'
 import {
   availabilityFromRows, eventTypeFromRow, eventTypeToRow, profileFromRow, toMin,
   type EventTypeRow, type OverrideRow, type ProfileRow, type WeeklyRow,
@@ -22,6 +22,7 @@ const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,inter
 /** One request for the whole host account (embedded via the foreign keys to profiles). */
 const ACCOUNT_QUERY = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)`
 
+export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string }
 type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: string }
 type AccountRow = ProfileRow & { event_types: EventTypeRow[]; availability_weekly: WeeklyRow[]; availability_overrides: OverrideRow[] }
 interface PgError { code?: string; message?: string; status?: number }
@@ -147,11 +148,11 @@ export class SupabaseStore implements DataStore {
   /** The server re-checks the time and saves it; never retried automatically (no double bookings). */
   async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails }): Promise<BookingReceipt> {
     const { name, email, phone, notes } = input.guest
-    const r = await this.fn<{ id: string; start: string; end: string; token: string }>('book', {
+    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null }>('book', {
       handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
       guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}) },
     }, false)
-    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token }
+    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined }
   }
 
   /** Guest manage link: a malformed id or token is answered locally, like a wrong one (AVA-3006). */
@@ -202,6 +203,42 @@ export class SupabaseStore implements DataStore {
     const { error } = await (await this.client()).auth.signInWithIdToken({ provider: 'google', token, nonce })
     if (error) throw avaError('AVA-1005')
     return (await this.currentHost()) ?? fail('AVA-1005')
+  }
+
+  // ---------------- Google Calendar (cloud only) ----------------
+
+  /** Connected or not, healthy or not, which Google account. Never the token (the server keeps it encrypted). */
+  async calendarStatus(): Promise<CalendarStatus> {
+    await this.requireUser()
+    const rows = await this.run((await this.client()).rpc('my_calendar_status')) as { connected: boolean; status: string | null; google_email: string | null }[]
+    const r = rows?.[0]
+    return r?.connected ? { connected: true, healthy: r.status === 'ok', email: r.google_email ?? undefined } : { connected: false, healthy: false }
+  }
+
+  /** Hand Google's one-time code to our server with this host's own session (the server exchanges and encrypts it). */
+  async connectCalendar(code: string): Promise<CalendarStatus> {
+    const r = await this.hostFn<{ connected: boolean; email?: string | null }>('google-calendar', { action: 'connect', code })
+    return { connected: r.connected, healthy: r.connected, email: r.email ?? undefined }
+  }
+
+  async disconnectCalendar(): Promise<void> {
+    await this.hostFn('google-calendar', { action: 'disconnect' })
+  }
+
+  /** A server function called as the signed-in host (their session token proves who they are). */
+  private async hostFn<T>(name: string, body: unknown): Promise<T> {
+    const { data } = await (await this.client()).auth.getSession()
+    const token = data.session?.access_token ?? fail('AVA-1001')
+    let res: Response
+    try {
+      res = await this.fetchFn(`${this.config.url}/functions/v1/${name}`, {
+        method: 'POST', body: JSON.stringify(body),
+        headers: { apikey: this.config.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      })
+    } catch { throw avaError('AVA-9003') }
+    const json = await res.json().catch(() => null) as { error?: { code?: string; message?: string } } | null
+    if (!res.ok) throw new AvasaraError(json?.error?.code ?? 'AVA-9001', json?.error?.message ?? MESSAGES['AVA-9001'])
+    return json as T
   }
 
   async signOut(): Promise<void> {

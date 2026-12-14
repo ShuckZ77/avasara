@@ -9,7 +9,34 @@ interface GoogleId {
   initialize(opts: { client_id: string; callback: (r: GoogleCredential) => void; nonce: string; use_fedcm_for_prompt?: boolean; ux_mode?: 'popup' }): void
   renderButton(el: HTMLElement, opts: Record<string, string | number>): void
 }
-declare global { interface Window { google?: { accounts: { id: GoogleId } } } }
+interface CodeClient { requestCode(): void }
+interface GoogleOAuth2 {
+  initCodeClient(opts: {
+    client_id: string; scope: string; ux_mode: 'popup'; select_account?: boolean
+    callback: (r: { code?: string; error?: string }) => void
+    error_callback?: (e: { type: string }) => void
+  }): CodeClient
+}
+declare global { interface Window { google?: { accounts: { id: GoogleId; oauth2: GoogleOAuth2 } } } }
+
+/** The two calendar permissions, narrowest that work: availability only + events on calendars the host owns.
+ *  https://developers.google.com/calendar/api/auth (must match the server's CALENDAR_SCOPES) */
+export const CALENDAR_SCOPES = 'https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.events.owned'
+
+/** Google's consent popup for calendar access; resolves with a one-time code for our server (never a token).
+ *  https://developers.google.com/identity/oauth2/web/guides/use-code-model */
+export async function requestCalendarCode(clientId: string): Promise<string> {
+  await loadGoogleIdentity()
+  const oauth2 = window.google?.accounts?.oauth2
+  if (!oauth2) throw new Error('Google sign-in unavailable')
+  return new Promise<string>((resolve, reject) => {
+    oauth2.initCodeClient({
+      client_id: clientId, scope: CALENDAR_SCOPES, ux_mode: 'popup',
+      callback: (r) => (r.code ? resolve(r.code) : reject(new Error(r.error ?? 'no code'))),
+      error_callback: (e) => reject(new Error(e.type)), // popup_closed, popup_failed_to_open
+    }).requestCode()
+  })
+}
 
 let loading: Promise<GoogleId> | null = null
 

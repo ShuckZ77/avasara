@@ -1,10 +1,10 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: LIVE in cloud mode (14 Dec): repo variables set, deployed; verified on the public URL: real booking + cancel on /u/rishish, /demo works, Google sign-in redirect, no CSP errors, only the publishable key in 51 JS files
-- State: 175 unit + 22 e2e green; guests can book anyone; hosts can sign in only as Google test users until the OAuth app is published
-- Next: owner verifies Google sign-in on bookavasara.pages.dev; owner adds SUPABASE_ACCESS_TOKEN secret (CI deploys functions); then GitHub Pages forwards to Cloudflare + health check moves; staging project; Calendar + Meet; domain avasara.app later
-- Notes: Supabase region Tokyo (not Mumbai); rename project to avasara; domain is now on the critical path
+- Last task: Google Calendar + Meet: 0006 (encrypted server-only tokens), google.ts/crypto.ts, google-calendar function (connect/disconnect), slots/book/manage use the host calendar (soft-fail), Home card with Google's consent popup, Meet link on the guest confirmation
+- State: 203 unit + 24/4 e2e green; live after owner sets Calendar scopes (calendar.freebusy + calendar.events.owned) and the three function secrets; first real connect will confirm the popup code exchange and refresh-token behaviour
+- Next: live test with the owner; host cancel syncs Google (route through a function); Sheets mirror (drive.file); bot check + rate limit; verification submissions
+- Notes: sign-in uses Google's own button (no supabase.co hop); domain optional
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
 
 ## MVP showcase (days 0–8)
