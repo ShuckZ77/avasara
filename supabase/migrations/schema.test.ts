@@ -8,7 +8,8 @@ import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
-const SQL = readFileSync(join(__dirname, '0001_init.sql'), 'utf8')
+/** Every migration, in order, exactly as Supabase runs them. */
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -22,9 +23,12 @@ const SUPABASE_STUB = `
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create role anon nologin;
   create role authenticated nologin;
-  -- Supabase grants these roles broad rights on new tables BEFORE migrations run; our revokes must win.
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
+`
+/** Projects created before 30 May 2026 grant these roles everything on new tables; our revokes must win.
+ *  Newer projects grant nothing; our explicit grants must be enough. The suite runs under both. */
+const LEGACY_DEFAULT_GRANTS = `
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant all on sequences to anon, authenticated;
 `
@@ -38,9 +42,10 @@ async function as<T>(role: 'anon' | 'authenticated', uid: string | null, sql: st
   }
 }
 
-beforeAll(async () => {
+async function setUp(legacyGrants: boolean) {
   db = new PGlite({ extensions: { btree_gist } })
   await db.exec(SUPABASE_STUB)
+  if (legacyGrants) await db.exec(LEGACY_DEFAULT_GRANTS)
   await db.exec(SQL)
   await db.exec(`
     insert into auth.users values ('${A}'), ('${B}');
@@ -51,7 +56,7 @@ beforeAll(async () => {
       ('10000000-0000-0000-0000-000000000003', '${B}', 'secret', 'Paused', 30);
     update public.event_types set active = false where slug = 'secret';
   `)
-}, 60_000)
+}
 
 const book = (host: string, et: string, start: string, end: string, status = 'confirmed') =>
   db.query(
@@ -60,7 +65,12 @@ const book = (host: string, et: string, start: string, end: string, status = 'co
     [host, et, start, end, status],
   )
 
-describe('schema 0001_init (real Postgres via PGlite)', () => {
+describe.each([
+  ['projects before 30 May 2026 (default grants)', true],
+  ['projects after 30 May 2026 (no default grants)', false],
+])('schema migrations, %s (real Postgres via PGlite)', (_label, legacyGrants) => {
+  beforeAll(() => setUp(legacyGrants), 60_000)
+
   it('creates all tables with row-level security on', async () => {
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
@@ -190,5 +200,16 @@ describe('schema 0001_init (real Postgres via PGlite)', () => {
     const m = SQL.match(/handle not in \(([^)]*)\)/)
     const sqlList = [...(m?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((x) => x[1]).sort()
     expect(sqlList).toEqual([...RESERVED_HANDLES].sort())
+  })
+
+  it('hosts can manage their own hours and meeting types; guests read active meeting types', async () => {
+    await as('authenticated', A, `insert into public.availability_weekly (host_id, weekday, start_min, end_min) values ('${A}', 1, 540, 1020)`)
+    await as('authenticated', A, `insert into public.event_types (host_id, slug, title, duration_min) values ('${A}', 'deep-dive', 'Deep dive', 60)`)
+    const h = await as<{ n: number }>('authenticated', A, `select count(*)::int as n from public.availability_weekly`)
+    expect(h.rows[0]?.n).toBe(1)
+    await expect(as('authenticated', B, `insert into public.availability_weekly (host_id, weekday, start_min, end_min) values ('${A}', 2, 540, 600)`))
+      .rejects.toThrow(/row-level security/)
+    const g = await as<{ slug: string }>('anon', null, `select slug from public.event_types where host_id = $1 order by slug`, [A])
+    expect(g.rows.map((r) => r.slug)).toEqual(['deep-dive', 'intro'])
   })
 })

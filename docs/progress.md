@@ -1,10 +1,10 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: Supabase project created (ref osltydpcgirnqtygvcxa, Mumbai, owner's personal account); 0001_init.sql reviewed and hardened (critical: view was writable by guests; now read-only), linter fixes, tests
-- State: full host + guest loop works in local mode (IndexedDB); 111 unit + 20 e2e tests green; live on GitHub Pages
-- Next: owner pastes 0001_init.sql in the Supabase SQL editor; agent verifies RLS from outside with the anon key; then Supabase adapter + email sign-in
-- Waiting on owner: run the schema; share the anon/publishable key (public by design); domain later
+- Last task: Supabase project live (ref osltydpcgirnqtygvcxa, Mumbai); 0001 applied and attacked from outside with the public key (all refused); 0002 explicit grants added for the new Supabase default
+- State: 128 unit + 20 e2e tests green; schema suite runs under old and new Supabase default grants; app still local-only
+- Next: owner runs 0002 in the SQL editor, agent re-checks live; then step 5 (Supabase adapter + email sign-in; @supabase/supabase-js needs owner OK)
+- Waiting on owner: run 0002; approve @supabase/supabase-js; domain later
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
 
 ## MVP showcase (days 0–8)
