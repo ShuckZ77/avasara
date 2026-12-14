@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowDown, Bot, CalendarCheck, Clock3, Link2, LogIn, MessageCircle, MousePointerClick, ShieldCheck, Video } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { SiteFooter } from '@/components/layout/SiteFooter'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { useReveal } from '@/hooks/useReveal'
 import { track } from '@/lib/analytics'
+import { hasSessionHint } from '@/lib/session-hint'
 
 // Two sides of the product, named explicitly (practice: make personas explicit).
 const youSteps = [
@@ -65,6 +66,7 @@ export function Landing() {
     if (target) document.getElementById(target)?.scrollIntoView({ behavior: 'smooth' })
   }, [location.key, location.state])
 
+  const [signedIn] = useState(hasSessionHint)
   return (
     <div className="min-h-svh">
       <SiteHeader>
@@ -72,7 +74,9 @@ export function Landing() {
           How it works
         </Link>
         <Button variant="ghost" asChild>
-          <Link to="/login" className="text-ink no-underline">Sign in</Link>
+          {signedIn
+            ? <Link to="/app" className="text-ink no-underline">Dashboard</Link>
+            : <Link to="/login" className="text-ink no-underline">Sign in</Link>}
         </Button>
       </SiteHeader>
 

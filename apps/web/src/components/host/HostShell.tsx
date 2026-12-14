@@ -6,6 +6,7 @@ import { getStore } from '@/data/store'
 import { useHost } from '@/hooks/useHost'
 import { HostAreaContext } from '@/hooks/useHostArea'
 import { cn } from '@/lib/utils'
+import { PageLoading } from '@/components/layout/PageLoading'
 
 const NAV = [
   { to: '/app', label: 'Home', Icon: Home, end: true },
@@ -19,7 +20,7 @@ const NAV = [
 export function HostShell() {
   const { host, setHost } = useHost()
   const navigate = useNavigate()
-  if (host === undefined) return <div className="min-h-svh" aria-busy="true" />
+  if (host === undefined) return <PageLoading label="Opening your dashboard…" />
   if (host === null) return <Navigate to="/login" replace />
   if (!host.setupComplete) return <Navigate to="/setup" replace />
 

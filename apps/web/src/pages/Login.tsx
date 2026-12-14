@@ -10,6 +10,8 @@ import { useHost } from '@/hooks/useHost'
 import { track } from '@/lib/analytics'
 import { MESSAGES } from '@/data/errors'
 import { AvasaraError } from '@core/model.ts'
+import { hasSessionHint } from '@/lib/session-hint'
+import { PageLoading } from '@/components/layout/PageLoading'
 
 export function Login() {
   const { host } = useHost()
@@ -18,8 +20,11 @@ export function Login() {
   const [params] = useSearchParams()
   const [error, setError] = useState(params.get('signin') === 'failed' ? MESSAGES['AVA-1005'] : '')
   const local = getStore().kind === 'local'
+  const [hintedIn] = useState(hasSessionHint)
 
   if (host) return <Navigate to={host.setupComplete ? '/app' : '/setup'} replace />
+  // Probably signed in already: a calm wait instead of flashing the sign-in form.
+  if (host === undefined && hintedIn) return <PageLoading label="Opening your dashboard…" />
 
   async function signIn() {
     setBusy(true)
@@ -40,7 +45,7 @@ export function Login() {
   return (
     <div className="flex min-h-svh flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-md flex-1 px-5 py-16">
+      <main className="enter mx-auto w-full max-w-md flex-1 px-5 py-16">
         <Card>
           <CardHeader>
             <CardTitle className="font-heading text-2xl">Sign in</CardTitle>
