@@ -34,7 +34,7 @@ export function HoursEditor({ value, onChange }: { value: WeeklyHours[]; onChang
     <div>
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Quick presets">
         {PRESETS.map((p) => (
-          <button key={p.name} type="button" onClick={() => onChange(p.hours)} className="rounded-full border border-line-strong px-3 py-1.5 text-[13px] hover:border-gold">
+          <button key={p.name} type="button" onClick={() => onChange(p.hours)} className="rounded-full border border-line-strong px-3 py-1.5 pointer-coarse:py-2.5 text-[13px] hover:border-gold">
             {p.name}
           </button>
         ))}
@@ -46,7 +46,7 @@ export function HoursEditor({ value, onChange }: { value: WeeklyHours[]; onChang
           const bad = h && !(h.end > h.start)
           return (
             <li key={d.weekday} className={cn('flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border px-3 py-2', on ? 'border-line-strong bg-surface' : 'border-line')}>
-              <label className="flex w-14 cursor-pointer items-center gap-2 text-[14px] font-medium">
+              <label className="tap flex w-14 cursor-pointer items-center gap-2 text-[14px] font-medium">
                 <input
                   type="checkbox"
                   checked={on}
@@ -58,11 +58,11 @@ export function HoursEditor({ value, onChange }: { value: WeeklyHours[]; onChang
               </label>
               {on ? (
                 <div className="flex items-center gap-1.5 text-[14px]">
-                  <select aria-label={`${d.long} start`} value={h.start} onChange={(e) => set(d.weekday, { ...h, start: e.target.value })} className="rounded-lg border border-input bg-surface px-1.5 py-1.5">
+                  <select aria-label={`${d.long} start`} value={h.start} onChange={(e) => set(d.weekday, { ...h, start: e.target.value })} className="rounded-lg border border-input bg-surface px-1.5 py-1.5 pointer-coarse:py-2.5">
                     {TIMES.map((t) => <option key={t} value={t}>{label(t)}</option>)}
                   </select>
                   <span className="text-muted-foreground">to</span>
-                  <select aria-label={`${d.long} end`} value={h.end} onChange={(e) => set(d.weekday, { ...h, end: e.target.value })} className="rounded-lg border border-input bg-surface px-1.5 py-1.5">
+                  <select aria-label={`${d.long} end`} value={h.end} onChange={(e) => set(d.weekday, { ...h, end: e.target.value })} className="rounded-lg border border-input bg-surface px-1.5 py-1.5 pointer-coarse:py-2.5">
                     {[...TIMES.slice(1), '24:00'].map((t) => <option key={t} value={t}>{t === '24:00' ? 'Midnight' : label(t)}</option>)}
                   </select>
                   {bad && <span className="text-[13px] text-danger">End must be after start</span>}

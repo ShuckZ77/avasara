@@ -77,7 +77,7 @@ export function ManageBooking() {
   if (mode === 'reschedule') {
     return (
       <Shell>
-        <button type="button" onClick={() => setMode('view')} className="mb-3 inline-flex items-center gap-1 text-[13.5px] text-accent-ink hover:underline">
+        <button type="button" onClick={() => setMode('view')} className="tap mb-3 inline-flex items-center gap-1 text-[13.5px] text-accent-ink hover:underline">
           <ArrowLeft className="size-4" aria-hidden="true" /> Back
         </button>
         <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Pick a new time</h1>
@@ -216,8 +216,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-svh flex-col">
       <main className="mx-auto w-full max-w-lg flex-1 px-[clamp(16px,4vw,32px)] py-10">{children}</main>
       <p className="pb-8 text-center text-[13px]">
-        <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
-          <LogoMark className="size-5 rounded-md text-[11px]" /> Booked with Avasara
+        <Link to="/" className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
+          <LogoMark className="size-5 rounded-md text-[12px]" /> Booked with Avasara
         </Link>
       </p>
     </div>

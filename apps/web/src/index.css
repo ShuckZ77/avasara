@@ -209,6 +209,11 @@
   50% { transform: translateY(-1px); }
 }
 
+/* Small text links and checkboxes get an invisible thumb-sized tap zone (about 44 px tall) without changing the
+   layout. https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum */
+.tap { position: relative; }
+.tap::after { content: ''; position: absolute; inset: -12px -8px; }
+
 /* Loading mark: a slow, soft breath instead of a spinner. */
 .breathe { animation: breathe 1.8s ease-in-out infinite; }
 @keyframes breathe {

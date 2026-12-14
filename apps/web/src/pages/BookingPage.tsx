@@ -238,7 +238,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
         start: pick,
         end: receipt?.end ?? new Date(pick.getTime() + event.durationMin * 60_000),
         title: `${event.title} with ${host.name}`,
-        description: [event.description, 'Booked with Avasara (demo).'].filter(Boolean).join('\n'),
+        description: [event.description, store.kind === 'local' ? 'Booked with Avasara (demo).' : 'Booked with Avasara.'].filter(Boolean).join('\n'),
       }
     : null
 
@@ -256,11 +256,18 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     <div className="flex min-h-svh flex-col">
       <div className="border-b border-line bg-action-tint/60">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-[clamp(16px,4vw,32px)] py-2">
+          {store.kind === 'local' && (
+            // The demo is reached from the home page, so it offers a clear way back. Real booking pages don't:
+            // they belong to the host, and guests shouldn't be pulled away mid-booking.
+            <Link to="/" className="-ml-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[14px] font-medium text-ink no-underline hover:text-accent-ink">
+              <ArrowLeft className="size-4" aria-hidden="true" />Home
+            </Link>
+          )}
           <p className="flex flex-1 items-center gap-2 text-[13px]">
             {store.kind === 'local' && (
               <>
                 <Info className="size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
-                Demo page with sample data. Bookings stay in this browser; no emails are sent.
+                <span><span className="font-medium">Demo</span> with sample data.<span className="max-sm:hidden"> Bookings stay in this browser; no emails are sent.</span></span>
               </>
             )}
           </p>
@@ -284,7 +291,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               <span className="font-semibold">{event.title}</span>
               <span className="text-muted-foreground">· {event.durationMin} min · {event.meeting}</span>
               {host.eventTypes.length > 1 && (step === 'time' || step === 'details') && (
-                <button type="button" onClick={() => { setEvent(null); setPick(null); setStep('type') }} aria-label="Change meeting" className="font-medium text-accent-ink hover:underline">Change</button>
+                <button type="button" onClick={() => { setEvent(null); setPick(null); setStep('type') }} aria-label="Change meeting" className="tap font-medium text-accent-ink hover:underline">Change</button>
               )}
             </p>
           )}
@@ -370,7 +377,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
                 <Globe className="size-4" strokeWidth={1.5} aria-hidden="true" />
                 Times in <span className="text-ink">{zoneLongName(tz, now)}</span>
-                <button type="button" onClick={() => setTzOpen(true)} aria-label="Change time zone" className="font-medium text-accent-ink hover:underline">Change</button>
+                <button type="button" onClick={() => setTzOpen(true)} aria-label="Change time zone" className="tap font-medium text-accent-ink hover:underline">Change</button>
               </div>
               {differentZone && (
                 <p className="mt-1 text-[13px] text-muted-foreground">
@@ -394,7 +401,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
           {(step === 'details' || step === 'booking') && pick && event && (
             <form className="enter" onSubmit={confirm} noValidate>
-              <button type="button" onClick={() => setStep('time')} className="mb-3 inline-flex items-center gap-1 text-[13.5px] text-accent-ink hover:underline" disabled={step === 'booking'}>
+              <button type="button" onClick={() => setStep('time')} className="tap mb-3 inline-flex items-center gap-1 text-[13.5px] text-accent-ink hover:underline" disabled={step === 'booking'}>
                 <ArrowLeft className="size-4" aria-hidden="true" /> Change time
               </button>
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Your details</h1>
@@ -462,15 +469,15 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                   </div>
                 </div>
               )}
-              <button type="button" onClick={again} className="mt-5 text-[14px] font-medium text-accent-ink hover:underline">Book another time</button>
+              <button type="button" onClick={again} className="tap mt-5 text-[14px] font-medium text-accent-ink hover:underline">Book another time</button>
             </div>
           )}
         </section>
       </main>
 
       <p className="pb-8 text-center text-[13px] text-muted-foreground">
-        <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
-          <LogoMark className="size-5 rounded-md text-[11px]" /> Booked with Avasara · Get your own link
+        <Link to="/" className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
+          <LogoMark className="size-5 rounded-md text-[12px]" /> Booked with Avasara · Get your own link
         </Link>
       </p>
     </div>

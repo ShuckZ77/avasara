@@ -40,7 +40,7 @@ export function Dashboard() {
 
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           <section aria-labelledby="h-types" className="rounded-2xl border border-line bg-surface p-5">
-            <h2 id="h-types" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><Video className="size-4 text-accent-ink" aria-hidden="true" />Meeting types<Link to="/app/meetings" className="ml-auto text-[13px] font-medium">Edit</Link></h2>
+            <h2 id="h-types" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><Video className="size-4 text-accent-ink" aria-hidden="true" />Meeting types<Link to="/app/meetings" className="tap ml-auto text-[13px] font-medium">Edit</Link></h2>
             <ul className="mt-3 grid gap-2">
               {host.eventTypes.map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 text-[14px]">
@@ -52,7 +52,7 @@ export function Dashboard() {
           </section>
 
           <section aria-labelledby="h-hours" className="rounded-2xl border border-line bg-surface p-5">
-            <h2 id="h-hours" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><Clock className="size-4 text-accent-ink" aria-hidden="true" />Your hours<Link to="/app/hours" className="ml-auto text-[13px] font-medium">Edit</Link></h2>
+            <h2 id="h-hours" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><Clock className="size-4 text-accent-ink" aria-hidden="true" />Your hours<Link to="/app/hours" className="tap ml-auto text-[13px] font-medium">Edit</Link></h2>
             <ul className="mt-3 grid gap-1.5 text-[14px]">
               {[1, 2, 3, 4, 5, 6, 0].map((d) => {
                 const h = host.availability.weekly.filter((w) => w.weekday === d)
@@ -134,7 +134,7 @@ function UpcomingPreview() {
       <h2 id="h-bookings" className="flex items-center gap-2 font-sans text-[16px] font-semibold">
         <CalendarDays className="size-4 text-accent-ink" aria-hidden="true" />Upcoming
         {next.length > 0 && <span className="tabular rounded-full bg-action-tint px-2 text-[12.5px]">{next.length}</span>}
-        <Link to="/app/bookings" className="ml-auto text-[13px] font-medium">See all</Link>
+        <Link to="/app/bookings" className="tap ml-auto text-[13px] font-medium">See all</Link>
       </h2>
       {error && items === null ? (
         <LoadError className="mt-3" message={error} onRetry={reload} />

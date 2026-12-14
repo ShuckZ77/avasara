@@ -18,7 +18,8 @@ describe('Demo page', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByRole('button', { name: /Intro call/ })).toBeInTheDocument()
-    expect(screen.getByText(/Demo page with sample data/)).toBeInTheDocument()
+    expect(screen.getByText(/with sample data/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument() // a way back from the demo
     expect(calls).toEqual([])
   })
 })

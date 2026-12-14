@@ -27,7 +27,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         onClick={() => choose(next.value)}
         aria-label={`Theme: ${current.label}. Switch to ${next.label}`}
         title={`Theme: ${current.label}`}
-        className={cn('grid size-9 place-items-center rounded-[10px] border border-line-strong text-ink sm:hidden', className)}
+        className={cn('grid size-9 pointer-coarse:size-10 place-items-center rounded-[10px] border border-line-strong text-ink sm:hidden', className)}
       >
         <current.Icon className="size-4" strokeWidth={1.5} />
       </button>
@@ -43,7 +43,7 @@ export function ThemeToggle({ className }: { className?: string }) {
               title={label}
               onClick={() => choose(value)}
               className={cn(
-                'grid size-8 place-items-center rounded-[8px] text-muted-foreground transition-colors duration-150',
+                'grid size-8 pointer-coarse:size-10 place-items-center rounded-[8px] text-muted-foreground transition-colors duration-150',
                 on ? 'bg-action-tint text-ink' : 'hover:text-ink',
               )}
             >

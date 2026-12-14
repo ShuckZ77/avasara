@@ -153,7 +153,7 @@ function SetupForm({ host }: { host: HostAccount }) {
                 <p className="flex flex-wrap items-center gap-x-2 text-[13.5px] text-muted-foreground">
                   <Globe className="size-4" strokeWidth={1.5} aria-hidden="true" />
                   Your time zone: <span className="text-ink">{tz && zoneLongName(tz)}</span>
-                  <button type="button" onClick={() => setTzOpen(true)} aria-label="Change time zone" className="font-medium text-accent-ink hover:underline">Change</button>
+                  <button type="button" onClick={() => setTzOpen(true)} aria-label="Change time zone" className="tap font-medium text-accent-ink hover:underline">Change</button>
                 </p>
               </div>
               {tzOpen && (
@@ -187,7 +187,7 @@ function SetupForm({ host }: { host: HostAccount }) {
                   <div className="flex flex-wrap gap-2">
                     {DURATIONS.map((d) => (
                       <button key={d} type="button" aria-pressed={d === duration} onClick={() => setDuration(d)}
-                        className={cn('tabular rounded-full border px-4 py-1.5 text-[14px] transition-colors', d === duration ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')}>
+                        className={cn('tabular rounded-full border px-4 py-1.5 pointer-coarse:py-2.5 text-[14px] transition-colors', d === duration ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')}>
                         {d} min
                       </button>
                     ))}
@@ -198,7 +198,7 @@ function SetupForm({ host }: { host: HostAccount }) {
                   <div className="flex flex-wrap gap-2">
                     {MEETINGS.map((m) => (
                       <button key={m} type="button" aria-pressed={m === meeting} onClick={() => setMeeting(m)}
-                        className={cn('rounded-full border px-4 py-1.5 text-[14px] transition-colors', m === meeting ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')}>
+                        className={cn('rounded-full border px-4 py-1.5 pointer-coarse:py-2.5 text-[14px] transition-colors', m === meeting ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')}>
                         {m}
                       </button>
                     ))}

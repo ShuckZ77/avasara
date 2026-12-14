@@ -113,7 +113,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-action-tint font-semibold">{HOST.initials}</span>
         <div className="min-w-0">
           <p className="truncate font-semibold">{HOST.name}</p>
-          <p className="truncate text-[13.5px] text-muted-foreground">{EVENT.durationMin}-min {EVENT.title.toLowerCase()} · {EVENT.meeting}</p>
+          <p className="truncate text-[13.5px] text-muted-foreground pointer-coarse:min-h-11">{EVENT.durationMin}-min {EVENT.title.toLowerCase()} · {EVENT.meeting}</p>
         </div>
       </div>
 

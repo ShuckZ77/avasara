@@ -81,7 +81,7 @@ export function Profile() {
         <div className="grid gap-1.5 text-[14px]">
           <span className="font-medium">Time zone</span>
           <p className="flex flex-wrap items-center gap-2"><Globe className="size-4 text-muted-foreground" aria-hidden="true" />{zoneLongName(tz)}
-            <button type="button" onClick={() => setTzOpen(true)} aria-label="Change time zone" className="font-medium text-accent-ink hover:underline">Change</button>
+            <button type="button" onClick={() => setTzOpen(true)} aria-label="Change time zone" className="tap font-medium text-accent-ink hover:underline">Change</button>
           </p>
         </div>
         <div className="grid gap-1.5">

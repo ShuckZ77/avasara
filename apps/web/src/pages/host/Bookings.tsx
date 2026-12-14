@@ -56,7 +56,7 @@ export function Bookings() {
       <div role="tablist" aria-label="Bookings" className="mt-4 flex gap-1.5">
         {(['upcoming', 'past', 'cancelled'] as Tab[]).map((t) => (
           <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={cn('rounded-full border px-3.5 py-1.5 text-[14px] capitalize transition-colors', tab === t ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong text-muted-foreground hover:text-ink')}>
+            className={cn('rounded-full border px-3.5 py-1.5 pointer-coarse:py-2.5 text-[14px] capitalize transition-colors', tab === t ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong text-muted-foreground hover:text-ink')}>
             {t} <span className="tabular opacity-70">{items ? lists[t].length : ''}</span>
           </button>
         ))}
