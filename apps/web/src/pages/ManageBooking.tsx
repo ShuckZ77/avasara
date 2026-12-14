@@ -10,6 +10,8 @@ import { LogoMark } from '@/components/brand/Logo'
 import { getStore, type GuestBooking } from '@/data/store'
 import { track } from '@/lib/analytics'
 import { detectTimeZone, noonOf, timeFormatter, zoneLongName } from '@/lib/format'
+import { LoadError } from '@/components/layout/LoadError'
+import { messageOf } from '@/data/errors'
 
 const WEEK = 7
 const guestZone = () => {
@@ -129,23 +131,28 @@ function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking;
   const [week, setWeek] = useState(0)
   const [dayIdx, setDayIdx] = useState<number | null>(null)
   const [pick, setPick] = useState<Date | null>(null)
-  const [free, setFree] = useState<{ key: string; slots: Date[] } | null>(null)
+  const [free, setFree] = useState<{ key: string; slots: Date[]; error?: string } | null>(null)
+  const [refresh, setRefresh] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const today = toZoned(now, tz).date
   const start = addDays(today, week * WEEK)
-  const key = `${start}|${tz}`
+  const key = `${start}|${tz}|${refresh}`
   const fmtDow = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: tz }), [tz])
   const fmtLong = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }), [tz])
 
   useEffect(() => {
     let alive = true
     getStore().getFreeSlots({ handle: booking.hostHandle, eventSlug: booking.eventSlug, from: zonedToUtc(start, '00:00', tz), to: zonedToUtc(addDays(start, WEEK), '00:00', tz) })
-      .then((slots) => { if (alive) setFree({ key, slots }) })
+      .then(
+        (slots) => { if (alive) setFree({ key, slots }) },
+        (e) => { if (alive) setFree({ key, slots: [], error: messageOf(e) }) },
+      )
     return () => { alive = false }
   }, [key, booking.hostHandle, booking.eventSlug, start, tz])
 
   const loading = !free || free.key !== key
+  const loadError = loading ? undefined : free.error
   const days = loading ? [] : Array.from({ length: WEEK }, (_, i) => {
     const date = addDays(start, i)
     const noon = noonOf(date, tz)
@@ -165,8 +172,8 @@ function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking;
     } catch (e) {
       setSaving(false)
       setPick(null)
-      setError(e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.')
-      setFree(null)
+      setError(messageOf(e))
+      setRefresh((n) => n + 1) // reload free times: the one picked is probably gone
     }
   }
 
@@ -177,7 +184,9 @@ function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking;
         <Button variant="outline" size="icon" aria-label="Next week" disabled={week >= 7} onClick={() => { setWeek(week + 1); setDayIdx(null); setPick(null) }}><ChevronRight className="size-4" /></Button>
       </div>
       {error && <p role="alert" className="mb-3 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2 text-[14px] text-danger">{error}</p>}
-      {loading || !day ? (
+      {loadError ? (
+        <LoadError message={loadError} onRetry={() => setRefresh((n) => n + 1)} />
+      ) : loading || !day ? (
         <div aria-busy="true" className="h-48 animate-pulse rounded-xl bg-muted" />
       ) : (
         <>

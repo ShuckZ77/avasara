@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { ChevronDown, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { AvasaraError, type EventType } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,11 @@ export function Meetings() {
   const [editing, setEditing] = useState<EventTypeInput | null>(null)
   const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
 
+  // One change at a time: each check ("keep one active") runs against the result of the previous change.
+  const busy = useRef(false)
   async function run(op: () => Promise<typeof host>) {
+    if (busy.current) return false
+    busy.current = true
     setStatus({ kind: 'saving' })
     try {
       setHost(await op())
@@ -31,6 +35,8 @@ export function Meetings() {
     } catch (e) {
       setStatus({ kind: 'error', message: e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.' })
       return false
+    } finally {
+      busy.current = false
     }
   }
 
@@ -72,10 +78,10 @@ export function Meetings() {
             </div>
             <div className="flex gap-1">
               <Button variant="ghost" onClick={() => { setEditing({ ...e }); setStatus({ kind: 'idle' }) }} aria-label={`Edit ${e.title}`}><Pencil className="size-4" aria-hidden="true" /></Button>
-              <Button variant="ghost" onClick={() => run(() => getStore().saveEventType({ ...e, active: !e.active }))} aria-label={`${e.active ? 'Pause' : 'Resume'} ${e.title}`}>
+              <Button variant="ghost" disabled={status.kind === 'saving'} onClick={() => run(() => getStore().saveEventType({ ...e, active: !e.active }))} aria-label={`${e.active ? 'Pause' : 'Resume'} ${e.title}`}>
                 {e.active ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
               </Button>
-              <Button variant="ghost" onClick={() => remove(e)} aria-label={`Delete ${e.title}`}><Trash2 className="size-4 text-danger" aria-hidden="true" /></Button>
+              <Button variant="ghost" disabled={status.kind === 'saving'} onClick={() => remove(e)} aria-label={`Delete ${e.title}`}><Trash2 className="size-4 text-danger" aria-hidden="true" /></Button>
             </div>
           </li>
         ))}

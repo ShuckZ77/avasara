@@ -24,8 +24,11 @@ export function HostShell() {
   if (!host.setupComplete) return <Navigate to="/setup" replace />
 
   async function signOut() {
-    await getStore().signOut()
-    navigate('/', { replace: true })
+    try {
+      await getStore().signOut()
+    } finally {
+      navigate('/', { replace: true }) // the store always clears this browser's session, even offline
+    }
   }
 
   return (

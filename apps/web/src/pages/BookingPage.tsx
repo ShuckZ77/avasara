@@ -18,6 +18,8 @@ import { manageLinkFor } from '@/lib/links'
 import { cn } from '@/lib/utils'
 import { track } from '@/lib/analytics'
 import { dayPart } from '@/lib/format'
+import { LoadError } from '@/components/layout/LoadError'
+import { messageOf } from '@/data/errors'
 
 const WEEK = 7
 const MAX_WEEKS = 8
@@ -332,12 +334,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
             </div>
           )}
 
-          {step === 'time' && event && slotsError && (
-            <div role="alert" className="mt-4 rounded-xl border border-line bg-action-tint/60 p-4 text-[14px]">
-              <p>{slotsError}</p>
-              <Button variant="outline" size="sm" className="mt-3" onClick={() => setRefresh((n) => n + 1)}>Try again</Button>
-            </div>
-          )}
+          {step === 'time' && event && slotsError && <LoadError className="mt-4" message={slotsError} onRetry={() => setRefresh((n) => n + 1)} />}
 
           {step === 'time' && event && !slotsError && !day && <SlotsSkeleton />}
 
@@ -484,8 +481,6 @@ function Field({ id, label, hint, error, children }: { id: string; label: string
     </div>
   )
 }
-
-const messageOf = (err: unknown) => (err instanceof AvasaraError ? err.message : 'Something went wrong. Try again.')
 
 function CantLoadPage({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (

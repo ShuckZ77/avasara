@@ -10,7 +10,12 @@ export async function finishAuthRedirect(loc: Location = window.location, hist: 
   let ok = false
   const { getStore } = await import('@/data/store')
   if (!q.has('error') && getStore().kind === 'supabase') {
-    ok = !!(await getStore().currentHost().catch(() => null))
+    const host = await getStore().currentHost().catch(() => null)
+    ok = !!host
+    if (host) {
+      const { track } = await import('@/lib/analytics')
+      track('host_signed_in', { new_host: !host.setupComplete })
+    }
   }
   // Drop ?code= from the address bar and history either way (it is single-use, but never leave it lying around).
   hist.replaceState(null, '', `${import.meta.env.BASE_URL}#/login${ok ? '' : '?signin=failed'}`)

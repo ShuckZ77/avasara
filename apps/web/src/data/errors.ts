@@ -21,3 +21,6 @@ export const MESSAGES: Record<string, string> = {
 
 export const avaError = (code: string) => new AvasaraError(code, MESSAGES[code] ?? MESSAGES['AVA-9001'])
 export const fail = (code: string): never => { throw avaError(code) }
+
+/** The user-facing message for any failure (AVA codes keep theirs; anything else is the generic one). */
+export const messageOf = (err: unknown) => (err instanceof AvasaraError ? err.message : MESSAGES['AVA-9001'])

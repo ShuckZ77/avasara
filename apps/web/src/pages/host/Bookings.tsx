@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { toZoned } from '@core/tz.ts'
 import { BookingItem } from '@/components/host/BookingItem'
+import { LoadError } from '@/components/layout/LoadError'
+import { messageOf } from '@/data/errors'
 import { getStore, type HostBooking } from '@/data/store'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
@@ -12,8 +14,10 @@ type Tab = 'upcoming' | 'past' | 'cancelled'
 /** All bookings, grouped by day in the host's time zone. */
 export function Bookings() {
   const { host } = useHostArea()
-  const { items, reload } = useMyBookings()
+  const { items, error, reload } = useMyBookings()
   const [tab, setTab] = useState<Tab>('upcoming')
+  const [cancelling, setCancelling] = useState<string | null>(null)
+  const [cancelError, setCancelError] = useState('')
   const [now] = useState(() => Date.now())
   const tz = host.profile.timeZone
 
@@ -31,9 +35,19 @@ export function Bookings() {
   }
 
   async function cancel(b: HostBooking) {
-    if (!window.confirm(`Cancel ${b.eventTitle} with ${b.guestName}? The time becomes free again. Let them know: in this local demo no email is sent.`)) return
-    await getStore().cancelBooking(b.id)
-    reload()
+    if (cancelling) return // one at a time: no double clicks
+    const note = getStore().kind === 'local' ? ' Let them know: in this local demo no email is sent.' : ''
+    if (!window.confirm(`Cancel ${b.eventTitle} with ${b.guestName}? The time becomes free again.${note}`)) return
+    setCancelling(b.id)
+    setCancelError('')
+    try {
+      await getStore().cancelBooking(b.id)
+    } catch (e) {
+      setCancelError(messageOf(e))
+    } finally {
+      setCancelling(null)
+      reload()
+    }
   }
 
   return (
@@ -48,7 +62,12 @@ export function Bookings() {
         ))}
       </div>
 
-      {items === null ? (
+      {/* A failed cancel, or a failed refresh of a list we already show. */}
+      {(cancelError || (items !== null && error)) && <p role="alert" className="mt-4 text-[14px] text-danger">{cancelError || error}</p>}
+
+      {error && items === null ? (
+        <LoadError className="mt-6" message={error} onRetry={reload} />
+      ) : items === null ? (
         <div aria-busy="true" className="mt-6 grid animate-pulse gap-3">{[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-xl bg-muted" />)}</div>
       ) : list.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-line-strong px-6 py-12 text-center">

@@ -145,8 +145,11 @@ export class SupabaseStore implements DataStore {
     return new Promise<HostAccount>(() => {})
   }
 
+  /** Ends the session everywhere; if the server can't be reached, still forgets it in this browser (shared computers). */
   async signOut(): Promise<void> {
-    await (await this.client()).auth.signOut()
+    const { auth } = await this.client()
+    const { error } = await auth.signOut()
+    if (error) await auth.signOut({ scope: 'local' })
   }
 
   // ---------------- Host setup and editing ----------------
@@ -165,10 +168,12 @@ export class SupabaseStore implements DataStore {
   async completeSetup(input: SetupInput): Promise<HostAccount> {
     const id = await this.requireUser()
     if (badSetup(input)) return fail('AVA-2005')
+    // A host who paused every meeting is sent back here: their old slugs must not clash with the new one.
+    const taken = (await this.account(id)).eventTypes.map((e) => e.slug)
     const c = await this.client()
     await this.run(c.rpc('complete_setup', {
       p_handle: input.handle.trim().toLowerCase(), p_name: input.name.trim(), p_time_zone: input.timeZone,
-      p_weekly: hoursRows(input.weekly), p_event_slug: slugFor(input.firstEvent.title, []),
+      p_weekly: hoursRows(input.weekly), p_event_slug: slugFor(input.firstEvent.title, taken),
       p_event_title: input.firstEvent.title.trim(), p_event_duration_min: input.firstEvent.durationMin, p_event_meeting: input.firstEvent.meeting,
     }))
     return this.account(id)

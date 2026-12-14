@@ -25,8 +25,9 @@ export function Login() {
     setBusy(true)
     setError('')
     try {
-      const before = await getStore().currentHost()
-      // Cloud mode leaves for Google here and comes back through finishAuthRedirect (main.tsx).
+      // Only for analytics: a failed lookup must never block signing in.
+      const before = await getStore().currentHost().catch(() => null)
+      // Cloud mode leaves for Google here and comes back through finishAuthRedirect (main.tsx), which tracks it.
       const account = await getStore().signIn()
       track('host_signed_in', { new_host: !before && !account.setupComplete })
       navigate(account.setupComplete ? '/app' : '/setup', { replace: true })

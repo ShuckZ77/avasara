@@ -13,6 +13,7 @@ import { useHost } from '@/hooks/useHost'
 import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { messageOf } from '@/data/errors'
 
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 
@@ -37,7 +38,8 @@ function SetupForm({ host }: { host: HostAccount }) {
   // Start from what the host already has (a returning host who left mid-setup).
   const [name, setName] = useState(host.profile.name)
   const [typedHandle, setTypedHandle] = useState<string | null>(host.profile.handle || null)
-  const [checked, setChecked] = useState<{ handle: string; free: boolean } | null>(null)
+  const [checked, setChecked] = useState<{ handle: string; free: boolean; error?: string } | null>(null)
+  const [tries, setTries] = useState(0)
   const [tz, setTz] = useState(host.profile.timeZone)
   const [tzOpen, setTzOpen] = useState(false)
   const [weekly, setWeekly] = useState<WeeklyHours[]>([1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: '09:00', end: '17:00' })))
@@ -51,18 +53,21 @@ function SetupForm({ host }: { host: HostAccount }) {
   // The link name follows the person's name until they type their own.
   const handle = typedHandle ?? slugify(name)
   const problem = handle ? handleProblem(handle) : null
-  const handleState: 'idle' | 'checking' | 'free' | 'taken' =
-    !handle || problem ? 'idle' : checked?.handle === handle ? (checked.free ? 'free' : 'taken') : 'checking'
+  const handleState: 'idle' | 'checking' | 'free' | 'taken' | 'error' =
+    !handle || problem ? 'idle' : checked?.handle === handle ? (checked.error ? 'error' : checked.free ? 'free' : 'taken') : 'checking'
 
   // Live availability check, debounced; only the async result is stored.
   useEffect(() => {
     if (!handle || problem) return
     const t = window.setTimeout(async () => {
-      const free = await getStore().isHandleAvailable(handle)
-      setChecked({ handle, free })
+      try {
+        setChecked({ handle, free: await getStore().isHandleAvailable(handle) })
+      } catch (e) {
+        setChecked({ handle, free: false, error: messageOf(e) }) // offline etc.: say so, offer a re-check
+      }
     }, 300)
     return () => window.clearTimeout(t)
-  }, [handle, problem])
+  }, [handle, problem, tries])
 
   useEffect(() => { heading.current?.focus() }, [step])
 
@@ -132,9 +137,10 @@ function SetupForm({ host }: { host: HostAccount }) {
                       spellCheck={false}
                     />
                   </div>
-                  <p id="s-handle-msg" aria-live="polite" className={cn('mt-1.5 flex items-center gap-1.5 text-[13px]', problem || handleState === 'taken' ? 'text-danger' : handleState === 'free' ? 'text-success' : 'text-muted-foreground')}>
+                  <p id="s-handle-msg" aria-live="polite" className={cn('mt-1.5 flex items-center gap-1.5 text-[13px]', problem || handleState === 'taken' || handleState === 'error' ? 'text-danger' : handleState === 'free' ? 'text-success' : 'text-muted-foreground')}>
                     {problem ?? (handleState === 'checking' ? <><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />Checking…</>
                       : handleState === 'taken' ? 'That link name is taken. Try another.'
+                      : handleState === 'error' ? <>{checked?.error} <button type="button" className="font-medium text-accent-ink underline" onClick={() => setTries((n) => n + 1)}>Check again</button></>
                       : handleState === 'free' ? <><Check className="size-3.5" aria-hidden="true" />Available</>
                       : 'Small letters, numbers and hyphens.')}
                   </p>

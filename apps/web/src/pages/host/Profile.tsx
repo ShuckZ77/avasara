@@ -9,6 +9,7 @@ import { useHostArea } from '@/hooks/useHostArea'
 import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
 import { cn } from '@/lib/utils'
+import { messageOf } from '@/data/errors'
 
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 
@@ -22,17 +23,24 @@ export function Profile() {
   const [tz, setTz] = useState(p.timeZone)
   const [tzOpen, setTzOpen] = useState(false)
   const [handle, setHandle] = useState(p.handle)
-  const [checked, setChecked] = useState<{ handle: string; free: boolean } | null>(null)
+  const [checked, setChecked] = useState<{ handle: string; free: boolean; error?: string } | null>(null)
+  const [tries, setTries] = useState(0)
   const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
 
   const handleChanged = handle !== p.handle
   const problem = handleProblem(handle)
-  const handleState = !handleChanged ? 'same' : problem ? 'bad' : checked?.handle === handle ? (checked.free ? 'free' : 'taken') : 'checking'
+  const handleState = !handleChanged ? 'same' : problem ? 'bad' : checked?.handle === handle ? (checked.error ? 'error' : checked.free ? 'free' : 'taken') : 'checking'
   useEffect(() => {
     if (!handleChanged || problem) return
-    const t = window.setTimeout(async () => setChecked({ handle, free: await getStore().isHandleAvailable(handle) }), 300)
+    const t = window.setTimeout(async () => {
+      try {
+        setChecked({ handle, free: await getStore().isHandleAvailable(handle) })
+      } catch (e) {
+        setChecked({ handle, free: false, error: messageOf(e) })
+      }
+    }, 300)
     return () => window.clearTimeout(t)
-  }, [handle, handleChanged, problem])
+  }, [handle, handleChanged, problem, tries])
 
   const dirty = name !== p.name || headline !== (p.headline ?? '') || place !== (p.place ?? '') || tz !== p.timeZone || handleChanged
   const canSave = dirty && name.trim().length >= 2 && (handleState === 'same' || handleState === 'free')
@@ -79,10 +87,11 @@ export function Profile() {
         <div className="grid gap-1.5">
           <label htmlFor="p-handle" className="text-[14px] font-medium">Link name</label>
           <Input id="p-handle" maxLength={30} value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/\s+/g, '-'))} aria-describedby="p-handle-msg" spellCheck={false} autoCapitalize="none" />
-          <p id="p-handle-msg" aria-live="polite" className={cn('flex items-center gap-1.5 text-[13px]', handleState === 'bad' || handleState === 'taken' ? 'text-danger' : handleState === 'free' ? 'text-success' : 'text-muted-foreground')}>
+          <p id="p-handle-msg" aria-live="polite" className={cn('flex items-center gap-1.5 text-[13px]', handleState === 'bad' || handleState === 'taken' || handleState === 'error' ? 'text-danger' : handleState === 'free' ? 'text-success' : 'text-muted-foreground')}>
             {handleState === 'same' ? <span className="break-all">{linkFor(handle)}</span>
               : handleState === 'bad' ? problem
               : handleState === 'taken' ? 'That link name is taken. Try another.'
+              : handleState === 'error' ? <>{checked?.error} <button type="button" className="font-medium text-accent-ink underline" onClick={() => setTries((n) => n + 1)}>Check again</button></>
               : handleState === 'free' ? <><Check className="size-3.5" aria-hidden="true" />Available</>
               : 'Checking…'}
           </p>

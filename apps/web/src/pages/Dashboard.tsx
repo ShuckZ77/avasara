@@ -11,6 +11,7 @@ import { toZoned } from '@core/tz.ts'
 import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
+import { LoadError } from '@/components/layout/LoadError'
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const fmt = (t: string) => {
@@ -122,7 +123,7 @@ function LinkCard({ host }: { host: HostAccount }) {
 /** Next three bookings, with a link to the full list. */
 function UpcomingPreview() {
   const { host } = useHostArea()
-  const { items } = useMyBookings()
+  const { items, error, reload } = useMyBookings()
   const [now] = useState(() => Date.now())
   const tz = host.profile.timeZone
   const next = (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() >= now).sort((a, b) => a.start.getTime() - b.start.getTime())
@@ -135,7 +136,9 @@ function UpcomingPreview() {
         {next.length > 0 && <span className="tabular rounded-full bg-action-tint px-2 text-[12.5px]">{next.length}</span>}
         <Link to="/app/bookings" className="ml-auto text-[13px] font-medium">See all</Link>
       </h2>
-      {items === null ? (
+      {error && items === null ? (
+        <LoadError className="mt-3" message={error} onRetry={reload} />
+      ) : items === null ? (
         <div aria-busy="true" className="mt-3 h-14 animate-pulse rounded-xl bg-muted" />
       ) : next.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">No upcoming bookings. Share your link and they show up here.</p>

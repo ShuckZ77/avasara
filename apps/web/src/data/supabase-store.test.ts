@@ -174,9 +174,29 @@ describe('SupabaseStore (host side)', () => {
       firstEvent: { title: 'Intro call', durationMin: 30, meeting: 'Google Meet' },
     })
     expect(host.setupComplete).toBe(true)
-    expect(calls[0].body).toMatchObject({
+    expect(calls.find((c) => c.path === 'rpc/complete_setup')?.body).toMatchObject({
+      // 'intro-call' is free (the account's existing meeting is 'intro'); hours sent as minutes.
       p_handle: 'anita', p_name: 'Anita Rao', p_event_slug: 'intro-call', p_weekly: [{ weekday: 1, start_min: 540, end_min: 1020 }],
     })
+    expect(calls.filter((c) => c.path === 'rpc/complete_setup')).toHaveLength(1)
+  })
+
+  it('setup again after pausing everything: the new meeting gets a slug that does not clash', async () => {
+    const { store, calls } = storeWith((c) => {
+      if (c.path === 'rpc/complete_setup') return { status: 204 }
+      if (c.path === 'profiles') return { body: [accountRow({ event_types: [eventRow({ slug: 'intro-call', active: false })] })] }
+    }, { signedIn: true })
+    await store.completeSetup({
+      name: 'Anita Rao', handle: 'anita', timeZone: 'Asia/Kolkata', weekly: [{ weekday: 1, start: '09:00', end: '17:00' }],
+      firstEvent: { title: 'Intro call', durationMin: 30, meeting: 'Google Meet' },
+    })
+    expect(calls.find((c) => c.path === 'rpc/complete_setup')?.body).toMatchObject({ p_event_slug: 'intro-call-2' })
+  })
+
+  it('sign out offline still forgets the session in this browser', async () => {
+    const { store } = storeWith(() => undefined, { signedIn: true }) // every request fails (no handler)
+    await store.signOut()
+    expect(await store.currentHost()).toBeNull()
   })
 
   it('a taken link name shows AVA-2004; bad input never reaches the database', async () => {
