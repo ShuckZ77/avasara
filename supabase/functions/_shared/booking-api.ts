@@ -6,9 +6,28 @@
 import { AvasaraError } from './core/model.ts'
 import type { BookingRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
+import type { TimeRange } from './core/types.ts'
 
 /** A stored booking, as the server reads it. */
-export type BookingRecord = Omit<BookingRow, 'google_event_id'>
+export type BookingRecord = BookingRow & { meet_url: string | null }
+
+/** The host's Google Calendar, when connected and healthy (see calendar-access in db.ts). */
+export interface HostCalendar {
+  busy(from: Date, to: Date): Promise<TimeRange[]>
+  create(e: { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string }): Promise<{ id: string; meetUrl: string | null }>
+  move(eventId: string, start: Date, end: Date): Promise<void>
+  cancel(eventId: string): Promise<void>
+}
+/** Null when the host hasn't connected Google (or must reconnect): booking then works without the calendar. */
+export interface Calendars { forHost(hostId: string): Promise<HostCalendar | null> }
+const noCalendars: Calendars = { forHost: async () => null }
+type Log = (line: Record<string, unknown>) => void
+const noLog: Log = () => {}
+
+/** Google trouble never blocks a booking: we log it and carry on without the calendar for this request. */
+async function soft<T>(what: string, log: Log, f: () => Promise<T>, fallback: T): Promise<T> {
+  try { return await f() } catch (e) { log({ calendar: what, failed: e instanceof Error ? e.name : 'error' }); return fallback }
+}
 
 export interface Db {
   /** Host by link name with ALL meeting types, hours, days off, and active bookings ending after `since`. */
@@ -16,8 +35,8 @@ export interface Db {
   hostById(id: string, since: Date): Promise<HostData | null>
   bookingById(id: string): Promise<BookingRecord | null>
   /** Throws { code: '23P01' } when the time overlaps (the database's double-booking guard). */
-  insertBooking(row: Omit<BookingRecord, 'created_at'>): Promise<void>
-  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status'>>): Promise<void>
+  insertBooking(row: Omit<BookingRecord, 'created_at' | 'google_event_id' | 'meet_url'>): Promise<void>
+  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url'>>): Promise<void>
 }
 
 export interface Clock { now(): Date }
@@ -27,6 +46,7 @@ export interface GuestView {
   id: string; hostName: string; hostHandle: string; hostTimeZone: string; hostPlace?: string
   eventSlug: string; eventTitle: string; durationMin: number; meeting: string
   start: string; end: string; status: 'pending' | 'confirmed' | 'cancelled'
+  meetUrl?: string
 }
 
 const MESSAGES: Record<string, string> = {
@@ -85,7 +105,7 @@ const dbCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? Stri
 // ---------------- the three endpoints ----------------
 
 /** POST slots { handle, eventSlug, from, to } -> { slots: ISO[] }. Times only; never who booked. */
-export async function slots(input: unknown, db: Db, clock: Clock): Promise<{ slots: string[] }> {
+export async function slots(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog): Promise<{ slots: string[] }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -94,11 +114,15 @@ export async function slots(input: unknown, db: Db, clock: Clock): Promise<{ slo
   if (to <= from || to.getTime() - from.getTime() > 10 * DAY) fail('AVA-2005') // one week view at a time
   const now = clock.now()
   const host = (await db.hostByHandle(handle, sinceFor(now))) ?? fail('AVA-2001')
-  return { slots: freeStarts(schedulingContext(host, eventSlug), from, to, now).map((d) => d.toISOString()) }
+  const ctx = schedulingContext(host, eventSlug)
+  // The host's real busy times (titles never leave Google); Google trouble shows times without them.
+  const cal = await soft('connect', log, () => calendars.forHost(ctx.profile.id), null)
+  const busy = cal ? await soft('busy', log, () => cal.busy(from, to), []) : []
+  return { slots: freeStarts(ctx, from, to, now, busy).map((d) => d.toISOString()) }
 }
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source? } -> receipt with the private token. */
-export async function book(input: unknown, db: Db, clock: Clock): Promise<{ id: string; start: string; end: string; token: string }> {
+export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -114,7 +138,10 @@ export async function book(input: unknown, db: Db, clock: Clock): Promise<{ id: 
   const now = clock.now()
   const host = (await db.hostByHandle(handle, sinceFor(now))) ?? fail('AVA-2001')
   const ctx = schedulingContext(host, eventSlug)
-  const check = recheck(ctx, start, now)
+  const cal = await soft('connect', log, () => calendars.forHost(ctx.profile.id), null)
+  const DAY_MS = 86_400_000
+  const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []
+  const check = recheck(ctx, start, now, busy)
   if (!check.ok) return fail(check.code)
 
   const token = hex(crypto.getRandomValues(new Uint8Array(16))) // 128 bits; only its hash is stored
@@ -129,11 +156,23 @@ export async function book(input: unknown, db: Db, clock: Clock): Promise<{ id: 
     if (dbCode(e) === '23P01') fail('AVA-3001') // someone else took it between the check and the insert
     throw e
   }
-  return { id, start: start.toISOString(), end: check.end.toISOString(), token }
+  // The event in the host's calendar, with a Meet link; Google emails the guest the invite.
+  let meetUrl: string | null = null
+  if (cal) {
+    const created = await soft('create', log, () => cal.create({
+      requestId: id, summary: `${ctx.eventType.title}: ${name}`, start, end: check.end, guestEmail: email, guestName: name,
+      description: [notes ? `Notes from ${name}: ${notes}` : '', phone ? `Phone: ${phone}` : '', 'Booked with Avasara.'].filter(Boolean).join('\n\n'),
+    }), null)
+    if (created) {
+      meetUrl = created.meetUrl
+      await soft('save-event', log, () => db.updateBooking(id, { google_event_id: created.id, meet_url: created.meetUrl }), undefined)
+    }
+  }
+  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl }
 }
 
 /** POST manage { action: get | cancel | reschedule, id, token, start? } -> the guest's view of the booking. */
-export async function manage(input: unknown, db: Db, clock: Clock): Promise<GuestView> {
+export async function manage(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog): Promise<GuestView> {
   const b = asBody(input)
   const action = str(b, 'action', /^(get|cancel|reschedule)$/, { max: 12 })!
   const id = str(b, 'id', UUID, { max: 36 })!
@@ -147,14 +186,22 @@ export async function manage(input: unknown, db: Db, clock: Clock): Promise<Gues
   const host = (await db.hostById(booking!.host_id, sinceFor(now))) ?? fail('AVA-3006')
   const erow = host.eventTypes.find((e) => e.id === booking!.event_type_id) ?? fail('AVA-3006')
   let row = booking!
+  const eventId = row.google_event_id
+  const cal = action === 'get' ? null : await soft('connect', log, () => calendars.forHost(host.profile.id), null)
 
   if (action === 'cancel' && row.status !== 'cancelled') {
     await db.updateBooking(id, { status: 'cancelled' })
     row = { ...row, status: 'cancelled' }
+    if (cal && eventId) await soft('cancel', log, () => cal.cancel(eventId), undefined)
   } else if (action === 'reschedule') {
     if (row.status === 'cancelled' || row.status === 'failed') fail('AVA-3007')
     const start = time(b, 'start')
-    const check = recheck(schedulingContext(host, erow.slug, id), start, now) // its own current slot doesn't count
+    const DAY_MS = 86_400_000
+    const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []
+    // Its own current slot doesn't count. (Its Google event is busy time too, so remove that one from busy.)
+    const own = { start: new Date(row.start_utc).getTime(), end: new Date(row.end_utc).getTime() }
+    const others = busy.filter((x) => !(x.start.getTime() === own.start && x.end.getTime() === own.end))
+    const check = recheck(schedulingContext(host, erow.slug, id), start, now, others)
     if (!check.ok) return fail(check.code)
     try {
       await db.updateBooking(id, { start_utc: start.toISOString(), end_utc: check.end.toISOString() })
@@ -163,11 +210,13 @@ export async function manage(input: unknown, db: Db, clock: Clock): Promise<Gues
       throw e
     }
     row = { ...row, start_utc: start.toISOString(), end_utc: check.end.toISOString() }
+    if (cal && eventId) await soft('move', log, () => cal.move(eventId, start, check.end), undefined)
   }
 
   return {
     id, hostName: host.profile.name, hostHandle: host.profile.handle ?? '', hostTimeZone: host.profile.time_zone,
     hostPlace: host.profile.place ?? undefined, eventSlug: erow.slug, eventTitle: erow.title, durationMin: erow.duration_min,
     meeting: erow.meeting, start: row.start_utc, end: row.end_utc, status: row.status === 'failed' ? 'cancelled' : row.status,
+    meetUrl: row.meet_url ?? undefined,
   }
 }

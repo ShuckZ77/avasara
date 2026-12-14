@@ -1,6 +1,6 @@
 // The guest functions' logic against an in-memory database that behaves like ours (incl. the overlap guard).
 import { describe, expect, it } from 'vitest'
-import { book, manage, slots, type BookingRecord, type Db } from './booking-api.ts'
+import { book, manage, slots, type BookingRecord, type Calendars, type Db, type HostCalendar } from './booking-api.ts'
 import type { EventTypeRow } from './core/rows.ts'
 import type { HostData } from './core/scheduling.ts'
 import { jsonEndpoint } from './http.ts'
@@ -167,5 +167,64 @@ describe('HTTP layer', () => {
     expect(logs[0]).toMatchObject({ fn: 'book', status: 200 })
     expect(text).not.toContain('rahul')
     expect(text).not.toContain(body.token)
+  })
+})
+
+describe('with the host\'s Google Calendar', () => {
+  function fakeCalendar(opts: { busy?: { start: string; end: string }[]; down?: boolean } = {}) {
+    const calls: string[] = []
+    const cal: HostCalendar = {
+      busy: async () => { calls.push('busy'); if (opts.down) throw new Error('google down'); return (opts.busy ?? []).map((b) => ({ start: new Date(b.start), end: new Date(b.end) })) },
+      create: async (e) => { calls.push(`create ${e.requestId} ${e.guestEmail}`); if (opts.down) throw new Error('google down'); return { id: 'evt1', meetUrl: 'https://meet.google.com/abc-defg-hij' } },
+      move: async (id) => { calls.push(`move ${id}`) },
+      cancel: async (id) => { calls.push(`cancel ${id}`) },
+    }
+    const calendars: Calendars = { forHost: async () => cal }
+    return { calendars, calls }
+  }
+  const logs: Record<string, unknown>[] = []
+  const log = (l: Record<string, unknown>) => logs.push(l)
+
+  it('free times hide the host\'s real busy blocks', async () => {
+    const { db } = memoryDb()
+    const { calendars } = fakeCalendar({ busy: [{ start: '2027-01-04T04:30:00Z', end: '2027-01-04T05:30:00Z' }] }) // 10:00-11:00 IST
+    const r = await slots(week, db, clock, calendars)
+    expect(r.slots.slice(0, 2).map(ist)).toEqual(['11:00', '11:30'])
+  })
+  it('booking re-checks Google, creates the event with a Meet link, and saves it', async () => {
+    const { db, rows } = memoryDb()
+    const { calendars, calls } = fakeCalendar()
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, calendars)
+    expect(r.meetUrl).toBe('https://meet.google.com/abc-defg-hij')
+    expect(calls).toEqual(['busy', `create ${r.id} rahul@example.com`])
+    expect(rows[0]).toMatchObject({ google_event_id: 'evt1', meet_url: 'https://meet.google.com/abc-defg-hij' })
+  })
+  it('a time that became busy in Google is refused', async () => {
+    const { db } = memoryDb()
+    const { calendars } = fakeCalendar({ busy: [{ start: '2027-01-04T04:30:00Z', end: '2027-01-04T05:00:00Z' }] })
+    expect(await code(book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, calendars))).toMatch(/AVA-300[15]/)
+  })
+  it('Google down never blocks: times still show, booking still succeeds (no event), and it is logged', async () => {
+    const { db, rows } = memoryDb()
+    const { calendars } = fakeCalendar({ down: true })
+    logs.length = 0
+    expect((await slots(week, db, clock, calendars, log)).slots.length).toBeGreaterThan(0)
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, calendars, log)
+    expect(r.meetUrl).toBeNull()
+    expect(rows).toHaveLength(1)
+    expect(logs.map((l) => l.calendar)).toEqual(['busy', 'busy', 'create'])
+    expect(JSON.stringify(logs)).not.toContain('rahul')
+  })
+  it('reschedule moves the Google event (its own busy block does not count); cancel removes it', async () => {
+    const { db } = memoryDb()
+    const { calendars, calls } = fakeCalendar({ busy: [{ start: '2027-01-04T04:30:00Z', end: '2027-01-04T05:00:00Z' }] }) // its own event
+    const { calendars: atBooking } = fakeCalendar()
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, atBooking)
+    const moved = await manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-04T04:30:00Z' }, db, clock, calendars).catch((e) => e)
+    expect(moved.code ?? 'ok').toBe('ok') // same slot again is allowed: its own block is ignored
+    await manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-04T05:30:00Z' }, db, clock, calendars)
+    await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock, calendars)
+    expect(calls.filter((c) => !c.startsWith('busy'))).toEqual(['move evt1', 'move evt1', 'cancel evt1'])
+    expect((await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).meetUrl).toBe('https://meet.google.com/abc-defg-hij')
   })
 })
