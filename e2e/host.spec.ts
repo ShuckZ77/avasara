@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('a host signs in, sets up their link, and a guest can book it', async ({ page }) => {
   const errors: string[] = []

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('a guest books; the host sees it on Home and in Bookings, cancels it, and the time is free again', async ({ page }) => {
   // Host sets up.

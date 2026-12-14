@@ -12,6 +12,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}/avasara/`,
     // Installed Google Chrome (present locally and on GitHub's ubuntu runners), so no browser download.
     channel: 'chrome',
+    // Same zone locally and on CI (GitHub runners are UTC); the clock is pinned in e2e/fixtures.ts.
+    timezoneId: 'Asia/Kolkata',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

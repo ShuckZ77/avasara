@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('guest reschedules and cancels via the private link; a tampered link is refused', async ({ page }) => {
   const errors: string[] = []
@@ -23,7 +23,7 @@ test('guest reschedules and cancels via the private link; a tampered link is ref
   await page.getByRole('button', { name: 'Reschedule' }).click()
   await expect(page.getByRole('heading', { name: 'Pick a new time' })).toBeVisible()
   const times = page.getByRole('group', { name: /times$/ }).getByRole('button')
-  await times.nth(1).click()
+  await times.first().click() // the current time is never listed, so any listed time is a real move
   await page.getByRole('button', { name: /^Move to/ }).click()
   await expect(page.getByRole('status')).toContainText('Your booking is moved')
 

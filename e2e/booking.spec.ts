@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 
 /** Fail any test whose page logs an error. */
 function watchErrors(page: Page) {

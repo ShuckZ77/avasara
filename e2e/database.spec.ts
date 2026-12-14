@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('two tabs book the same time: one wins, the other is told; data is stored safely', async ({ context, isMobile }) => {
   test.skip(isMobile, 'one run is enough; desktop only')

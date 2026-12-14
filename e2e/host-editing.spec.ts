@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, NOW, test, type Page } from './fixtures'
 
 async function setUpHost(page: Page, handle: string) {
   await page.goto('#/login')
@@ -31,7 +31,7 @@ test('host edits meetings, hours, days off and profile; changes show on the book
 
   // Hours: add a day off.
   await menu.getByRole('link', { name: 'Hours' }).click()
-  const future = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
+  const future = new Date(NOW.getTime() + 10 * 86_400_000).toISOString().slice(0, 10)
   await page.getByLabel('Date').fill(future)
   await page.getByRole('button', { name: 'Add day off' }).click()
   await expect(page.getByRole('list', { name: 'Upcoming days off' }).getByRole('listitem')).toHaveCount(1)

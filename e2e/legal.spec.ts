@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('privacy and terms pages exist and are linked from the footer and sign-in', async ({ page }) => {
   await page.goto('#/')
