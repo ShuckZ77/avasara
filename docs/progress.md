@@ -2,7 +2,7 @@
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
 - Last task (14 Dec): Google sign-in button (no supabase.co hop); Google Calendar + Meet (busy times, events, invites, reschedule/cancel sync incl. host cancel); Google Sheets mirror (15 snake_case columns, Booking ID first, reconnect finds the tagged sheet); Cloudflare main site (bookavasara.pages.dev), GitHub Pages forwards; mobile pass; rotating Marvel x The Boys demo cast + placeholders (swap before launch)
-- State: 212 unit + 24/4 e2e green; migrations 0001-0007 applied; functions deploy from CI; health check every 6 h
+- State: 216 unit + 24/4 e2e green; delight copy in lib/fun.ts (never on real guest pages); migrations 0001-0007 applied; functions deploy from CI; health check every 6 h
 - Next (resume): owner's live test (Calendar On, Turn on bookings sheet, test booking -> event + invite + row, cancel); 15 Dec: Branding "I have fixed the issues" -> Proceed (24 h after Search Console); then Calendar verification pack (justification + video script); bot check + rate limit; speed options A/B (roadmap 2c)
 - Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
