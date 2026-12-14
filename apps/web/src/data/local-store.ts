@@ -13,6 +13,7 @@ import {
 } from './rows'
 import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, ProfileInput, SetupInput } from './store'
 import { SEED_HOST_ID, seedBusy, seedPriya } from './seed'
+import { PRIYA } from '@/lib/sample-host'
 
 export const DB_KEY = JSON_KEY
 export const SESSION_KEY = 'avasara-session'
@@ -45,6 +46,9 @@ export class LocalStore implements DataStore {
     this.ready ??= this.backend.write((t) => {
       if (this.backend.kind === 'indexeddb' || !t.profiles.length) this.importLegacyJson(t)
       if (!t.profiles.some((p) => p.id === SEED_HOST_ID)) this.seed(t)
+      // The demo host's name and headline rotate per page load (lib/personas.ts).
+      const demo = t.profiles.find((p) => p.id === SEED_HOST_ID)
+      if (demo) { demo.name = PRIYA.name; demo.headline = PRIYA.headline }
       this.importLegacyDemoBookings(t)
     }).then(() => undefined)
     return this.ready

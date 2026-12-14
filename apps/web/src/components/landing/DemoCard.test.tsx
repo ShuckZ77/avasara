@@ -45,7 +45,7 @@ describe('DemoCard', () => {
   it("shows the host's time too when the guest is in another zone", () => {
     render(<DemoCard now={NOW} timeZone="America/New_York" />)
     fireEvent.click(screen.getByRole('button', { name: /Next available/ }))
-    expect(screen.getByText(/for Priya in India/)).toBeInTheDocument()
+    expect(screen.getByText(/for Tony in India/)).toBeInTheDocument()
     expect(screen.getByText(/Eastern Standard Time/)).toBeInTheDocument()
   })
 

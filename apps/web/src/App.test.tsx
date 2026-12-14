@@ -24,7 +24,7 @@ describe('App routes', () => {
 
   it('shows the sample host booking page', async () => {
     renderAt('/u/priya')
-    expect(await screen.findByText('Priya Sharma')).toBeInTheDocument()
+    expect(await screen.findByText('Tony Stark')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'What would you like to book?' })).toBeInTheDocument()
   })
 

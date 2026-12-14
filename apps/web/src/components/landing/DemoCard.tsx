@@ -9,6 +9,7 @@ import { SlotPicker } from '@/components/booking/SlotPicker'
 import { detectTimeZone, noonOf, timeFormatter, zoneLongName } from '@/lib/format'
 import { PRIYA, availability } from '@/lib/sample-host'
 import { track } from '@/lib/analytics'
+import { DEMO_HOST } from '@/lib/personas'
 
 /**
  * Interactive preview of the guest booking flow on the landing page.
@@ -152,7 +153,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
       <p className="mt-3 text-[12.5px] text-muted-foreground">
         Times in <span className="text-ink">{zone}</span>
         {!sameZone && pick && (
-          <> · That's {fmtHostTime.format(pick)} for Priya in {HOST.place}</>
+          <> · That's {fmtHostTime.format(pick)} for {DEMO_HOST.short} in {HOST.place}</>
         )}
       </p>
 
@@ -184,7 +185,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
             <h3 ref={doneHeading} tabIndex={-1} className="text-2xl outline-none">You're booked</h3>
             <p className="mt-1.5 text-ink">{day.long} · {fmtTime.format(pick)}</p>
             <p className="mt-1 mb-5 text-sm text-muted-foreground">
-              with Priya Sharma{!sameZone && <> ({fmtHostTime.format(pick)} her time)</>}. An invite is on its way.
+              with {DEMO_HOST.name}{!sameZone && <> ({fmtHostTime.format(pick)} their time)</>}. An invite is on its way.
             </p>
             <Button variant="outline" onClick={again}>
               Book another time

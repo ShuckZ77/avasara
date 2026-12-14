@@ -35,7 +35,13 @@ export function GoogleSignInButton({ clientId, onCredential, onUnavailable }: {
           type: 'standard', theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'pill',
           text: 'continue_with', logo_alignment: 'center', width: Math.min(400, box.current.clientWidth || 320),
         })
-        setReady(true)
+        // Google first shows "Continue with Google", then personalises it ("Continue as <name>") about a second
+        // later; there is no option to turn that off. Keep our placeholder until it has settled, then fade in once.
+        const frame = box.current.querySelector('iframe')
+        const settle = () => window.setTimeout(() => { if (alive) setReady(true) }, 900)
+        if (frame) frame.addEventListener('load', settle, { once: true })
+        else settle()
+        window.setTimeout(() => { if (alive) setReady(true) }, 3500) // never hide it for long
       } catch {
         if (alive) latest.current.onUnavailable()
       }
@@ -50,7 +56,7 @@ export function GoogleSignInButton({ clientId, onCredential, onUnavailable }: {
       {/* Google's button is an embedded frame with a light colour scheme. If its container is dark, browsers paint the
           frame's background white (a box behind the button in dark mode). Matching the scheme keeps it transparent.
           https://developer.mozilla.org/docs/Web/CSS/color-scheme */}
-      <div ref={box} className="flex justify-center [color-scheme:light]" aria-label="Continue with Google" />
+      <div ref={box} className={`flex justify-center [color-scheme:light] transition-opacity duration-300 ${ready ? 'opacity-100' : 'opacity-0'}`} aria-label="Continue with Google" />
     </div>
   )
 }

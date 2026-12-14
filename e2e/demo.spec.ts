@@ -15,7 +15,7 @@ test('the demo page books, and its private link stays under /demo', async ({ pag
   await expect(page).toHaveURL(/#\/demo\/b\/[0-9a-f-]{36}\/[0-9a-f]{32}$/)
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Cancel booking' }).click()
-  await page.getByRole('link', { name: /Book a new time with Priya/ }).click()
+  await page.getByRole('link', { name: /Book a new time with Tony/ }).click()
   await expect(page).toHaveURL(/#\/demo$/)
   // Analytics keep the route pattern, never the private token.
   const events = await page.evaluate(() => localStorage.getItem('avasara-events') ?? '')

@@ -3,6 +3,7 @@
 import { buildSlots } from '@core/slots.ts'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import type { EventRules, TimeRange, WeeklyHours } from '@core/types.ts'
+import { DEMO_HOST, initialsOf } from '@/lib/personas'
 
 export interface SampleEventType {
   slug: string
@@ -25,9 +26,10 @@ export interface SampleHost {
 
 export const PRIYA: SampleHost = {
   handle: 'priya',
-  name: 'Priya Sharma',
-  initials: 'PS',
-  headline: 'Career coach · Bengaluru',
+  // Display name and headline rotate per page load (lib/personas.ts); the link name stays 'priya'.
+  name: DEMO_HOST.name,
+  initials: initialsOf(DEMO_HOST.name),
+  headline: DEMO_HOST.headline,
   timeZone: 'Asia/Kolkata',
   place: 'India',
   hours: [1, 2, 3, 4, 5, 6].flatMap((weekday) => [

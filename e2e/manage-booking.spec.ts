@@ -15,7 +15,7 @@ test('guest reschedules and cancels via the private link; a tampered link is ref
   // Open the private manage link from the confirmation.
   await page.getByRole('link', { name: 'Manage booking' }).click()
   await expect(page.getByRole('heading', { name: 'Your booking' })).toBeVisible()
-  await expect(page.getByText('Intro call with Priya Sharma')).toBeVisible()
+  await expect(page.getByText('Intro call with Tony Stark')).toBeVisible()
   const manageUrl = page.url()
   expect(manageUrl).toMatch(/#\/b\/[0-9a-f-]{36}\/[0-9a-f]{32}$/)
 
@@ -31,7 +31,7 @@ test('guest reschedules and cancels via the private link; a tampered link is ref
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Cancel booking' }).click()
   await expect(page.getByRole('heading', { name: 'Booking cancelled' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Book a new time with Priya/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Book a new time with Tony/ })).toBeVisible()
 
   // A tampered token is refused.
   await page.goto(manageUrl.replace(/[0-9a-f]{32}$/, '0'.repeat(32)))

@@ -13,7 +13,7 @@ beforeEach(() => localStorage.clear())
 describe('LocalStore', () => {
   it('seeds the sample host on first use', async () => {
     const host = await store().getPublicHost('Priya')
-    expect(host?.profile.name).toBe('Priya Sharma')
+    expect(host?.profile.name).toBe('Tony Stark')
     expect(host?.eventTypes.map((e) => e.slug)).toEqual(['intro', 'session'])
     expect(localStorage.getItem(DB_KEY)).toContain('demo-priya')
   })
@@ -69,7 +69,7 @@ describe('guest manage-booking link', () => {
     const other = await s.createBooking({ handle: 'priya', eventSlug: 'intro', start: slots[3], guest: { name: 'Asha', email: 'asha@example.com' } })
 
     const b = await s.getGuestBooking(r.id, r.cancelToken)
-    expect(b).toMatchObject({ hostName: 'Priya Sharma', eventTitle: 'Intro call', status: 'confirmed' })
+    expect(b).toMatchObject({ hostName: 'Tony Stark', eventTitle: 'Intro call', status: 'confirmed' })
     await expect(s.getGuestBooking(r.id, 'wrong-token')).rejects.toMatchObject({ code: 'AVA-3006' })
     await expect(s.getGuestBooking(r.id, other.cancelToken)).rejects.toMatchObject({ code: 'AVA-3006' }) // someone else's token
 

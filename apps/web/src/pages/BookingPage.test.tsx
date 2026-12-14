@@ -112,7 +112,7 @@ describe('BookingPage', () => {
     fireEvent.change(await screen.findByLabelText('Search time zones'), { target: { value: 'new york' } })
     fireEvent.click(screen.getByRole('button', { name: /New York/ }))
     expect(await screen.findByText(/Eastern Standard Time/)).toBeInTheDocument()
-    expect(screen.getByText(/Priya is in India/)).toBeInTheDocument()
+    expect(screen.getByText(/Tony is in India/)).toBeInTheDocument()
     expect(localStorage.getItem('avasara-guest-tz')).toBe('America/New_York')
   })
 
