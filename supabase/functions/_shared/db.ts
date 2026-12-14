@@ -3,11 +3,12 @@
 // Keys: https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys
 // Embedded filters: https://supabase.com/docs/reference/javascript/using-filters
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import type { BookingRecord, Calendars, Db } from './booking-api.ts'
+import type { BookingRecord, Calendars, Db, Sheets } from './booking-api.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
-import { accessToken, busy, cancelEvent, createEvent, GoogleRevoked, moveEvent, type GoogleDeps } from './google.ts'
+import { accessToken, busy, CALENDAR_SCOPES, cancelEvent, createEvent, GoogleRevoked, moveEvent, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
+import { sheetRow } from './sheet-row.ts'
 import type { HostData } from './core/scheduling.ts'
 
 /** New secret key (SUPABASE_SECRET_KEYS JSON, "default") first; the legacy service_role key as a fallback. */
@@ -76,20 +77,43 @@ export function calendars(): Calendars {
   return {
     async forHost(hostId) {
       if (!googleCfg || !keyP) return null
-      const { data } = await sb.from('google_tokens').select('enc_refresh,status').eq('host_id', hostId).maybeSingle()
-      if (!data || data.status !== 'ok') return null
-      let at: string
-      try {
-        at = await accessToken(googleCfg, await decrypt(await keyP, data.enc_refresh))
-      } catch (e) {
-        if (e instanceof GoogleRevoked) await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId)
-        throw e
-      }
+      const g = await googleFor(hostId, CALENDAR_SCOPES)
+      if (!g) return null
+      const at = g.at
       return {
         busy: (from, to) => busy(googleCfg, at, from, to),
         create: (e) => createEvent(googleCfg, at, e),
         move: (id, start, end) => moveEvent(googleCfg, at, id, start, end),
         cancel: (id) => cancelEvent(googleCfg, at, id),
+      }
+    },
+  }
+}
+
+/** A short-lived access token for a host whose Google connection is healthy and includes `scopes`.
+ *  A removed grant marks the connection 'broken' (Home asks to reconnect). */
+async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string; sheetId: string | null } | null> {
+  if (!googleCfg || !keyP) return null
+  const { data } = await sb.from('google_tokens').select('enc_refresh,status,scopes,sheet_id').eq('host_id', hostId).maybeSingle()
+  if (!data || data.status !== 'ok' || !scopes.every((s) => String(data.scopes).includes(s))) return null
+  try {
+    return { at: await accessToken(googleCfg, await decrypt(await keyP, data.enc_refresh)), sheetId: data.sheet_id }
+  } catch (e) {
+    if (e instanceof GoogleRevoked) await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId)
+    throw e
+  }
+}
+
+/** The host's "Avasara bookings" sheet, when turned on. */
+export function sheets(): Sheets {
+  return {
+    async forHost(hostId) {
+      const g = await googleFor(hostId, [SHEET_SCOPE])
+      if (!g?.sheetId) return null
+      const sheetId = g.sheetId
+      return {
+        upsert: (b) => upsertSheetRow(googleCfg!, g.at, sheetId, sheetRow(b)),
+        setStatus: (id, status) => setSheetStatus(googleCfg!, g.at, sheetId, id, status),
       }
     },
   }
@@ -120,6 +144,23 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
       if (error) throw error
     },
     decrypt: (value) => decrypt(key, value),
+    async getSheetId(hostId) {
+      const { data } = await sb.from('google_tokens').select('sheet_id').eq('host_id', hostId).maybeSingle()
+      return data?.sheet_id ?? null
+    },
+    async saveSheetId(hostId, sheetId) {
+      const { error } = await sb.from('google_tokens').update({ sheet_id: sheetId, updated_at: new Date().toISOString() }).eq('host_id', hostId)
+      if (error) throw error
+    },
+    async bookingsForSheet(hostId) {
+      const { data: p } = await sb.from('profiles').select('time_zone').eq('id', hostId).maybeSingle()
+      const { data } = await sb.from('bookings').select(`${BOOKING},event_types(title)`).eq('host_id', hostId).order('start_utc')
+      // deno-lint-ignore no-explicit-any
+      return (data ?? []).map((b: any) => ({
+        id: b.id, status: b.status, start: b.start_utc, end: b.end_utc, timeZone: p?.time_zone ?? 'UTC', meeting: b.event_types?.title ?? '',
+        guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone, notes: b.notes, meetUrl: b.meet_url, createdAt: b.created_at,
+      }))
+    },
   }
 }
 
@@ -133,6 +174,7 @@ export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps {
     bookingById: (id) => db.bookingById(id),
     cancelBooking: (id) => db.updateBooking(id, { status: 'cancelled' }),
     calendars: cals,
+    sheets: sheets(),
     log,
   }
 }

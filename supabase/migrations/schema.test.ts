@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -322,5 +322,17 @@ describe.each([
     await expect(as('service_role', null, `update public.bookings set meet_url = 'https://evil.example.com' where host_id = $1`, [A])).rejects.toThrow(/check/)
     const seen = await as<{ meet_url: string }>('authenticated', A, `select meet_url from public.bookings where meet_url is not null limit 1`)
     expect(seen.rows[0]?.meet_url).toBe('https://meet.google.com/abc-defg-hij')
+  })
+
+  it('Google status: which features are on (calendar by scopes, sheet by id), only for the host themself', async () => {
+    await db.query(`insert into public.google_tokens (host_id, enc_refresh, scopes, google_email, sheet_id) values ($1, 'ENC', $2, 'a@gmail.com', $3)`,
+      [A, 'openid https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/drive.file', '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'])
+    const mine = await as<Record<string, unknown>>('authenticated', A, `select * from public.my_google_status()`)
+    expect(mine.rows[0]).toMatchObject({ connected: true, calendar: true, sheet_id: '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789' })
+    const other = await as<Record<string, unknown>>('authenticated', B, `select * from public.my_google_status()`)
+    expect(other.rows[0]).toMatchObject({ connected: false, calendar: false, sheet_id: null })
+    await expect(as('anon', null, `select * from public.my_google_status()`)).rejects.toThrow(/permission denied/)
+    await expect(db.query(`update public.google_tokens set sheet_id = 'bad id!' where host_id = $1`, [A])).rejects.toThrow(/check/)
+    await db.query(`delete from public.google_tokens`)
   })
 })

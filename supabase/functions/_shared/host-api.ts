@@ -1,13 +1,14 @@
 // Host actions that also touch Google: cancelling a booking removes its calendar event, and Google tells the guest.
 // Called with the host's own Supabase session token; the booking must belong to that host.
 import { AvasaraError } from './core/model.ts'
-import type { BookingRecord, Calendars } from './booking-api.ts'
+import type { BookingRecord, Calendars, Sheets } from './booking-api.ts'
 
 export interface HostDeps {
   userFromJwt(jwt: string): Promise<string | null>
   bookingById(id: string): Promise<BookingRecord | null>
   cancelBooking(id: string): Promise<void>
   calendars: Calendars
+  sheets?: Sheets
   log: (line: Record<string, unknown>) => void
 }
 
@@ -32,6 +33,12 @@ export async function hostActions(input: unknown, authHeader: string | null, dep
     } catch (e) {
       deps.log({ calendar: 'cancel', failed: e instanceof Error ? e.name : 'error' }) // the booking is cancelled either way
     }
+  }
+  try {
+    const sheet = await deps.sheets?.forHost(hostId)
+    if (sheet) await sheet.setStatus(b.id, 'cancelled')
+  } catch (e) {
+    deps.log({ calendar: 'sheet', failed: e instanceof Error ? e.name : 'error' })
   }
   return { ok: true }
 }

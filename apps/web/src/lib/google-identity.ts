@@ -25,13 +25,16 @@ export const CALENDAR_SCOPES = 'https://www.googleapis.com/auth/calendar.freebus
 
 /** Google's consent popup for calendar access; resolves with a one-time code for our server (never a token).
  *  https://developers.google.com/identity/oauth2/web/guides/use-code-model */
-export async function requestCalendarCode(clientId: string): Promise<string> {
+/** Only files Avasara creates in the host's Drive (non-sensitive). */
+export const SHEET_SCOPES = 'https://www.googleapis.com/auth/drive.file'
+
+export async function requestCalendarCode(clientId: string, scope: string = CALENDAR_SCOPES): Promise<string> {
   await loadGoogleIdentity()
   const oauth2 = window.google?.accounts?.oauth2
   if (!oauth2) throw new Error('Google sign-in unavailable')
   return new Promise<string>((resolve, reject) => {
     oauth2.initCodeClient({
-      client_id: clientId, scope: CALENDAR_SCOPES, ux_mode: 'popup',
+      client_id: clientId, scope, ux_mode: 'popup', // include_granted_scopes (default true) keeps earlier permissions
       callback: (r) => (r.code ? resolve(r.code) : reject(new Error(r.error ?? 'no code'))),
       error_callback: (e) => reject(new Error(e.type)), // popup_closed, popup_failed_to_open
     }).requestCode()

@@ -7,6 +7,7 @@ import { AvasaraError } from './core/model.ts'
 import type { BookingRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
+import type { SheetBooking } from './sheet-row.ts'
 
 /** A stored booking, as the server reads it. */
 export type BookingRecord = BookingRow & { meet_url: string | null }
@@ -21,6 +22,11 @@ export interface HostCalendar {
 /** Null when the host hasn't connected Google (or must reconnect): booking then works without the calendar. */
 export interface Calendars { forHost(hostId: string): Promise<HostCalendar | null> }
 const noCalendars: Calendars = { forHost: async () => null }
+
+/** The host's "Avasara bookings" sheet, when they turned it on. */
+export interface SheetSink { upsert(b: SheetBooking): Promise<void>; setStatus(bookingId: string, status: string): Promise<void> }
+export interface Sheets { forHost(hostId: string): Promise<SheetSink | null> }
+const noSheets: Sheets = { forHost: async () => null }
 type Log = (line: Record<string, unknown>) => void
 const noLog: Log = () => {}
 
@@ -122,7 +128,7 @@ export async function slots(input: unknown, db: Db, clock: Clock, calendars: Cal
 }
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source? } -> receipt with the private token. */
-export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null }> {
+export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -168,11 +174,19 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
       await soft('save-event', log, () => db.updateBooking(id, { google_event_id: created.id, meet_url: created.meetUrl }), undefined)
     }
   }
+  // The host's sheet mirror (if on): one row per booking.
+  const sheet = await soft('sheet-connect', log, () => sheets.forHost(ctx.profile.id), null)
+  if (sheet) {
+    await soft('sheet', log, () => sheet.upsert({
+      id, status: 'confirmed', start: start.toISOString(), end: check.end.toISOString(), timeZone: ctx.profile.timeZone, meeting: ctx.eventType.title,
+      guestName: name, guestEmail: email, guestPhone: phone ?? null, notes: notes || null, meetUrl, createdAt: now.toISOString(),
+    }), undefined)
+  }
   return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl }
 }
 
 /** POST manage { action: get | cancel | reschedule, id, token, start? } -> the guest's view of the booking. */
-export async function manage(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog): Promise<GuestView> {
+export async function manage(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets): Promise<GuestView> {
   const b = asBody(input)
   const action = str(b, 'action', /^(get|cancel|reschedule)$/, { max: 12 })!
   const id = str(b, 'id', UUID, { max: 36 })!
@@ -211,6 +225,14 @@ export async function manage(input: unknown, db: Db, clock: Clock, calendars: Ca
     }
     row = { ...row, start_utc: start.toISOString(), end_utc: check.end.toISOString() }
     if (cal && eventId) await soft('move', log, () => cal.move(eventId, start, check.end), undefined)
+  }
+
+  if (action !== 'get') {
+    const sheet = await soft('sheet-connect', log, () => sheets.forHost(host.profile.id), null)
+    if (sheet) await soft('sheet', log, () => sheet.upsert({
+      id, status: row.status, start: row.start_utc, end: row.end_utc, timeZone: host.profile.time_zone, meeting: erow.title,
+      guestName: row.guest_name, guestEmail: row.guest_email, guestPhone: row.guest_phone, notes: row.notes, meetUrl: row.meet_url, createdAt: row.created_at,
+    }), undefined)
   }
 
   return {

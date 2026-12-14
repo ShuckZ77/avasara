@@ -3,7 +3,8 @@
 // client secret (server only), check the granted scopes, encrypt the refresh token and store it (service role).
 import { AvasaraError } from './core/model.ts'
 import { encrypt } from './crypto.ts'
-import { CALENDAR_SCOPES, exchangeCode, revoke, type GoogleDeps } from './google.ts'
+import { appendSheetRows, CALENDAR_SCOPES, createSheet, exchangeCode, revoke, SHEET_SCOPE, type GoogleDeps } from './google.ts'
+import { sheetRow, type SheetBooking } from './sheet-row.ts'
 
 export interface ConnectDeps {
   google: GoogleDeps
@@ -14,7 +15,15 @@ export interface ConnectDeps {
   loadToken(hostId: string): Promise<string | null>
   deleteToken(hostId: string): Promise<void>
   decrypt(value: string): Promise<string>
+  getSheetId(hostId: string): Promise<string | null>
+  saveSheetId(hostId: string, sheetId: string | null): Promise<void>
+  /** All of the host's bookings, for the one-time copy into a new sheet. */
+  bookingsForSheet(hostId: string): Promise<SheetBooking[]>
 }
+
+export interface GoogleStatusReply { connected: boolean; email?: string | null; calendar: boolean; sheetId: string | null }
+const FEATURES = { calendar: CALENDAR_SCOPES, sheet: [SHEET_SCOPE] } as const
+type Feature = keyof typeof FEATURES
 
 const MESSAGES: Record<string, string> = {
   'AVA-1001': 'Please sign in again.',
@@ -29,8 +38,9 @@ async function hostFrom(authHeader: string | null, deps: ConnectDeps): Promise<s
   return (jwt && (await deps.userFromJwt(jwt))) || fail('AVA-1001')
 }
 
-/** POST google-calendar { action: 'connect', code } | { action: 'disconnect' } (with the host's session token). */
-export async function googleCalendar(input: unknown, authHeader: string | null, deps: ConnectDeps): Promise<{ connected: boolean; email?: string | null }> {
+/** POST google-calendar { action: 'connect', code, features?: ['calendar' | 'sheet'] } | { action: 'sheet-off' } | { action: 'disconnect' }
+ *  (with the host's session token). One Google connection per host covers the features they turned on. */
+export async function googleCalendar(input: unknown, authHeader: string | null, deps: ConnectDeps): Promise<GoogleStatusReply> {
   const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   const hostId = await hostFrom(authHeader, deps)
 
@@ -41,14 +51,33 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
       try { await revoke(deps.google, await deps.decrypt(enc)) } catch { /* already gone at Google */ }
       await deps.deleteToken(hostId)
     }
-    return { connected: false }
+    return { connected: false, calendar: false, sheetId: null }
   }
 
+  if (body.action === 'sheet-off') {
+    await deps.saveSheetId(hostId, null) // stop updating; the sheet itself stays in the host's Drive
+    return { connected: true, calendar: true, sheetId: null }
+  }
+
+  const features = (Array.isArray(body.features) && body.features.length ? body.features : ['calendar']) as Feature[]
+  if (!features.every((f) => f in FEATURES)) return fail('AVA-2005')
   if (body.action !== 'connect' || typeof body.code !== 'string' || body.code.length < 10 || body.code.length > 512) return fail('AVA-2005')
   const t = await exchangeCode(deps.google, body.code)
-  if (!CALENDAR_SCOPES.every((s) => t.scopes.includes(s))) return fail('AVA-1004') // a box was unticked
-  // Google returns a refresh token only on first consent; the popup asks again when needed.
-  if (!t.refreshToken) return fail('AVA-1002')
-  await deps.saveToken({ host_id: hostId, enc_refresh: await encrypt(deps.key, t.refreshToken), scopes: t.scopes.join(' '), google_email: t.email })
-  return { connected: true, email: t.email }
+  const needed = features.flatMap((f) => FEATURES[f])
+  if (!needed.every((s) => t.scopes.includes(s))) return fail('AVA-1004') // a box was unticked
+  // Google returns a refresh token on first consent; when a feature is added later it may not. The stored one then
+  // covers the newly granted scopes too (incremental authorisation), so keep it.
+  const existing = await deps.loadToken(hostId)
+  const enc = t.refreshToken ? await encrypt(deps.key, t.refreshToken) : existing
+  if (!enc) return fail('AVA-1002')
+  await deps.saveToken({ host_id: hostId, enc_refresh: enc, scopes: t.scopes.join(' '), google_email: t.email })
+
+  let sheetId = await deps.getSheetId(hostId)
+  if (features.includes('sheet') && !sheetId) {
+    const sheet = await createSheet(deps.google, t.accessToken)
+    await appendSheetRows(deps.google, t.accessToken, sheet.id, (await deps.bookingsForSheet(hostId)).map(sheetRow))
+    await deps.saveSheetId(hostId, sheet.id)
+    sheetId = sheet.id
+  }
+  return { connected: true, email: t.email, calendar: CALENDAR_SCOPES.every((s) => t.scopes.includes(s)), sheetId }
 }

@@ -22,7 +22,7 @@ const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,inter
 /** One request for the whole host account (embedded via the foreign keys to profiles). */
 const ACCOUNT_QUERY = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)`
 
-export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string }
+export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string; calendar: boolean; sheetId?: string }
 type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: string }
 type AccountRow = ProfileRow & { event_types: EventTypeRow[]; availability_weekly: WeeklyRow[]; availability_overrides: OverrideRow[] }
 interface PgError { code?: string; message?: string; status?: number }
@@ -210,15 +210,23 @@ export class SupabaseStore implements DataStore {
   /** Connected or not, healthy or not, which Google account. Never the token (the server keeps it encrypted). */
   async calendarStatus(): Promise<CalendarStatus> {
     await this.requireUser()
-    const rows = await this.run((await this.client()).rpc('my_calendar_status')) as { connected: boolean; status: string | null; google_email: string | null }[]
+    const rows = await this.run((await this.client()).rpc('my_google_status')) as { connected: boolean; status: string | null; google_email: string | null; calendar: boolean; sheet_id: string | null }[]
     const r = rows?.[0]
-    return r?.connected ? { connected: true, healthy: r.status === 'ok', email: r.google_email ?? undefined } : { connected: false, healthy: false }
+    return r?.connected
+      ? { connected: true, healthy: r.status === 'ok', email: r.google_email ?? undefined, calendar: r.calendar, sheetId: r.sheet_id ?? undefined }
+      : { connected: false, healthy: false, calendar: false }
   }
 
-  /** Hand Google's one-time code to our server with this host's own session (the server exchanges and encrypts it). */
-  async connectCalendar(code: string): Promise<CalendarStatus> {
-    const r = await this.hostFn<{ connected: boolean; email?: string | null }>('google-calendar', { action: 'connect', code })
-    return { connected: r.connected, healthy: r.connected, email: r.email ?? undefined }
+  /** Hand Google's one-time code to our server with this host's own session (the server exchanges and encrypts it).
+   *  `features`: what the host just turned on; the sheet is created (with past bookings) on first use. */
+  async connectCalendar(code: string, features: ('calendar' | 'sheet')[] = ['calendar']): Promise<CalendarStatus> {
+    const r = await this.hostFn<{ connected: boolean; email?: string | null; calendar: boolean; sheetId: string | null }>('google-calendar', { action: 'connect', code, features })
+    return { connected: r.connected, healthy: r.connected, email: r.email ?? undefined, calendar: r.calendar, sheetId: r.sheetId ?? undefined }
+  }
+
+  /** Stop updating the sheet (it stays in the host's Drive). */
+  async sheetOff(): Promise<void> {
+    await this.hostFn('google-calendar', { action: 'sheet-off' })
   }
 
   async disconnectCalendar(): Promise<void> {

@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react'
-import { CalendarCheck2, CalendarX2 } from 'lucide-react'
+import { CalendarCheck2, CalendarX2, ExternalLink, Sheet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { GoogleG } from '@/components/brand/GoogleG'
 import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
 import type { CalendarStatus, SupabaseStore } from '@/data/supabase-store'
-import { requestCalendarCode } from '@/lib/google-identity'
+import { CALENDAR_SCOPES, requestCalendarCode, SHEET_SCOPES } from '@/lib/google-identity'
 
-/** Home: connect the host's Google Calendar (busy times, events with Meet, invites). Cloud mode only. */
+const googleBtn = 'flex h-11 items-center gap-3 rounded-full border border-[#747775] bg-white px-5 text-[15px] font-medium text-[#1F1F1F] transition-[background-color,box-shadow] hover:bg-[#F8F8F8] hover:shadow-sm disabled:opacity-60 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]'
+
+/** Home: the host's Google features. Calendar (busy times, events with Meet, invites) and the bookings sheet. */
 export function CalendarCard() {
   const store = getStore()
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
   const cloud = store.kind === 'supabase' && !!clientId
   const [status, setStatus] = useState<CalendarStatus | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'' | 'calendar' | 'sheet' | 'off'>('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -23,58 +25,88 @@ export function CalendarCard() {
     return () => { alive = false }
   }, [cloud, store])
 
-  async function connect() {
-    setBusy(true); setError('')
+  async function connect(feature: 'calendar' | 'sheet') {
+    setBusy(feature); setError('')
     try {
-      const code = await requestCalendarCode(clientId!)
-      setStatus(await (store as SupabaseStore).connectCalendar(code))
+      const code = await requestCalendarCode(clientId!, feature === 'calendar' ? CALENDAR_SCOPES : SHEET_SCOPES)
+      setStatus(await (store as SupabaseStore).connectCalendar(code, [feature]))
     } catch (e) {
       const m = e instanceof Error ? e.message : ''
       if (m !== 'popup_closed') setError(m === 'popup_failed_to_open' ? 'Your browser blocked the Google window. Allow pop-ups for this site and try again.' : messageOf(e))
-    } finally { setBusy(false) }
+    } finally { setBusy('') }
   }
-  async function disconnect() {
-    if (!window.confirm('Disconnect Google Calendar? New bookings will no longer check your calendar or add events.')) return
-    setBusy(true); setError('')
-    try { await (store as SupabaseStore).disconnectCalendar(); setStatus({ connected: false, healthy: false }) } catch (e) { setError(messageOf(e)) } finally { setBusy(false) }
+  async function run(kind: 'off', f: () => Promise<void>, next: CalendarStatus) {
+    setBusy(kind); setError('')
+    try { await f(); setStatus(next) } catch (e) { setError(messageOf(e)) } finally { setBusy('') }
   }
 
   if (!cloud) {
     return (
       <section aria-labelledby="h-cal" className="mt-6 rounded-2xl border border-line bg-surface p-5">
-        <h2 id="h-cal" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><CalendarCheck2 className="size-4 text-accent-ink" aria-hidden="true" />Google Calendar</h2>
-        <p className="mt-2 text-sm text-muted-foreground">In the real app you connect Google Calendar here: your busy times stay hidden from guests, and every booking lands in your calendar with a Meet link.</p>
+        <h2 id="h-cal" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><CalendarCheck2 className="size-4 text-accent-ink" aria-hidden="true" />Google</h2>
+        <p className="mt-2 text-sm text-muted-foreground">In the real app you connect Google here: your busy times stay hidden from guests, each booking lands in your calendar with a Meet link, and a bookings sheet in your Drive stays up to date.</p>
       </section>
     )
   }
 
-  const needsReconnect = status?.connected && !status.healthy
+  const needsReconnect = !!status?.connected && !status.healthy
+  const calendarOn = !!status?.connected && status.healthy && status.calendar
+  const sheetOn = !!status?.connected && status.healthy && !!status.sheetId
   return (
     <section aria-labelledby="h-cal" className="mt-6 rounded-2xl border border-line bg-surface p-5">
       <h2 id="h-cal" className="flex items-center gap-2 font-sans text-[16px] font-semibold">
         {needsReconnect ? <CalendarX2 className="size-4 text-danger" aria-hidden="true" /> : <CalendarCheck2 className="size-4 text-accent-ink" aria-hidden="true" />}
-        Google Calendar
+        Google{status?.email ? <span className="truncate text-[13px] font-normal text-muted-foreground">· {status.email}</span> : null}
       </h2>
       {status === null && !error ? (
-        <div aria-busy="true" className="loading-in mt-3 h-10 rounded-xl bg-muted/60" />
-      ) : status?.connected && status.healthy ? (
-        <>
-          <p className="mt-2 text-sm">Connected{status.email ? <> as <span className="font-medium">{status.email}</span></> : null}. Guests only see times you are free, and each booking is added to your calendar with a Meet link.</p>
-          <Button variant="ghost" className="mt-3 -ml-3" onClick={disconnect} disabled={busy}>Disconnect</Button>
-        </>
+        <div aria-busy="true" className="loading-in mt-3 h-24 rounded-xl bg-muted/60" />
       ) : (
-        <>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {needsReconnect
-              ? 'Google access was removed or expired. Reconnect so bookings check your calendar again.'
-              : 'Connect so guests only see times you are free, and each booking lands in your calendar with a Meet link and an invite to the guest.'}
-          </p>
-          <p className="mt-2 text-[13px] text-muted-foreground">Avasara sees only when you are busy (never titles or details) and manages the events it creates.</p>
-          <button type="button" onClick={connect} disabled={busy}
-            className="mt-4 flex h-11 items-center gap-3 rounded-full border border-[#747775] bg-white px-5 text-[15px] font-medium text-[#1F1F1F] transition-[background-color,box-shadow] hover:bg-[#F8F8F8] hover:shadow-sm disabled:opacity-60 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]">
-            <GoogleG className="size-5" />{busy ? 'Connecting…' : needsReconnect ? 'Reconnect Google Calendar' : 'Connect Google Calendar'}
-          </button>
-        </>
+        <div className="mt-3 grid gap-4">
+          {needsReconnect && <p className="text-sm text-danger">Google access was removed or expired. Reconnect so bookings check your calendar again.</p>}
+
+          <div>
+            <p className="text-[14px] font-medium">Calendar</p>
+            {calendarOn ? (
+              <>
+                <p className="mt-1 text-sm text-muted-foreground">On. Guests only see times you are free, and each booking is added to your calendar with a Meet link.</p>
+                <Button variant="ghost" className="mt-1 -ml-3" disabled={!!busy} onClick={() => {
+                  if (window.confirm('Disconnect Google? Bookings will stop checking your calendar, adding events and updating your sheet.'))
+                    void run('off', () => (store as SupabaseStore).disconnectCalendar(), { connected: false, healthy: false, calendar: false })
+                }}>Disconnect Google</Button>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-muted-foreground">Guests only see times you are free; each booking lands in your calendar with a Meet link and an invite to the guest. Avasara sees only when you are busy, never titles or details.</p>
+                <button type="button" onClick={() => connect('calendar')} disabled={!!busy} className={`mt-3 ${googleBtn}`}>
+                  <GoogleG className="size-5" />{busy === 'calendar' ? 'Connecting…' : needsReconnect ? 'Reconnect Google Calendar' : 'Connect Google Calendar'}
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="border-t border-line pt-4">
+            <p className="flex items-center gap-2 text-[14px] font-medium"><Sheet className="size-4 text-accent-ink" aria-hidden="true" />Bookings sheet</p>
+            {sheetOn ? (
+              <>
+                <p className="mt-1 text-sm text-muted-foreground">On. "Avasara bookings" in your Drive gets a row per booking, updated when guests reschedule or cancel.</p>
+                <div className="mt-1 flex flex-wrap gap-x-4">
+                  <a href={`https://docs.google.com/spreadsheets/d/${status!.sheetId}`} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center gap-1.5 text-[14px] font-medium">
+                    <ExternalLink className="size-4" aria-hidden="true" />Open sheet
+                  </a>
+                  <button type="button" disabled={!!busy} className="tap text-[14px] font-medium text-muted-foreground hover:text-ink"
+                    onClick={() => void run('off', () => (store as SupabaseStore).sheetOff(), { ...status!, sheetId: undefined })}>Stop updating</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-muted-foreground">A copy of your bookings in a Google Sheet in your own Drive, kept up to date. Avasara can only open files it creates.</p>
+                <button type="button" onClick={() => connect('sheet')} disabled={!!busy} className={`mt-3 ${googleBtn}`}>
+                  <GoogleG className="size-5" />{busy === 'sheet' ? 'Creating your sheet…' : 'Turn on bookings sheet'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       )}
       {error && <p role="alert" className="mt-3 text-[14px] text-danger">{error}</p>}
     </section>

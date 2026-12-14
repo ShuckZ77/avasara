@@ -98,3 +98,58 @@ function emailFromIdToken(idToken: unknown): string | null {
     return typeof email === 'string' ? email : null
   } catch { return null }
 }
+
+// ---------------- Google Sheets: the host's "Avasara bookings" mirror ----------------
+/** Only files the app creates (non-sensitive). https://developers.google.com/drive/api/guides/api-specific-auth */
+export const SHEET_SCOPE = 'https://www.googleapis.com/auth/drive.file'
+export const SHEET_HEADER = ['Booking ID', 'Status', 'Date', 'Start', 'End', 'Time zone', 'Meeting', 'Guest', 'Email', 'Phone', 'Notes', 'Meet link', 'Booked at']
+const TAB = 'Bookings'
+
+/** New spreadsheet in the host's Drive with a frozen header row. https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets/create */
+export async function createSheet(g: GoogleDeps, token: string): Promise<{ id: string; url: string }> {
+  const r = await json(await g.fetch('https://sheets.googleapis.com/v4/spreadsheets', {
+    method: 'POST', headers: auth(token),
+    body: JSON.stringify({ properties: { title: 'Avasara bookings' }, sheets: [{ properties: { title: TAB, gridProperties: { frozenRowCount: 1 } } }] }),
+  }))
+  const id = String(r.spreadsheetId)
+  await putRange(g, token, id, `${TAB}!A1`, [SHEET_HEADER])
+  return { id, url: String(r.spreadsheetUrl ?? `https://docs.google.com/spreadsheets/d/${id}`) }
+}
+
+/** https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/update */
+async function putRange(g: GoogleDeps, token: string, sheetId: string, range: string, values: string[][]) {
+  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
+    method: 'PUT', headers: auth(token), body: JSON.stringify({ range, values }),
+  }))
+}
+
+/** Row number (1-based) of a booking id in column A, or null. https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/get */
+async function rowOf(g: GoogleDeps, token: string, sheetId: string, bookingId: string): Promise<number | null> {
+  const r = await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A:A`)}`, { headers: auth(token) }))
+  const i = ((r.values ?? []) as string[][]).findIndex((row) => row[0] === bookingId)
+  return i >= 0 ? i + 1 : null
+}
+
+/** Write a booking's row: update it if it is there, otherwise append it.
+ *  https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/append */
+export async function upsertSheetRow(g: GoogleDeps, token: string, sheetId: string, row: string[]): Promise<void> {
+  const n = await rowOf(g, token, sheetId, row[0])
+  if (n) return putRange(g, token, sheetId, `${TAB}!A${n}`, [row])
+  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+    method: 'POST', headers: auth(token), body: JSON.stringify({ values: [row] }),
+  }))
+}
+
+/** Several rows at once (the one-time copy of past bookings). */
+export async function appendSheetRows(g: GoogleDeps, token: string, sheetId: string, rows: string[][]): Promise<void> {
+  if (!rows.length) return
+  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+    method: 'POST', headers: auth(token), body: JSON.stringify({ values: rows }),
+  }))
+}
+
+/** Update just the Status cell of a booking's row (host cancel). */
+export async function setSheetStatus(g: GoogleDeps, token: string, sheetId: string, bookingId: string, status: string): Promise<void> {
+  const n = await rowOf(g, token, sheetId, bookingId)
+  if (n) await putRange(g, token, sheetId, `${TAB}!B${n}`, [[status]])
+}
