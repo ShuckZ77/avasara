@@ -32,6 +32,7 @@ const page = `<!doctype html>
 <meta name="robots" content="noindex">
 <title>Avasara has moved</title>
 <link rel="canonical" href="${site}/">
+<link rel="icon" type="image/png" href="${site}/brand/avasara-logo-48.png">
 <script>${script}</script>
 </head>
 <body style="font-family: system-ui, sans-serif; background: #FFF8EE; color: #2A1A10; display: grid; place-items: center; min-height: 100vh; margin: 0;">
