@@ -6,7 +6,7 @@ An AI agent cannot click through these consoles for you. Do them once, in order,
 - [ ] Check the name is free: open `https://github.com/avasara`. If taken, pick another (e.g. `avasara-app`) and replace `avasara` in `README.md`, `vite.config.ts` (`base`) and this file.
 - [ ] Create a public repo `avasara`, MIT license, and push this build pack as the first commit.
 - [ ] Settings → Pages → Source: **GitHub Actions**.
-- [ ] Settings → Secrets and variables → Actions: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (from step 2).
+- [ ] Settings → Secrets and variables → Actions → **Variables** (public values, not secrets): `VITE_DATA_STORE=supabase`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (from step 2). Unset = the live site stays the local demo.
 
 ## 2. Supabase (free tier)
 - [ ] Create a project at supabase.com (region near your users, e.g. Mumbai `ap-south-1`). Save the database password in your password manager.

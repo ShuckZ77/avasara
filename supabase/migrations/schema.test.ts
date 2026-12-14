@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -245,5 +245,35 @@ describe.each([
     // Guests can't call them at all.
     await expect(as('anon', null, `select public.save_hours($1::jsonb)`, [week])).rejects.toThrow(/permission denied/)
     await expect(as('anon', null, `select public.set_days_off('{}'::date[])`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('abuse limits: a signed-in host cannot fill the database with rows', async () => {
+    const D = '00000000-0000-0000-0000-0000000000d1'
+    await db.exec(`insert into auth.users values ('${D}'); insert into public.profiles (id) values ('${D}')`)
+    const fifty = JSON.stringify(Array.from({ length: 50 }, (_, i) => ({ weekday: i % 7, start_min: i, end_min: i + 1 })))
+    await as('authenticated', D, `select public.save_hours($1::jsonb)`, [fifty]) // exactly at the cap: fine
+    await expect(as('authenticated', D, `insert into public.availability_weekly (host_id, weekday, start_min, end_min) values ('${D}', 1, 900, 960)`))
+      .rejects.toThrow(/limit reached/)
+    for (let i = 0; i < 50; i++) await as('authenticated', D, `insert into public.event_types (host_id, slug, title, duration_min) values ('${D}', 'm${i}', 'M', 30)`)
+    await expect(as('authenticated', D, `insert into public.event_types (host_id, slug, title, duration_min) values ('${D}', 'm50', 'M', 30)`))
+      .rejects.toThrow(/limit reached/)
+    // The server (service role / migrations) is not capped.
+    await db.query(`insert into public.event_types (host_id, slug, title, duration_min) values ('${D}', 'server', 'S', 30)`)
+  })
+
+  it('hosts cannot read the hash of a guest manage link', async () => {
+    await expect(as('authenticated', A, `select manage_token_hash from public.bookings`)).rejects.toThrow(/permission denied/)
+    await expect(as('authenticated', A, `select * from public.bookings`)).rejects.toThrow(/permission denied/)
+    const ok = await as<{ id: string }>('authenticated', A, `select id, guest_name, start_utc, status from public.bookings`)
+    expect(ok.rows.length).toBeGreaterThan(0)
+  })
+
+  it('tables, sequences and functions added later get no browser rights automatically', async () => {
+    await db.exec(`create table public.later_table (id int); create function public.later_fn() returns int language sql as 'select 1';`)
+    const r = await db.query<{ t: boolean; f: boolean }>(`select
+      has_table_privilege('anon', 'public.later_table', 'SELECT') or has_table_privilege('authenticated', 'public.later_table', 'INSERT') as t,
+      has_function_privilege('anon', 'public.later_fn()', 'EXECUTE') as f`)
+    expect(r.rows[0]).toEqual({ t: false, f: false })
+    await db.exec(`drop table public.later_table; drop function public.later_fn();`)
   })
 })

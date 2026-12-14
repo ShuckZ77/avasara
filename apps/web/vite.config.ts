@@ -16,6 +16,13 @@ function csp(): Plugin {
     name: 'avasara-csp',
     apply: 'build',
     configResolved(config) {
+      // Fail the BUILD if a secret key was configured: by the time the app could complain in the browser, the key
+      // would already be public in the published JavaScript.
+      const key = config.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? ''
+      const jwtRole = () => { try { return JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role } catch { return '' } }
+      if (key.startsWith('sb_secret_') || (key.startsWith('eyJ') && jwtRole() === 'service_role')) {
+        throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY holds a SECRET key. Use the publishable key; rotate the secret one now.')
+      }
       // Cloud builds may talk to their own Supabase project, and nothing else.
       const url = config.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '') ?? ''
       api = config.env.VITE_DATA_STORE === 'supabase' && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ? ` ${url}` : ''

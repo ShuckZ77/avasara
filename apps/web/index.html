@@ -7,6 +7,12 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#FFF8EE" />
     <script>
+      // Clickjacking guard: never show the app inside another site's frame (GitHub Pages can't send the
+      // frame-ancestors header, and browsers ignore it in a <meta> CSP). Revisit if we add an embed widget.
+      if (window.top !== window.self) {
+        document.documentElement.style.display = "none";
+        try { window.top.location.href = window.location.href; } catch (e) {}
+      }
       // Apply the saved theme before first paint, so dark mode never flashes light.
       // Keep in sync with src/lib/theme.ts.
       (function () {
