@@ -1,11 +1,9 @@
 // Local mode: the whole data model in this browser (IndexedDB via Dexie; localStorage fallback).
 // Same contract as the Supabase adapter, including the server-style re-check before saving a booking.
 // Tables mirror supabase/migrations/0001_init.sql exactly (see rows.ts). Not shared between devices.
-import { checkBookable } from '@core/booking.ts'
 import { handleProblem, type HostAccount, type PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
-import { buildSlots } from '@core/slots.ts'
-import type { TimeRange } from '@core/types.ts'
+import { freeStarts, recheck, schedulingContext, type HostData } from '@core/scheduling.ts'
 import { fail } from './errors'
 import { badDaysOff, badEventType, badHours, badProfile, badSetup, slugFor } from './rules'
 import { defaultBackend, JsonBackend, JSON_KEY, type Backend } from './backend'
@@ -101,20 +99,25 @@ export class LocalStore implements DataStore {
     return this.backend.read()
   }
 
-  /** Everything the slot engine needs for one host + meeting type, from a table snapshot. */
-  private context(t: Tables, handle: string, eventSlug?: string) {
+  /** One host's rows, in the shape the shared scheduling code (core/scheduling.ts) expects. */
+  private hostData(t: Tables, prow: Tables['profiles'][number]): HostData {
+    return {
+      profile: prow,
+      eventTypes: t.event_types.filter((e) => e.host_id === prow.id),
+      weekly: t.availability_weekly.filter((w) => w.host_id === prow.id),
+      overrides: t.availability_overrides.filter((o) => o.host_id === prow.id),
+      bookings: t.bookings.filter((b) => b.host_id === prow.id),
+    }
+  }
+
+  /** Scheduling context for a link + meeting type (same code as the server), plus local stand-in busy blocks. */
+  private context(t: Tables, handle: string, eventSlug: string, ignoreBookingId?: string) {
     const prow = t.profiles.find((p) => p.handle === handle.toLowerCase())
     if (!prow) return fail('AVA-2001')
-    const profile = profileFromRow(prow)
-    const erow = eventSlug ? t.event_types.find((e) => e.host_id === prow.id && e.slug === eventSlug && e.active) : undefined
-    if (eventSlug && !erow) return fail('AVA-2002')
-    const availability = availabilityFromRows(prow.id, t.availability_weekly, t.availability_overrides)
-    const bookings: TimeRange[] = t.bookings
-      .filter((b) => b.host_id === prow.id && (b.status === 'confirmed' || b.status === 'pending'))
-      .map((b) => ({ start: new Date(b.start_utc), end: new Date(b.end_utc) }))
+    const ctx = schedulingContext(this.hostData(t, prow), eventSlug, ignoreBookingId)
     // Local mode has no real calendar: the sample host gets stand-in busy blocks, others none.
-    const busyFor = (from: Date, to: Date) => (prow.id === SEED_HOST_ID ? seedBusy(profile.timeZone, { start: from, end: to }) : [])
-    return { profile, eventType: erow ? eventTypeFromRow(erow) : undefined!, availability, bookings, busyFor }
+    const busyFor = (from: Date, to: Date) => (prow.id === SEED_HOST_ID ? seedBusy(ctx.profile.timeZone, { start: from, end: to }) : [])
+    return { ctx, busyFor }
   }
 
   // ---------------- Guest side ----------------
@@ -127,12 +130,8 @@ export class LocalStore implements DataStore {
   }
 
   async getFreeSlots(q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]> {
-    const { profile, eventType, availability, bookings, busyFor } = this.context(await this.tables(), q.handle, q.eventSlug)
-    const { free } = buildSlots({
-      rules: eventType, hostTimeZone: profile.timeZone, weeklyHours: availability.weekly, overrides: availability.overrides,
-      busy: busyFor(q.from, q.to), bookings, from: q.from, to: q.to, now: this.now(),
-    })
-    return free.map((s) => s.start)
+    const { ctx, busyFor } = this.context(await this.tables(), q.handle, q.eventSlug)
+    return freeStarts(ctx, q.from, q.to, this.now(), busyFor(q.from, q.to))
   }
 
   async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails }): Promise<BookingReceipt> {
@@ -141,15 +140,12 @@ export class LocalStore implements DataStore {
     const tokenHash = await sha256(token)
     // Re-check and insert in ONE atomic write: another tab booking the same time waits, then fails the check.
     return this.backend.write((t) => {
-      const { profile, eventType, availability, bookings, busyFor } = this.context(t, input.handle, input.eventSlug)
+      const { ctx, busyFor } = this.context(t, input.handle, input.eventSlug)
       const at = input.start.getTime()
-      const check = checkBookable({
-        rules: eventType, hostTimeZone: profile.timeZone, weeklyHours: availability.weekly, overrides: availability.overrides,
-        busy: busyFor(new Date(at - 86_400_000), new Date(at + 86_400_000)), bookings, now: this.now(),
-      }, input.start)
+      const check = recheck(ctx, input.start, this.now(), busyFor(new Date(at - 86_400_000), new Date(at + 86_400_000)))
       if (!check.ok) return fail(check.code)
       const row: BookingRow = {
-        id: uuid(), host_id: profile.id, event_type_id: eventType.id,
+        id: uuid(), host_id: ctx.profile.id, event_type_id: ctx.eventType.id,
         guest_name: input.guest.name.trim(), guest_email: input.guest.email.trim(), guest_phone: input.guest.phone?.trim() || null,
         notes: input.guest.notes?.trim() || null, start_utc: input.start.toISOString(), end_utc: check.end.toISOString(),
         status: 'confirmed', source: null, google_event_id: null, manage_token_hash: tokenHash, created_at: this.now().toISOString(),
@@ -363,13 +359,9 @@ export class LocalStore implements DataStore {
       const prow = t.profiles.find((p) => p.id === b.host_id)!
       const erow = t.event_types.find((e) => e.id === b.event_type_id)!
       // Re-check the new time like a new booking, ignoring this booking's own current slot.
-      const others = { ...t, bookings: t.bookings.filter((x) => x.id !== b.id) }
-      const { profile, eventType, availability, bookings, busyFor } = this.context(others, prow.handle ?? '', erow.slug)
+      const { ctx, busyFor } = this.context(t, prow.handle ?? '', erow.slug, b.id)
       const at = start.getTime()
-      const check = checkBookable({
-        rules: eventType, hostTimeZone: profile.timeZone, weeklyHours: availability.weekly, overrides: availability.overrides,
-        busy: busyFor(new Date(at - 86_400_000), new Date(at + 86_400_000)), bookings, now: this.now(),
-      }, start)
+      const check = recheck(ctx, start, this.now(), busyFor(new Date(at - 86_400_000), new Date(at + 86_400_000)))
       if (!check.ok) return fail(check.code)
       b.start_utc = start.toISOString()
       b.end_utc = check.end.toISOString()
