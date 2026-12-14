@@ -16,6 +16,8 @@ Every screen talks to one contract, `DataStore` (`apps/web/src/data/store.ts`); 
 
 Server functions (`supabase/functions/`, Deno, service role, deployed with `--no-verify-jwt` because guests are anonymous): `slots`, `book`, `manage`. Logic in `_shared/booking-api.ts` (validated input, shared `core/scheduling.ts` re-check, 128-bit link token stored as SHA-256, constant-time compare, overlap -> AVA-3001), HTTP in `_shared/http.ts` (CORS for our sites, POST only, 8 KB, AVA -> HTTP status, JSON logs without personal data), database in `_shared/db.ts`. `0005` gives service_role exactly: read host setup, insert/move/cancel bookings, append analytics.
 
+Health and monitoring: `health` function (public, no data) runs one tiny database read and answers `{ ok, db, ms }`; `.github/workflows/health.yml` calls it, the live site and the `slots` API every 6 hours. A failure emails the repo owner (GitHub), and the read keeps the free project from pausing. Request logs: Supabase dashboard -> Edge Functions -> Logs (JSON lines with requestId, status, code, ms; no personal data; ~1 day retention on Free).
+
 Shared input rules (`data/rules.ts`) and messages (`data/errors.ts`) are used by both adapters, so local and cloud accept exactly the same input.
 
 No two-way sync: bookings need one shared source of truth to prevent double booking. When a host first connects Supabase, a one-time "import my local setup" copies their profile, hours and meeting types.

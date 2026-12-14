@@ -1,0 +1,36 @@
+# Every 6 hours: is the live site up, and can the server reach the database?
+# - A failure fails this workflow, and GitHub emails the repo owner (no extra service, no cost).
+# - The database read also keeps the free Supabase project from pausing after a quiet week.
+# Uses no third-party actions and no secrets: only public URLs.
+# https://docs.github.com/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule
+name: Health check
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Server and database
+        run: |
+          body=$(curl -sS --max-time 20 --retry 2 --retry-delay 10 -w '\n%{http_code}' https://osltydpcgirnqtygvcxa.supabase.co/functions/v1/health)
+          echo "$body"
+          test "$(echo "$body" | tail -1)" = "200"
+          echo "$body" | head -1 | grep -q '"ok":true'
+      - name: Live site
+        run: |
+          code=$(curl -sS -o /dev/null --max-time 20 --retry 2 -w '%{http_code}' https://shuckz77.github.io/avasara/)
+          echo "GitHub Pages: $code"; test "$code" = "200"
+      - name: Booking API answers (free times for the public page)
+        run: |
+          from=$(date -u +%Y-%m-%dT%H:%M:%SZ); to=$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)
+          code=$(curl -sS -o /dev/null --max-time 20 -w '%{http_code}' -X POST https://osltydpcgirnqtygvcxa.supabase.co/functions/v1/slots \
+            -H 'Content-Type: application/json' -d "{\"handle\":\"rishish\",\"eventSlug\":\"demo-calls\",\"from\":\"$from\",\"to\":\"$to\"}")
+          echo "slots: $code"; test "$code" = "200"

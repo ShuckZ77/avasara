@@ -20,7 +20,7 @@ function serverKey(): string {
   throw new Error('No server key in the function environment')
 }
 
-const sb = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), {
+export const sb = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 })
 
