@@ -1,0 +1,166 @@
+// The guest functions' logic against an in-memory database that behaves like ours (incl. the overlap guard).
+import { describe, expect, it } from 'vitest'
+import { book, manage, slots, type BookingRecord, type Db } from './booking-api.ts'
+import type { EventTypeRow } from './core/rows.ts'
+import type { HostData } from './core/scheduling.ts'
+import { jsonEndpoint } from './http.ts'
+
+const H = '11111111-1111-4111-8111-111111111111'
+// Monday 4 Jan 2027, 08:00 IST. Anita: Mon-Fri 09:00-12:00 IST, 30 min intro, 2 h notice.
+const NOW = new Date('2027-01-04T02:30:00Z')
+const clock = { now: () => NOW }
+const event = (o: Partial<EventTypeRow> = {}): EventTypeRow => ({
+  id: 'e1', host_id: H, slug: 'intro', title: 'Intro call', description: null, meeting: 'Google Meet', duration_min: 30, interval_min: null,
+  buffer_before_min: 0, buffer_after_min: 0, min_notice_min: 120, window_days: 60, daily_cap: null, active: true, created_at: '', ...o,
+})
+
+function memoryDb() {
+  const host: Omit<HostData, 'bookings'> = {
+    profile: { id: H, handle: 'anita', name: 'Anita Rao', headline: null, time_zone: 'Asia/Kolkata', place: 'India', role: 'host', created_at: '' },
+    eventTypes: [event(), event({ id: 'e2', slug: 'paused', active: false })],
+    weekly: [1, 2, 3, 4, 5].map((weekday) => ({ host_id: H, weekday, start_min: 540, end_min: 720 })),
+    overrides: [],
+  }
+  const rows: BookingRecord[] = []
+  const active = (b: BookingRecord) => b.status === 'pending' || b.status === 'confirmed'
+  const overlaps = (a: { start_utc: string; end_utc: string }, b: { start_utc: string; end_utc: string }) => a.start_utc < b.end_utc && b.start_utc < a.end_utc
+  const data = (since: Date): HostData => ({ ...host, bookings: rows.filter((b) => active(b) && new Date(b.end_utc) > since) })
+  const db: Db = {
+    async hostByHandle(handle, since) { return handle === 'anita' ? data(since) : null },
+    async hostById(id, since) { return id === H ? data(since) : null },
+    async bookingById(id) { return rows.find((b) => b.id === id) ?? null },
+    async insertBooking(row) {
+      if (rows.some((b) => active(b) && overlaps(b, row))) throw { code: '23P01' } // bookings_no_overlap
+      rows.push({ ...row, created_at: NOW.toISOString() })
+    },
+    async updateBooking(id, patch) {
+      const b = rows.find((x) => x.id === id)!
+      const next = { ...b, ...patch }
+      if (active(next) && rows.some((o) => o.id !== id && active(o) && overlaps(o, next))) throw { code: '23P01' }
+      Object.assign(b, patch)
+    },
+  }
+  return { db, rows }
+}
+
+const ist = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
+const week = { handle: 'anita', eventSlug: 'intro', from: '2027-01-03T18:30:00Z', to: '2027-01-10T18:30:00Z' }
+const guest = { name: 'Rahul Verma', email: 'rahul@example.com' }
+async function code(p: Promise<unknown>) {
+  try { await p } catch (e) { return (e as { code?: string }).code ?? String(e) }
+  return 'no error'
+}
+
+describe('slots', () => {
+  it('returns free start times only (ISO), respecting notice and hours', async () => {
+    const { db } = memoryDb()
+    const r = await slots(week, db, clock)
+    expect(r.slots.slice(0, 4).map(ist)).toEqual(['10:00', '10:30', '11:00', '11:30']) // today, after 2 h notice
+    expect(Object.keys(r)).toEqual(['slots'])
+  })
+  it('refuses bad input, unknown links, paused meetings and huge ranges', async () => {
+    const { db } = memoryDb()
+    expect(await code(slots({ ...week, handle: 'Nope!' }, db, clock))).toBe('AVA-2005')
+    expect(await code(slots({ ...week, handle: 'nobody' }, db, clock))).toBe('AVA-2001')
+    expect(await code(slots({ ...week, eventSlug: 'paused' }, db, clock))).toBe('AVA-2002')
+    expect(await code(slots({ ...week, to: '2027-03-01T00:00:00Z' }, db, clock))).toBe('AVA-2005')
+    expect(await code(slots('not an object', db, clock))).toBe('AVA-2005')
+  })
+})
+
+describe('book', () => {
+  it('books a free time, stores only the token hash, and the time disappears from slots', async () => {
+    const { db, rows } = memoryDb()
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock)
+    expect(r.token).toMatch(/^[0-9a-f]{32}$/)
+    expect(rows[0].manage_token_hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(JSON.stringify(rows)).not.toContain(r.token)
+    expect(rows[0]).toMatchObject({ guest_name: 'Rahul Verma', status: 'confirmed', end_utc: '2027-01-04T05:00:00.000Z' })
+    expect((await slots(week, db, clock)).slots).not.toContain('2027-01-04T04:30:00.000Z')
+  })
+  it('the same time twice: the second guest gets AVA-3001', async () => {
+    const { db } = memoryDb()
+    const req = { handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }
+    await book(req, db, clock)
+    expect(await code(book(req, db, clock))).toBe('AVA-3001')
+  })
+  it('the database guard still wins if two requests pass the check at once (race)', async () => {
+    const { db } = memoryDb()
+    const racing: Db = { ...db, hostByHandle: async (h, s) => ({ ...(await db.hostByHandle(h, s))!, bookings: [] }) } // stale read
+    const req = { handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }
+    await book(req, racing, clock)
+    expect(await code(book(req, racing, clock))).toBe('AVA-3001')
+  })
+  it('refuses times that are not slots, too soon, and bad guest details', async () => {
+    const { db, rows } = memoryDb()
+    const base = { handle: 'anita', eventSlug: 'intro', guest }
+    expect(await code(book({ ...base, start: '2027-01-04T04:31:00Z' }, db, clock))).toMatch(/AVA-300[15]/) // not on the grid
+    expect(await code(book({ ...base, start: '2027-01-04T03:30:00Z' }, db, clock))).toMatch(/AVA-300[15]/) // inside 2 h notice
+    expect(await code(book({ ...base, start: '2027-01-04T04:30:00Z', guest: { name: 'R', email: 'r@x.io' } }, db, clock))).toBe('AVA-2005')
+    expect(await code(book({ ...base, start: '2027-01-04T04:30:00Z', guest: { ...guest, email: 'nope' } }, db, clock))).toBe('AVA-2005')
+    expect(await code(book({ ...base, start: '2027-01-04T04:30:00Z', guest: { ...guest, phone: '<script>' } }, db, clock))).toBe('AVA-2005')
+    expect(await code(book({ ...base, start: '2027-01-04T04:30:00Z', guest: { ...guest, notes: 'x'.repeat(1001) } }, db, clock))).toBe('AVA-2005')
+    expect(rows).toHaveLength(0)
+  })
+})
+
+describe('manage (guest private link)', () => {
+  async function booked() {
+    const m = memoryDb()
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, m.db, clock)
+    return { ...m, r }
+  }
+  it('shows the booking only with the right token; wrong token and unknown id look the same', async () => {
+    const { db, r } = await booked()
+    expect(await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).toMatchObject({ hostName: 'Anita Rao', eventTitle: 'Intro call', status: 'confirmed' })
+    expect(await code(manage({ action: 'get', id: r.id, token: '0'.repeat(32) }, db, clock))).toBe('AVA-3006')
+    expect(await code(manage({ action: 'get', id: crypto.randomUUID(), token: r.token }, db, clock))).toBe('AVA-3006')
+    expect(await code(manage({ action: 'get', id: r.id, token: 'short' }, db, clock))).toBe('AVA-2005')
+  })
+  it('reschedules to a free time (its own slot does not count) and refuses a taken one', async () => {
+    const { db, r } = await booked()
+    await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T05:30:00Z', guest: { name: 'Other', email: 'o@x.io' } }, db, clock)
+    expect(await code(manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-04T05:30:00Z' }, db, clock))).toBe('AVA-3001')
+    const moved = await manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-04T05:00:00Z' }, db, clock)
+    expect(moved).toMatchObject({ start: '2027-01-04T05:00:00.000Z', end: '2027-01-04T05:30:00.000Z' })
+  })
+  it('cancel frees the time; cancelling twice is fine; a cancelled booking cannot be moved', async () => {
+    const { db, r } = await booked()
+    expect((await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock)).status).toBe('cancelled')
+    expect((await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock)).status).toBe('cancelled')
+    expect(await code(manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-04T05:00:00Z' }, db, clock))).toBe('AVA-3007')
+    expect((await slots(week, db, clock)).slots).toContain('2027-01-04T04:30:00.000Z')
+  })
+})
+
+describe('HTTP layer', () => {
+  const logs: Record<string, unknown>[] = []
+  const ep = jsonEndpoint('book', async (b) => book(b, memoryDb().db, clock), (l) => logs.push(l))
+  const post = (body: string, origin = 'https://shuckz77.github.io') =>
+    ep(new Request('https://x.supabase.co/functions/v1/book', { method: 'POST', body, headers: { Origin: origin, 'Content-Type': 'application/json' } }))
+
+  it('answers the browser preflight and only allows our sites', async () => {
+    const pre = await ep(new Request('https://x/functions/v1/book', { method: 'OPTIONS', headers: { Origin: 'http://127.0.0.1:5173' } }))
+    expect(pre.status).toBe(204)
+    expect(pre.headers.get('Access-Control-Allow-Origin')).toBe('http://127.0.0.1:5173')
+    expect((await post('{}', 'https://evil.example')).headers.get('Access-Control-Allow-Origin')).toBe('https://shuckz77.github.io')
+  })
+  it('maps errors to HTTP status with the AVA code; bad JSON, GET and huge bodies are refused', async () => {
+    const taken = await post(JSON.stringify({ handle: 'nobody', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }))
+    expect(taken.status).toBe(404)
+    expect((await taken.json()).error.code).toBe('AVA-2001')
+    expect((await post('{not json')).status).toBe(400)
+    expect((await post('x'.repeat(9000))).status).toBe(413)
+    expect((await ep(new Request('https://x/functions/v1/book'))).status).toBe(405)
+  })
+  it('logs carry a requestId and never the guest details or token', async () => {
+    logs.length = 0
+    const ok = await post(JSON.stringify({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }))
+    expect(ok.status).toBe(200)
+    const body = await ok.json()
+    const text = JSON.stringify(logs)
+    expect(logs[0]).toMatchObject({ fn: 'book', status: 200 })
+    expect(text).not.toContain('rahul')
+    expect(text).not.toContain(body.token)
+  })
+})

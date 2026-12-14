@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -23,17 +23,18 @@ const SUPABASE_STUB = `
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin bypassrls; -- the server functions (skip RLS, still need grants)
   grant usage on schema public, auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `
 /** Projects created before 30 May 2026 grant these roles everything on new tables; our revokes must win.
  *  Newer projects grant nothing; our explicit grants must be enough. The suite runs under both. */
 const LEGACY_DEFAULT_GRANTS = `
-  alter default privileges in schema public grant all on tables to anon, authenticated;
-  alter default privileges in schema public grant all on sequences to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 `
 /** Run SQL as a Supabase role (anon = guest, authenticated = signed-in host), then back to the superuser. */
-async function as<T>(role: 'anon' | 'authenticated', uid: string | null, sql: string, params: unknown[] = []) {
+async function as<T>(role: 'anon' | 'authenticated' | 'service_role', uid: string | null, sql: string, params: unknown[] = []) {
   await db.exec(`set role ${role}; select set_config('request.jwt.claim.sub', '${uid ?? ''}', false);`)
   try {
     return await db.query<T>(sql, params)
@@ -275,5 +276,21 @@ describe.each([
       has_function_privilege('anon', 'public.later_fn()', 'EXECUTE') as f`)
     expect(r.rows[0]).toEqual({ t: false, f: false })
     await db.exec(`drop table public.later_table; drop function public.later_fn();`)
+  })
+
+  it('the server role can read a host and book, move and cancel, but nothing more', async () => {
+    const S = (sql: string, p: unknown[] = []) => as('service_role', null, sql, p)
+    const host = await S(`select p.id, (select count(*)::int from public.availability_weekly w where w.host_id = p.id) as hours
+      from public.profiles p where p.handle = 'priya'`)
+    expect(host.rows).toHaveLength(1)
+    await S(`insert into public.bookings (host_id, event_type_id, guest_name, guest_email, start_utc, end_utc, manage_token_hash)
+      values ('${B}', '10000000-0000-0000-0000-000000000002', 'Server Guest', 'g@x.io', '2027-05-03T05:00:00Z', '2027-05-03T05:30:00Z', 'h')`)
+    const moved = await S(`update public.bookings set start_utc = '2027-05-03T06:00:00Z', end_utc = '2027-05-03T06:30:00Z', status = 'cancelled'
+      where guest_name = 'Server Guest'`)
+    expect(moved.affectedRows).toBe(1)
+    // Not allowed: changing who the booking belongs to, deleting, or touching host settings.
+    await expect(S(`update public.bookings set host_id = '${A}' where guest_name = 'Server Guest'`)).rejects.toThrow(/permission denied/)
+    await expect(S(`delete from public.bookings where guest_name = 'Server Guest'`)).rejects.toThrow(/permission denied/)
+    await expect(S(`update public.profiles set name = 'x' where handle = 'priya'`)).rejects.toThrow(/permission denied/)
   })
 })
