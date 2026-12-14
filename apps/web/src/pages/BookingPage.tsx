@@ -433,7 +433,9 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 {differentZone && <><br />That's {fmtHost.format(pick)} {zoneCity(host.timeZone)} time for {host.name.split(' ')[0]}.</>}
               </p>
               <p className="mx-auto mt-4 max-w-sm text-[13.5px] text-muted-foreground">
-                In the real app, a calendar invite with a Meet link goes to {details.email.trim()}. This demo doesn't send emails.
+                {getStore().kind === 'local'
+                  ? <>In the real app, a calendar invite with a Meet link goes to {details.email.trim()}. This demo doesn't send emails.</>
+                  : <>Add it to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 <Button variant="outline" asChild>
@@ -444,7 +446,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               {receipt && (
                 <div className="mx-auto mt-6 max-w-md rounded-xl border border-gold bg-paper p-4 text-left">
                   <p className="text-[14px] font-semibold">Need to change it?</p>
-                  <p className="mt-0.5 text-[13.5px] text-muted-foreground">Save your private link to reschedule or cancel. In the real app it's also in your email.</p>
+                  <p className="mt-0.5 text-[13.5px] text-muted-foreground">Save your private link to reschedule or cancel.{getStore().kind === 'local' ? " In the real app it's also in your email." : ''}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(manageLinkFor(receipt.id, receipt.cancelToken)); setCopied(true) } catch { window.prompt('Copy your link:', manageLinkFor(receipt.id, receipt.cancelToken)) } }}>
                       {copied ? 'Copied' : 'Copy link'}

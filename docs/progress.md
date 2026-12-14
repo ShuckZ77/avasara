@@ -1,10 +1,10 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: 5b guest booking in cloud: server functions slots/book/manage (+0005 server grants), one shared scheduling core for browser and server, cloud store calls them with plain fetch
-- State: 174 unit + 20 e2e green; functions NOT deployed yet; 0005 NOT applied yet
-- Next: owner runs `npx supabase login` + 0005 in SQL editor; agent deploys the 3 functions (--no-verify-jwt) and tests live bookings on /u/rishish; then live site to cloud mode
-- Waiting on owner: CLI login, run 0005; clean-URL hosting decision; domain later
+- Last task: 5b deployed: slots/book/manage live (CLI, --no-verify-jwt); 0005 applied; full guest journey verified live (API + real page in Chrome); confirmation copy honest in cloud mode
+- State: 174 unit + 20 e2e green; cloud mode works end to end for hosts and guests; live GitHub Pages site still the local demo
+- Next: switch the live site to cloud mode (repo variables); deploy functions from CI; then Google Calendar (busy times + invites); clean URLs (Cloudflare Pages) decision
+- Notes: project region is Tokyo (ap-northeast-1), not Mumbai (~100 ms more for India; new project needed to move); project name should be renamed to avasara
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
 
 ## MVP showcase (days 0–8)
