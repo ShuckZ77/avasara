@@ -10,10 +10,10 @@ export const ALLOWED_ORIGINS = [
   'https://shuckz77.github.io',
   'http://127.0.0.1:5173', 'http://localhost:5173', // dev server
   'http://127.0.0.1:4173', 'http://127.0.0.1:4174', // preview / end-to-end
-  'https://avasara-app.pages.dev', // Cloudflare (clean links). Add https://avasara.app only once the domain is ours.
+  'https://bookavasara.pages.dev', // Cloudflare (clean links). Add https://avasara.app only once the domain is ours.
 ]
-/** Cloudflare preview deploys of OUR project: https://<hash>.avasara-app.pages.dev */
-const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.avasara-app\.pages\.dev$/
+/** Cloudflare preview deploys of OUR project: https://<hash>.bookavasara.pages.dev */
+const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.bookavasara\.pages\.dev$/
 export const originAllowed = (o: string) => ALLOWED_ORIGINS.includes(o) || PREVIEW_ORIGIN.test(o)
 const MAX_BODY = 8 * 1024
 
