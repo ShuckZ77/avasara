@@ -61,7 +61,7 @@ jobs:
         # The token is visible to this step only.
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: npx --yes supabase@3.6.0 functions deploy slots book manage health --remote=${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }} --no-verify-jwt --use-api --yes
+        run: npx --yes supabase@3.6.0 functions deploy slots book manage health google-calendar --remote=${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }} --no-verify-jwt --use-api --yes
       - name: Health check after deploy
         if: steps.sb.outputs.enabled == 'true'
         run: curl -sS --max-time 30 --retry 3 --retry-delay 5 https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/health | grep -q '"ok":true'

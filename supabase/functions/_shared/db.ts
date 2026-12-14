@@ -3,7 +3,10 @@
 // Keys: https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys
 // Embedded filters: https://supabase.com/docs/reference/javascript/using-filters
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import type { BookingRecord, Db } from './booking-api.ts'
+import type { BookingRecord, Calendars, Db } from './booking-api.ts'
+import type { ConnectDeps } from './connect-api.ts'
+import { decrypt, importKey } from './crypto.ts'
+import { accessToken, busy, cancelEvent, createEvent, GoogleRevoked, moveEvent, type GoogleDeps } from './google.ts'
 import type { HostData } from './core/scheduling.ts'
 
 /** New secret key (SUPABASE_SECRET_KEYS JSON, "default") first; the legacy service_role key as a fallback. */
@@ -26,7 +29,7 @@ export const sb = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), {
 
 const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,interval_min,buffer_before_min,buffer_after_min,min_notice_min,window_days,daily_cap,active,created_at'
 const HOST = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min),bookings(id,start_utc,end_utc,status)`
-const BOOKING = 'id,host_id,event_type_id,guest_name,guest_email,guest_phone,notes,start_utc,end_utc,status,source,manage_token_hash,created_at'
+const BOOKING = 'id,host_id,event_type_id,guest_name,guest_email,guest_phone,notes,start_utc,end_utc,status,source,manage_token_hash,google_event_id,meet_url,created_at'
 
 // deno-lint-ignore no-explicit-any
 function toHostData(r: any): HostData {
@@ -58,4 +61,63 @@ export const db: Db = {
     const { error } = await sb.from('bookings').update(patch).eq('id', id)
     if (error) throw error
   },
+}
+
+// ---------------- Google Calendar (only when the three secrets are set) ----------------
+const googleCfg: GoogleDeps | null = Deno.env.get('GOOGLE_CLIENT_ID') && Deno.env.get('GOOGLE_CLIENT_SECRET')
+  ? { clientId: Deno.env.get('GOOGLE_CLIENT_ID')!, clientSecret: Deno.env.get('GOOGLE_CLIENT_SECRET')!, fetch: (...a) => fetch(...a) }
+  : null
+const keyP: Promise<CryptoKey> | null = Deno.env.get('TOKEN_ENCRYPTION_KEY') ? importKey(Deno.env.get('TOKEN_ENCRYPTION_KEY')!) : null
+
+/** The host's calendar for this request: decrypt the stored refresh token, get a short-lived access token.
+ *  A removed grant marks the connection 'broken' (Home asks the host to reconnect) and booking carries on without it. */
+export function calendars(): Calendars {
+  return {
+    async forHost(hostId) {
+      if (!googleCfg || !keyP) return null
+      const { data } = await sb.from('google_tokens').select('enc_refresh,status').eq('host_id', hostId).maybeSingle()
+      if (!data || data.status !== 'ok') return null
+      let at: string
+      try {
+        at = await accessToken(googleCfg, await decrypt(await keyP, data.enc_refresh))
+      } catch (e) {
+        if (e instanceof GoogleRevoked) await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId)
+        throw e
+      }
+      return {
+        busy: (from, to) => busy(googleCfg, at, from, to),
+        create: (e) => createEvent(googleCfg, at, e),
+        move: (id, start, end) => moveEvent(googleCfg, at, id, start, end),
+        cancel: (id) => cancelEvent(googleCfg, at, id),
+      }
+    },
+  }
+}
+
+/** Dependencies of the google-calendar function. Null when the secrets aren't set. */
+export async function connectDeps(): Promise<ConnectDeps | null> {
+  if (!googleCfg || !keyP) return null
+  const key = await keyP
+  return {
+    google: googleCfg,
+    key,
+    async userFromJwt(jwt) {
+      // https://supabase.com/docs/reference/javascript/auth-getuser
+      const { data, error } = await sb.auth.getUser(jwt)
+      return error ? null : data.user?.id ?? null
+    },
+    async saveToken(row) {
+      const { error } = await sb.from('google_tokens').upsert({ ...row, status: 'ok', updated_at: new Date().toISOString() }, { onConflict: 'host_id' })
+      if (error) throw error
+    },
+    async loadToken(hostId) {
+      const { data } = await sb.from('google_tokens').select('enc_refresh').eq('host_id', hostId).maybeSingle()
+      return data?.enc_refresh ?? null
+    },
+    async deleteToken(hostId) {
+      const { error } = await sb.from('google_tokens').delete().eq('host_id', hostId)
+      if (error) throw error
+    },
+    decrypt: (value) => decrypt(key, value),
+  }
 }

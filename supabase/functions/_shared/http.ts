@@ -19,6 +19,7 @@ const MAX_BODY = 8 * 1024
 
 const STATUS: Record<string, number> = {
   'AVA-2005': 400,
+  'AVA-1001': 401, 'AVA-1002': 409, 'AVA-1004': 409,
   'AVA-2001': 404, 'AVA-2002': 404, 'AVA-3006': 404,
   'AVA-3001': 409, 'AVA-3005': 409, 'AVA-3007': 409,
 }
@@ -26,7 +27,7 @@ const STATUS: Record<string, number> = {
 type Log = (line: Record<string, unknown>) => void
 const defaultLog: Log = (line) => console.log(JSON.stringify(line))
 
-export function jsonEndpoint(name: string, handler: (body: unknown) => Promise<unknown>, log: Log = defaultLog) {
+export function jsonEndpoint(name: string, handler: (body: unknown, req: Request) => Promise<unknown>, log: Log = defaultLog) {
   return async (req: Request): Promise<Response> => {
     const t0 = Date.now()
     const requestId = crypto.randomUUID()
@@ -58,7 +59,7 @@ export function jsonEndpoint(name: string, handler: (body: unknown) => Promise<u
       return error(400, 'AVA-2005', 'Check the details and try again.')
     }
     try {
-      return reply(200, await handler(body))
+      return reply(200, await handler(body, req))
     } catch (e) {
       if (e instanceof AvasaraError) return error(STATUS[e.code] ?? 500, e.code, e.message)
       // Unexpected: log the kind of error only (messages can contain data), answer generically.

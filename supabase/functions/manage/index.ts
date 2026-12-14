@@ -1,6 +1,7 @@
 // Guest function "manage" (public: guests are not signed in; deployed with --no-verify-jwt). Logic: _shared/booking-api.ts
 import { manage } from '../_shared/booking-api.ts'
-import { db } from '../_shared/db.ts'
+import { calendars, db } from '../_shared/db.ts'
 import { jsonEndpoint } from '../_shared/http.ts'
 
-Deno.serve(jsonEndpoint('manage', (body) => manage(body, db, { now: () => new Date() })))
+const log = (line: Record<string, unknown>) => console.log(JSON.stringify({ fn: 'manage', ...line }))
+Deno.serve(jsonEndpoint('manage', (body) => manage(body, db, { now: () => new Date() }, calendars(), log)))
