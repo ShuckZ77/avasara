@@ -3,7 +3,7 @@
 ## Handoff (rewrite at the end of every session, 5 lines max)
 - Last task: LIVE in cloud mode (14 Dec): repo variables set, deployed; verified on the public URL: real booking + cancel on /u/rishish, /demo works, Google sign-in redirect, no CSP errors, only the publishable key in 51 JS files
 - State: 175 unit + 22 e2e green; guests can book anyone; hosts can sign in only as Google test users until the OAuth app is published
-- Next: Cloudflare project bookavasara (avasara.pages.dev belongs to someone else); owner buys avasara.app; connect domain; then Supabase redirect + Google origin for the CONFIRMED address only; Google OAuth publish; Calendar + Meet
+- Next: owner verifies Google sign-in on bookavasara.pages.dev; owner adds SUPABASE_ACCESS_TOKEN secret (CI deploys functions); then GitHub Pages forwards to Cloudflare + health check moves; staging project; Calendar + Meet; domain avasara.app later
 - Notes: Supabase region Tokyo (not Mumbai); rename project to avasara; domain is now on the critical path
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
 

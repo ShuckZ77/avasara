@@ -52,6 +52,22 @@ jobs:
         with:
           path: apps/web/dist
 
+      # ---- Server functions (Supabase): deployed from CI after every test passed, so live = tested.
+      # Skipped until the SUPABASE_ACCESS_TOKEN secret exists. Guest functions are public (--no-verify-jwt) and validate input.
+      # https://supabase.com/docs/guides/functions/deploy#deploy-with-ci--cd
+      - id: sb
+        name: Supabase deploys configured?
+        run: echo "enabled=${{ secrets.SUPABASE_ACCESS_TOKEN != '' && github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
+      - name: Deploy server functions
+        if: steps.sb.outputs.enabled == 'true'
+        # The token is visible to this step only.
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: npx --yes supabase@3.6.0 functions deploy slots book manage health --remote=${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }} --no-verify-jwt --use-api --yes
+      - name: Health check after deploy
+        if: steps.sb.outputs.enabled == 'true'
+        run: curl -sS --max-time 30 --retry 3 --retry-delay 5 https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/health | grep -q '"ok":true'
+
       # ---- Cloudflare copy with clean links (trial). Runs AFTER the GitHub Pages copy is packaged, so it can never
       # change it. Deploys only once the CLOUDFLARE_API_TOKEN secret exists; until then these steps are skipped.
       - name: End-to-end, clean links

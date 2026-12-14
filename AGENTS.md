@@ -26,7 +26,7 @@ e2e/                          Playwright tests (pnpm e2e; installed Chrome)
 ## Commands
 - `pnpm install` · `pnpm dev` (web on localhost:5173) · `pnpm test` (Vitest) · `pnpm e2e` (Playwright) · `pnpm build`
 - `E2E_ROUTER=path pnpm e2e` (clean-link e2e) · `node scripts/check-bundle.mjs` (size budget)
-- Functions: `npx supabase functions deploy <name> --remote=<ref> --no-verify-jwt --use-api` (guest functions are public; each validates input). Migrations: paste into the SQL editor for now.
+- Functions: deployed by CI on every push to main once the `SUPABASE_ACCESS_TOKEN` secret exists (then a health check). Manual fallback: `npx supabase functions deploy <name> --remote=<ref> --no-verify-jwt --use-api`. Migrations: paste into the SQL editor for now (CI later).
 
 ## Hard rules
 1. No secrets in the browser or in git. The browser may hold only the Supabase URL and the publishable (anon) key; the build fails on a secret key. Google client secret, service-role key, encryption key and AI keys live in Supabase secrets.
