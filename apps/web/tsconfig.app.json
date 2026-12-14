@@ -24,6 +24,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "../../supabase/functions/_shared/core", "../../supabase/functions/_shared/booking-api.ts", "../../supabase/functions/_shared/http.ts", "../../supabase/functions/_shared/health.ts"],
+  "include": ["src", "../../supabase/functions/_shared/core", "../../supabase/functions/_shared/booking-api.ts", "../../supabase/functions/_shared/http.ts", "../../supabase/functions/_shared/health.ts", "../../supabase/functions/_shared/crypto.ts", "../../supabase/functions/_shared/google.ts"],
   "exclude": ["../../supabase/**/*.test.ts"]
 }
