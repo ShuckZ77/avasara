@@ -1,10 +1,10 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: 5b deployed: slots/book/manage live (CLI, --no-verify-jwt); 0005 applied; full guest journey verified live (API + real page in Chrome); confirmation copy honest in cloud mode
-- State: 174 unit + 20 e2e green; cloud mode works end to end for hosts and guests; live GitHub Pages site still the local demo
-- Next: switch the live site to cloud mode (repo variables); deploy functions from CI; then Google Calendar (busy times + invites); clean URLs (Cloudflare Pages) decision
-- Notes: project region is Tokyo (ap-northeast-1), not Mumbai (~100 ms more for India; new project needed to move); project name should be renamed to avasara
+- Last task: LIVE in cloud mode (14 Dec): repo variables set, deployed; verified on the public URL: real booking + cancel on /u/rishish, /demo works, Google sign-in redirect, no CSP errors, only the publishable key in 51 JS files
+- State: 175 unit + 22 e2e green; guests can book anyone; hosts can sign in only as Google test users until the OAuth app is published
+- Next: owner publishes the Google OAuth app (or adds test users); deploy functions from CI; Google Calendar + Meet (needs own domain for Google verification)
+- Notes: Supabase region Tokyo (not Mumbai); rename project to avasara; domain is now on the critical path
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
 
 ## MVP showcase (days 0–8)
