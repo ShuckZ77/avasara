@@ -8,7 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string
   /** "path" for clean links (hosts that serve the app for any path, e.g. Cloudflare); default: # links. */
   readonly VITE_ROUTER?: string
-  /** Absolute URL of this site for link previews, e.g. https://avasara.pages.dev (default: the GitHub Pages URL). */
+  /** Absolute URL of this site for link previews, e.g. https://avasara.app (default: the GitHub Pages URL). */
   readonly VITE_SITE_URL?: string
 }
 interface ImportMeta {

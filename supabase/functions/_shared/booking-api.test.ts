@@ -144,9 +144,11 @@ describe('HTTP layer', () => {
     expect(pre.status).toBe(204)
     expect(pre.headers.get('Access-Control-Allow-Origin')).toBe('http://127.0.0.1:5173')
     expect((await post('{}', 'https://evil.example')).headers.get('Access-Control-Allow-Origin')).toBe('https://shuckz77.github.io')
-    expect((await post('{}', 'https://avasara.pages.dev')).headers.get('Access-Control-Allow-Origin')).toBe('https://avasara.pages.dev')
-    expect((await post('{}', 'https://abc123.avasara.pages.dev')).headers.get('Access-Control-Allow-Origin')).toBe('https://abc123.avasara.pages.dev')
-    expect((await post('{}', 'https://avasara.pages.dev.evil.com')).headers.get('Access-Control-Allow-Origin')).toBe('https://shuckz77.github.io')
+    expect((await post('{}', 'https://avasara-app.pages.dev')).headers.get('Access-Control-Allow-Origin')).toBe('https://avasara-app.pages.dev')
+    expect((await post('{}', 'https://abc123.avasara-app.pages.dev')).headers.get('Access-Control-Allow-Origin')).toBe('https://abc123.avasara-app.pages.dev')
+    // Look-alikes and someone else's project are not ours.
+    expect((await post('{}', 'https://avasara-app.pages.dev.evil.com')).headers.get('Access-Control-Allow-Origin')).toBe('https://shuckz77.github.io')
+    expect((await post('{}', 'https://avasara.pages.dev')).headers.get('Access-Control-Allow-Origin')).toBe('https://shuckz77.github.io')
   })
   it('maps errors to HTTP status with the AVA code; bad JSON, GET and huge bodies are refused', async () => {
     const taken = await post(JSON.stringify({ handle: 'nobody', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }))

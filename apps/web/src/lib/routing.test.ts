@@ -18,7 +18,7 @@ describe('link styles', () => {
   })
   it('clean links at / (Cloudflare): the private token still sits after a #', async () => {
     const r = await routing('path', '/')
-    expect(r.appUrl('/u/anita', 'https://avasara.pages.dev')).toBe('https://avasara.pages.dev/u/anita')
+    expect(r.appUrl('/u/anita', 'https://avasara.app')).toBe('https://avasara.app/u/anita')
     expect(r.appUrl(r.managePath('/demo', 'id1', 'tok'), 'https://a.dev')).toBe('https://a.dev/demo/b/id1#tok')
     expect(r.appUrl('/login', '')).toBe('/login')
     expect(r.BASENAME).toBe('')

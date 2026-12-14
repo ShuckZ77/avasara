@@ -1,6 +1,6 @@
 // Two link styles from one codebase, chosen at build time:
 //  - hash (default, GitHub Pages: no server rewrites):  https://shuckz77.github.io/avasara/#/u/anita
-//  - path (VITE_ROUTER=path, Cloudflare: serves the app for any path): https://avasara.pages.dev/u/anita
+//  - path (VITE_ROUTER=path, Cloudflare: serves the app for any path): https://avasara.app/u/anita
 // The guest's private manage token ALWAYS sits after a '#', so browsers never send it to any server or log.
 export const PATH_ROUTES = import.meta.env.VITE_ROUTER === 'path'
 
