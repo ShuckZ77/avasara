@@ -7,6 +7,7 @@ import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
 import { getStore, type EventTypeInput } from '@/data/store'
 import { useHostArea } from '@/hooks/useHostArea'
 import { cn } from '@/lib/utils'
+import { PLACEHOLDER } from '@/lib/personas'
 
 const DURATIONS = [15, 30, 45, 60, 90]
 const MEETINGS = ['Google Meet', 'Phone call', 'In person']
@@ -106,7 +107,7 @@ function Editor({ value, onSave, onCancel, saving }: { value: EventTypeInput; on
       <h2 className="text-xl">{v.id ? 'Edit meeting type' : 'New meeting type'}</h2>
       <div>
         <label htmlFor="m-title" className="mb-1.5 block text-[14px] font-medium">Name</label>
-        <Input id="m-title" required maxLength={80} value={v.title} onChange={(e) => set({ title: e.target.value })} placeholder="Coaching session" />
+        <Input id="m-title" required maxLength={80} value={v.title} onChange={(e) => set({ title: e.target.value })} placeholder={PLACEHOLDER.meetingTitle} />
       </div>
       <fieldset>
         <legend className="mb-2 text-[14px] font-medium">Length</legend>

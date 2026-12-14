@@ -4,22 +4,25 @@
 // ⚠️ DEMO ONLY. These are trademarked character names (Marvel: Disney; The Boys: Amazon/Sony). Swap them for original
 //    names before any public launch or marketing; this file is the only place to change.
 export interface Persona { name: string; short: string; headline: string }
+export interface HostCard extends Persona { handle: string; meetingTitle: string }
+export interface GuestCard extends Persona { email: string; notes: string }
 
-const HOSTS: Persona[] = [
-  { name: 'Tony Stark', short: 'Tony', headline: 'Futurist · Mentor' },
-  { name: 'Peter Parker', short: 'Peter', headline: 'Photography coach' },
-  { name: 'Wanda Maximoff', short: 'Wanda', headline: 'Mindfulness coach' },
-  { name: 'Natasha Romanoff', short: 'Natasha', headline: 'Career strategist' },
-  { name: 'Steve Rogers', short: 'Steve', headline: 'Fitness coach' },
-  { name: 'Shuri', short: 'Shuri', headline: 'Tech mentor' },
+// Mix and match (owner, 14 Dec): hosts and guests each come from BOTH universes, drawn independently.
+const HOSTS: HostCard[] = [
+  { name: 'Tony Stark', short: 'Tony', handle: 'tony', headline: 'Futurist · builds things in caves', meetingTitle: 'Genius office hours' },
+  { name: 'Billy Butcher', short: 'Billy', handle: 'butcher', headline: 'Problem solver · diabolical results', meetingTitle: 'Proper planning session' },
+  { name: 'Shuri', short: 'Shuri', handle: 'shuri', headline: 'Tech mentor · upgrades everything', meetingTitle: 'Tech mentoring sprint' },
+  { name: 'Annie January', short: 'Annie', handle: 'starlight', headline: 'Brand coach · no cape required', meetingTitle: 'Rebrand clinic' },
+  { name: 'Wanda Maximoff', short: 'Wanda', handle: 'wanda', headline: 'Mindfulness coach · rewrites sitcoms', meetingTitle: 'Reality check-in' },
+  { name: 'Marvin Milk', short: 'Marvin', handle: 'mm', headline: 'Ops coach · colour-codes everything', meetingTitle: 'Checklist deep-dive' },
 ]
-const GUESTS: Persona[] = [
-  { name: 'Hughie Campbell', short: 'Hughie', headline: '' },
-  { name: 'Annie January', short: 'Annie', headline: '' },
-  { name: 'Billy Butcher', short: 'Billy', headline: '' },
-  { name: 'Kimiko Miyashiro', short: 'Kimiko', headline: '' },
-  { name: 'Marvin Milk', short: 'Marvin', headline: '' },
-  { name: 'Frenchie', short: 'Frenchie', headline: '' },
+const GUESTS: GuestCard[] = [
+  { name: 'Hughie Campbell', short: 'Hughie', headline: '', email: 'hughie@example.com', notes: 'First time booking anything heroic. I will bring snacks. Please no laser eyes.' },
+  { name: 'Peter Parker', short: 'Peter', headline: '', email: 'peter@example.com', notes: 'Might be a few minutes late, something always comes up around 4.' },
+  { name: 'Kimiko Miyashiro', short: 'Kimiko', headline: '', email: 'kimiko@example.com', notes: 'I will mostly listen. Very, very intensely.' },
+  { name: 'Natasha Romanoff', short: 'Natasha', headline: '', email: 'natasha@example.com', notes: 'I already know your agenda. Let us skip to the good part.' },
+  { name: 'Frenchie', short: 'Frenchie', headline: '', email: 'frenchie@example.com', notes: 'Can we talk chemistry? The useful kind, I promise.' },
+  { name: 'Bruce Banner', short: 'Bruce', headline: '', email: 'bruce@example.com', notes: 'Please keep it calm. For everyone\'s sake.' },
 ]
 
 /** Automated runs (unit tests, Playwright) get a fixed cast so results never depend on luck. */
@@ -28,7 +31,15 @@ function automated(): boolean {
 }
 const pick = <T,>(list: T[]) => (automated() ? list[0] : list[Math.floor(Math.random() * list.length)])
 
-/** Chosen once per page load. */
-export const DEMO_HOST: Persona = pick(HOSTS)
-export const DEMO_GUEST: Persona = pick(GUESTS)
+/** Chosen once per page load, independently: the demo's host and guest. */
+export const DEMO_HOST: HostCard = pick(HOSTS)
+export const DEMO_GUEST: GuestCard = pick(GUESTS)
 export const initialsOf = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+
+/** Form placeholders, drawn independently again (so the forms don't just repeat the demo cast). Cheeky but work-safe:
+ *  they show on every host's real booking page. Emails use example.com (reserved for examples). */
+const hostPh = pick(HOSTS), guestPh = pick(GUESTS)
+export const PLACEHOLDER = {
+  guestName: guestPh.name, guestEmail: guestPh.email, guestNotes: guestPh.notes,
+  hostName: hostPh.name, handle: hostPh.handle, meetingTitle: hostPh.meetingTitle, headline: hostPh.headline,
+}

@@ -21,6 +21,7 @@ import { track } from '@/lib/analytics'
 import { dayPart } from '@/lib/format'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
+import { PLACEHOLDER } from '@/lib/personas'
 
 const WEEK = 7
 const MAX_WEEKS = 8
@@ -408,16 +409,16 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               <p className="mt-1 text-[14px] text-muted-foreground">{pickLabel} · {event.durationMin} min</p>
               <div className="mt-5 grid gap-4">
                 <Field id="f-name" label="Name" error={errors.name}>
-                  <Input id="f-name" maxLength={80} autoComplete="name" value={details.name} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'f-name-err' : undefined} onChange={(e) => setDetails({ ...details, name: e.target.value })} placeholder="Rahul Verma" />
+                  <Input id="f-name" maxLength={80} autoComplete="name" value={details.name} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'f-name-err' : undefined} onChange={(e) => setDetails({ ...details, name: e.target.value })} placeholder={PLACEHOLDER.guestName} />
                 </Field>
                 <Field id="f-email" label="Email" hint="Your calendar invite goes here." error={errors.email}>
-                  <Input id="f-email" maxLength={254} type="email" inputMode="email" autoComplete="email" value={details.email} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'f-email-err' : 'f-email-hint'} onChange={(e) => setDetails({ ...details, email: e.target.value })} placeholder="rahul@example.com" />
+                  <Input id="f-email" maxLength={254} type="email" inputMode="email" autoComplete="email" value={details.email} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'f-email-err' : 'f-email-hint'} onChange={(e) => setDetails({ ...details, email: e.target.value })} placeholder={PLACEHOLDER.guestEmail} />
                 </Field>
                 <Field id="f-phone" label="Phone (optional)" hint="For a WhatsApp reminder." error={errors.phone}>
                   <Input id="f-phone" maxLength={20} type="tel" inputMode="tel" autoComplete="tel" value={details.phone} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'f-phone-err' : 'f-phone-hint'} onChange={(e) => setDetails({ ...details, phone: e.target.value })} />
                 </Field>
                 <Field id="f-notes" label="Anything to share before the call? (optional)">
-                  <textarea id="f-notes" maxLength={1000} rows={3} value={details.notes} onChange={(e) => setDetails({ ...details, notes: e.target.value })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
+                  <textarea id="f-notes" maxLength={1000} rows={3} placeholder={PLACEHOLDER.guestNotes} value={details.notes} onChange={(e) => setDetails({ ...details, notes: e.target.value })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
                 </Field>
               </div>
               <Button type="submit" variant="action" size="lg" className="relative mt-6 w-full overflow-hidden" disabled={step === 'booking'} aria-busy={step === 'booking'}>

@@ -10,6 +10,7 @@ import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
 import { cn } from '@/lib/utils'
 import { messageOf } from '@/data/errors'
+import { PLACEHOLDER } from '@/lib/personas'
 
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 
@@ -72,8 +73,8 @@ export function Profile() {
         <label className="grid gap-1.5 text-[14px] font-medium">Name
           <Input maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
         </label>
-        <label className="grid gap-1.5 text-[14px] font-medium">Headline <span className="-mt-1 font-normal text-muted-foreground">One line, e.g. “Career coach · Bengaluru”</span>
-          <Input maxLength={120} value={headline} onChange={(e) => setHeadline(e.target.value)} />
+        <label className="grid gap-1.5 text-[14px] font-medium">Headline <span className="-mt-1 font-normal text-muted-foreground">One line, e.g. “{PLACEHOLDER.headline}”</span>
+          <Input maxLength={120} placeholder={PLACEHOLDER.headline} value={headline} onChange={(e) => setHeadline(e.target.value)} />
         </label>
         <label className="grid gap-1.5 text-[14px] font-medium">Place <span className="-mt-1 font-normal text-muted-foreground">Shown to guests in other time zones</span>
           <Input maxLength={60} value={place} onChange={(e) => setPlace(e.target.value)} placeholder="India" />

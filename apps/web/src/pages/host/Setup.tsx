@@ -15,6 +15,7 @@ import { zoneLongName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { messageOf } from '@/data/errors'
 import { linkFor } from '@/lib/links'
+import { PLACEHOLDER } from '@/lib/personas'
 
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 
@@ -119,7 +120,7 @@ function SetupForm({ host }: { host: HostAccount }) {
               <div className="mt-6 grid gap-5">
                 <div>
                   <label htmlFor="s-name" className="mb-1.5 block text-[14px] font-medium">Your name</label>
-                  <Input id="s-name" maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Anita Rao" />
+                  <Input id="s-name" maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={PLACEHOLDER.hostName} />
                 </div>
                 <div>
                   <label htmlFor="s-handle" className="mb-1.5 block text-[14px] font-medium">Link name</label>
@@ -133,7 +134,7 @@ function SetupForm({ host }: { host: HostAccount }) {
                       aria-describedby="s-handle-msg"
                       aria-invalid={!!problem || handleState === 'taken'}
                       className="h-11 min-w-0 flex-1 bg-transparent px-1 text-base outline-none"
-                      placeholder="anita"
+                      placeholder={PLACEHOLDER.handle}
                       autoCapitalize="none"
                       spellCheck={false}
                     />
@@ -180,7 +181,7 @@ function SetupForm({ host }: { host: HostAccount }) {
               <div className="mt-6 grid gap-5">
                 <div>
                   <label htmlFor="s-title" className="mb-1.5 block text-[14px] font-medium">Meeting name</label>
-                  <Input id="s-title" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Intro call" />
+                  <Input id="s-title" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={PLACEHOLDER.meetingTitle} />
                 </div>
                 <fieldset>
                   <legend className="mb-2 text-[14px] font-medium">Length</legend>
