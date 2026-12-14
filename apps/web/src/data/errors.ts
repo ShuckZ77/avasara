@@ -15,7 +15,6 @@ export const MESSAGES: Record<string, string> = {
   'AVA-3006': "This booking link isn't valid. Check the link in your confirmation.",
   'AVA-3007': 'This booking was cancelled.',
   'AVA-9001': 'Something went wrong. Try again.',
-  'AVA-9002': 'Online booking for this link opens soon.',
   'AVA-9003': "Can't reach Avasara. Check your connection and try again.",
 }
 

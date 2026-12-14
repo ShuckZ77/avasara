@@ -28,5 +28,4 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-5001 | AI | AI reply was not valid JSON for the schema | (none; calendar shows normally) | Fall back to the normal calendar; log the provider and model |
 | AVA-5002 | AI | AI provider quota or key error | "AI help is off right now." | Free-tier limit hit or bad key; hide the AI box |
 | AVA-9001 | System | Unexpected error | "Something went wrong. Try again." | Logs with requestId |
-| AVA-9002 | System | Guest booking not available in cloud mode yet | "Online booking for this link opens soon." | `slots`/`book`/`manage` server functions not deployed |
 | AVA-9003 | System | Network unreachable | "Can't reach Avasara. Check your connection and try again." | Offline or Supabase down; reads were already retried 3 times |

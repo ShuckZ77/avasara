@@ -2,8 +2,9 @@
 // - The Supabase library loads on first use (dynamic import), so guests' first page stays small.
 // - Security lives in the database: RLS + grants (0001/0002) decide what each call may touch;
 //   multi-row saves are single-transaction functions (0003). This file never sends a host id it chose itself.
-// - Guest booking (free slots, book, manage link) needs server functions with the service role: until those
-//   are deployed, those methods fail with AVA-9002 and the public site stays in local mode.
+// - Guests never load the Supabase library: their calls are plain fetch to PostgREST (public host) and to the
+//   server functions slots / book / manage (supabase/functions), which hold the service role. Reads retry on
+//   network loss; a booking is never retried automatically (it could otherwise be made twice).
 // Docs: https://supabase.com/docs/reference/javascript/introduction
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AvasaraError, handleProblem, type HostAccount, type PublicHost } from '@core/model.ts'
@@ -21,6 +22,7 @@ const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,inter
 /** One request for the whole host account (embedded via the foreign keys to profiles). */
 const ACCOUNT_QUERY = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)`
 
+type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: string }
 type AccountRow = ProfileRow & { event_types: EventTypeRow[]; availability_weekly: WeeklyRow[]; availability_overrides: OverrideRow[] }
 interface PgError { code?: string; message?: string; status?: number }
 
@@ -51,11 +53,39 @@ export class SupabaseStore implements DataStore {
   private clientP: Promise<SupabaseClient> | null = null
   private readonly config: CloudConfig
   private readonly makeClient?: () => Promise<SupabaseClient>
+  private readonly fetchFn: typeof fetch
+  private readonly retryDelayMs: number
 
-  /** `makeClient` is for tests (a client with a fake fetch). */
-  constructor(config: CloudConfig, makeClient?: () => Promise<SupabaseClient>) {
+  /** Options are for tests: a client and a fetch wired to a fake network. */
+  constructor(config: CloudConfig, opts: { makeClient?: () => Promise<SupabaseClient>; fetch?: typeof fetch; retryDelayMs?: number } = {}) {
     this.config = config
-    this.makeClient = makeClient
+    this.makeClient = opts.makeClient
+    this.fetchFn = opts.fetch ?? ((...a) => fetch(...a))
+    this.retryDelayMs = opts.retryDelayMs ?? 500
+  }
+
+  /** Plain fetch for guest calls. `retry`: safe reads only (network loss or 5xx; waits 0.5 s, then 1 s). */
+  private async request<T>(path: string, init: RequestInit, retry: boolean): Promise<T> {
+    const attempts = retry ? 3 : 1
+    for (let i = 0; ; i++) {
+      let res: Response | null = null
+      try {
+        res = await this.fetchFn(`${this.config.url}${path}`, {
+          ...init, headers: { apikey: this.config.key, 'Content-Type': 'application/json', Accept: 'application/json' },
+        })
+      } catch { /* network loss: maybe retry below */ }
+      if (res?.ok) return (await res.json()) as T
+      if (res && res.status < 500) {
+        const body = await res.json().catch(() => null) as { error?: { code?: string }; code?: string } | null
+        throw body?.error?.code ? avaError(body.error.code) : toAvaError({ code: body?.code, status: res.status })
+      }
+      if (i + 1 >= attempts) throw avaError(res ? 'AVA-9001' : 'AVA-9003')
+      await new Promise((r) => setTimeout(r, this.retryDelayMs * 2 ** i))
+    }
+  }
+
+  private fn<T>(name: 'slots' | 'book' | 'manage', body: unknown, retry: boolean) {
+    return this.request<T>(`/functions/v1/${name}`, { method: 'POST', body: JSON.stringify(body) }, retry)
   }
 
   /** The Supabase client, created once. PKCE: Google returns ?code=, never tokens in the URL (and no clash with #/ routes). */
@@ -97,22 +127,42 @@ export class SupabaseStore implements DataStore {
   // ---------------- Guest side ----------------
 
   async getPublicHost(handle: string): Promise<PublicHost | null> {
-    const c = await this.client()
-    const p = await this.run(c.from('public_profiles').select('id,handle,name,headline,place,time_zone').eq('handle', handle.toLowerCase()).maybeSingle())
+    const h = handle.toLowerCase()
+    if (handleProblem(h)) return null // not a valid link name: no request needed
+    const rest = <T,>(q: string) => this.request<T>(`/rest/v1/${q}`, { method: 'GET' }, true)
+    const [p] = await rest<ProfileRow[]>(`public_profiles?select=id,handle,name,headline,place,time_zone&handle=eq.${encodeURIComponent(h)}`)
     if (!p) return null
-    const events = await this.run(c.from('event_types').select(EVENT_COLS).eq('host_id', p.id).eq('active', true).order('created_at'))
+    const events = await rest<EventTypeRow[]>(`event_types?select=${EVENT_COLS}&host_id=eq.${p.id}&active=eq.true&order=created_at`)
     return {
       profile: profileFromRow({ ...p, role: 'host', created_at: '' } as ProfileRow),
       eventTypes: (events as EventTypeRow[]).map(eventTypeFromRow),
     }
   }
 
-  // Server functions (slots, book, manage) arrive next; see the header comment.
-  async getFreeSlots(_q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]> { return fail('AVA-9002') }
-  async createBooking(_input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails }): Promise<BookingReceipt> { return fail('AVA-9002') }
-  async getGuestBooking(_id: string, _token: string): Promise<GuestBooking> { return fail('AVA-9002') }
-  async guestCancel(_id: string, _token: string): Promise<void> { return fail('AVA-9002') }
-  async guestReschedule(_id: string, _token: string, _start: Date): Promise<GuestBooking> { return fail('AVA-9002') }
+  async getFreeSlots(q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]> {
+    const r = await this.fn<{ slots: string[] }>('slots', { handle: q.handle, eventSlug: q.eventSlug, from: q.from.toISOString(), to: q.to.toISOString() }, true)
+    return r.slots.map((s) => new Date(s))
+  }
+
+  /** The server re-checks the time and saves it; never retried automatically (no double bookings). */
+  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails }): Promise<BookingReceipt> {
+    const { name, email, phone, notes } = input.guest
+    const r = await this.fn<{ id: string; start: string; end: string; token: string }>('book', {
+      handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
+      guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}) },
+    }, false)
+    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token }
+  }
+
+  /** Guest manage link: a malformed id or token is answered locally, like a wrong one (AVA-3006). */
+  private manage(action: 'get' | 'cancel' | 'reschedule', id: string, token: string, start?: Date) {
+    if (!/^[0-9a-f-]{36}$/.test(id) || !/^[0-9a-f]{32}$/.test(token)) return fail('AVA-3006')
+    return this.fn<GuestView>('manage', { action, id, token, ...(start ? { start: start.toISOString() } : {}) }, action === 'get')
+      .then((v) => ({ ...v, start: new Date(v.start), end: new Date(v.end) }))
+  }
+  async getGuestBooking(id: string, token: string): Promise<GuestBooking> { return this.manage('get', id, token) }
+  async guestCancel(id: string, token: string): Promise<void> { await this.manage('cancel', id, token) }
+  async guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking> { return this.manage('reschedule', id, token, start) }
 
   // ---------------- Sign-in ----------------
 

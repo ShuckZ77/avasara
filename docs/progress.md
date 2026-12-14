@@ -1,10 +1,10 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: full review (2 independent reviewers): security fixes (0004 row caps, hidden token hash, locked future objects, build-time secret guard, frame guard) and 7 stuck/silent-failure fixes on host and guest screens
-- State: 154 unit + 20 e2e green; no redirect loops; every async screen shows an error + retry; owner must run 0004 in the SQL editor
-- Next: 5b server functions (slots, book, manage) via Supabase CLI; then cloud mode on the live site; clean URLs (no #) decision pending
-- Waiting on owner: run 0004; turn off the unused Email provider in Supabase; clean-URL hosting decision; domain later
+- Last task: 5b guest booking in cloud: server functions slots/book/manage (+0005 server grants), one shared scheduling core for browser and server, cloud store calls them with plain fetch
+- State: 174 unit + 20 e2e green; functions NOT deployed yet; 0005 NOT applied yet
+- Next: owner runs `npx supabase login` + 0005 in SQL editor; agent deploys the 3 functions (--no-verify-jwt) and tests live bookings on /u/rishish; then live site to cloud mode
+- Waiting on owner: CLI login, run 0005; clean-URL hosting decision; domain later
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
 
 ## MVP showcase (days 0–8)

@@ -24,7 +24,7 @@ function fakeNetwork(handler: Handler, opts: { offline?: boolean } = {}) {
     const url = new URL(String(input instanceof Request ? input.url : input))
     const headers = new Headers(init?.headers)
     const call: Call = {
-      method: init?.method ?? 'GET', path: url.pathname.replace('/rest/v1/', ''), query: url.searchParams,
+      method: init?.method ?? 'GET', path: url.pathname.replace(/^\/(rest|functions)\/v1\//, ''), query: url.searchParams,
       body: init?.body ? JSON.parse(String(init.body)) : undefined, headers,
     }
     calls.push(call)
@@ -57,11 +57,14 @@ function signedInStorage() {
 function storeWith(handler: Handler, opts: { signedIn?: boolean; offline?: boolean } = {}) {
   const net = fakeNetwork(handler, opts)
   const storage = opts.signedIn ? signedInStorage() : { getItem: () => null, setItem: () => {}, removeItem: () => {} }
-  const store = new SupabaseStore({ url: URL_, key: 'sb_publishable_test' }, async () =>
-    createClient(URL_, 'sb_publishable_test', {
+  const store = new SupabaseStore({ url: URL_, key: 'sb_publishable_test' }, {
+    makeClient: async () => createClient(URL_, 'sb_publishable_test', {
       global: { fetch: net.fetch as typeof fetch },
       auth: { storage, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false },
-    }))
+    }),
+    fetch: net.fetch as typeof fetch,
+    retryDelayMs: 1,
+  })
   return { store, calls: net.calls, attempts: net.attempts }
 }
 
@@ -128,16 +131,43 @@ describe('SupabaseStore (guest side)', () => {
   it('returns null for an unknown link', async () => {
     expect(await storeWith((c) => (c.path === 'public_profiles' ? { body: [] } : undefined)).store.getPublicHost('nobody')).toBeNull()
   })
-  it('offline: reads are retried 3 times by supabase-js (1 s, 2 s, 4 s), then show AVA-9003', async () => {
+  it('offline: guest reads are tried 3 times, then show AVA-9003', async () => {
     const { store, attempts } = storeWith(() => undefined, { offline: true })
     expect(await code(store.getPublicHost('anita'))).toBe('AVA-9003')
-    expect(attempts.n).toBe(4)
-  }, 15_000)
-  it('guest booking waits for the server functions (AVA-9002), never writing tables directly', async () => {
-    const { store, calls } = storeWith(() => undefined)
-    expect(await code(store.getFreeSlots({ handle: 'anita', eventSlug: 'intro', from: new Date(), to: new Date() }))).toBe('AVA-9002')
-    expect(await code(store.createBooking({ handle: 'anita', eventSlug: 'intro', start: new Date(), guest: { name: 'R', email: 'r@x.io' } }))).toBe('AVA-9002')
-    expect(calls).toEqual([])
+    expect(attempts.n).toBe(3)
+  })
+  it('free times come from the slots function, with only the public key (no Supabase library for guests)', async () => {
+    const { store, calls } = storeWith((c) => (c.path === 'slots' ? { body: { slots: ['2027-01-04T04:30:00.000Z'] } } : undefined))
+    const from = new Date('2027-01-03T18:30:00Z')
+    const to = new Date('2027-01-10T18:30:00Z')
+    expect(await store.getFreeSlots({ handle: 'anita', eventSlug: 'intro', from, to })).toEqual([new Date('2027-01-04T04:30:00Z')])
+    expect(calls[0]).toMatchObject({ method: 'POST', body: { handle: 'anita', eventSlug: 'intro', from: from.toISOString(), to: to.toISOString() } })
+    expect(calls[0].headers.get('apikey')).toBe('sb_publishable_test')
+    expect(calls[0].headers.get('Authorization')).toBeNull()
+  })
+  it('booking: receipt with the private token; a taken time is AVA-3001; a server error is never retried', async () => {
+    let reply: Reply = { body: { id: 'b1', start: '2027-01-04T04:30:00.000Z', end: '2027-01-04T05:00:00.000Z', token: 'a'.repeat(32) } }
+    const { store, calls } = storeWith((c) => (c.path === 'book' ? reply : undefined))
+    const input = { handle: 'anita', eventSlug: 'intro', start: new Date('2027-01-04T04:30:00Z'), guest: { name: ' Rahul ', email: 'r@x.io', phone: ' ' } }
+    expect(await store.createBooking(input)).toEqual({ id: 'b1', start: new Date('2027-01-04T04:30:00Z'), end: new Date('2027-01-04T05:00:00Z'), cancelToken: 'a'.repeat(32) })
+    expect(calls[0].body).toMatchObject({ guest: { name: 'Rahul', email: 'r@x.io' } })
+    expect((calls[0].body as { guest: object }).guest).not.toHaveProperty('phone')
+    reply = { status: 409, body: { error: { code: 'AVA-3001', message: 'taken' } } }
+    expect(await code(store.createBooking(input))).toBe('AVA-3001')
+    reply = { status: 500, body: { error: { code: 'AVA-9001' } } }
+    const before = calls.length
+    expect(await code(store.createBooking(input))).toBe('AVA-9001')
+    expect(calls.length - before).toBe(1)
+  })
+  it('manage link: a malformed token is refused without a request; actions go to the manage function', async () => {
+    const view = { id: '00000000-0000-4000-8000-000000000001', hostName: 'Anita', hostHandle: 'anita', hostTimeZone: 'Asia/Kolkata', eventSlug: 'intro',
+      eventTitle: 'Intro', durationMin: 30, meeting: 'Meet', start: '2027-01-04T04:30:00.000Z', end: '2027-01-04T05:00:00.000Z', status: 'cancelled' }
+    const { store, calls } = storeWith((c) => (c.path === 'manage' ? { body: view } : undefined))
+    expect(await code(store.getGuestBooking(view.id, 'not-a-token'))).toBe('AVA-3006')
+    expect(calls).toHaveLength(0)
+    await store.guestCancel(view.id, 'b'.repeat(32))
+    expect(calls[0].body).toEqual({ action: 'cancel', id: view.id, token: 'b'.repeat(32) })
+    expect((await store.getGuestBooking(view.id, 'b'.repeat(32))).start).toEqual(new Date('2027-01-04T04:30:00Z'))
   })
 })
 
