@@ -47,7 +47,10 @@ export function GoogleSignInButton({ clientId, onCredential, onUnavailable }: {
   return (
     <div className="relative h-11">
       {!ready && <div aria-hidden="true" className="breathe absolute inset-0 rounded-full border border-line-strong bg-muted/50" />}
-      <div ref={box} className="flex justify-center" aria-label="Continue with Google" />
+      {/* Google's button is an embedded frame with a light colour scheme. If its container is dark, browsers paint the
+          frame's background white (a box behind the button in dark mode). Matching the scheme keeps it transparent.
+          https://developer.mozilla.org/docs/Web/CSS/color-scheme */}
+      <div ref={box} className="flex justify-center [color-scheme:light]" aria-label="Continue with Google" />
     </div>
   )
 }
