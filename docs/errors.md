@@ -8,6 +8,7 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-1002 | Auth | Google refresh token missing | "Reconnect Google to continue." | Sign-in did not request offline access; check `access_type=offline`, `prompt=consent` |
 | AVA-1003 | Auth | Google refresh failed (revoked or expired) | "Google access was removed. Reconnect Google." | Host removed access or testing-mode token expired; set `google_tokens.status='broken'` |
 | AVA-1004 | Auth | Missing scope | "Avasara needs calendar access. Reconnect Google." | Host unticked a permission on the consent screen |
+| AVA-1005 | Auth | Sign-in failed or cancelled | "Sign-in didn't finish. Try again." | Google returned `?error=`, the code exchange failed, or the provider is not enabled in Supabase |
 | AVA-2001 | Host | Username not found | "This booking link doesn't exist." | Typo or deleted host |
 | AVA-2002 | Host | Event type not found or inactive | "This meeting type isn't available." | Paused or deleted |
 | AVA-2003 | Host | Host has no availability set | "No times are open yet." | Host must set hours |
@@ -27,3 +28,5 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-5001 | AI | AI reply was not valid JSON for the schema | (none; calendar shows normally) | Fall back to the normal calendar; log the provider and model |
 | AVA-5002 | AI | AI provider quota or key error | "AI help is off right now." | Free-tier limit hit or bad key; hide the AI box |
 | AVA-9001 | System | Unexpected error | "Something went wrong. Try again." | Logs with requestId |
+| AVA-9002 | System | Guest booking not available in cloud mode yet | "Online booking for this link opens soon." | `slots`/`book`/`manage` server functions not deployed |
+| AVA-9003 | System | Network unreachable | "Can't reach Avasara. Check your connection and try again." | Offline or Supabase down; reads were already retried 3 times |

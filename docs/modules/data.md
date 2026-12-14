@@ -3,7 +3,7 @@
 Supabase Postgres. Migrations in `supabase/migrations/`, applied with `supabase db push`. From P8, Drizzle ORM keeps one schema for Postgres and SQLite.
 
 ## Schema
-The master definition is `supabase/migrations/0001_init.sql`: tables, checks, the `bookings_no_overlap` exclusion constraint and row-level security. `supabase/migrations/schema.test.ts` runs it in real Postgres (PGlite, developer-only) and checks the double-booking guard, link-name rules and RLS for guests and hosts.
+Migrations, in order: `0001_init.sql` (tables, checks, the `bookings_no_overlap` exclusion constraint, RLS), `0002_explicit_grants.sql` (exact rights per role; new Supabase projects grant nothing by default), `0003_host_actions.sql` (`complete_setup`, `save_hours`, `set_days_off`: multi-row saves as one transaction, SECURITY INVOKER so RLS still applies). Never edit an applied migration; add a new one. Applied to the live project (ref `osltydpcgirnqtygvcxa`) by hand in the SQL editor so far. `supabase/migrations/schema.test.ts` runs all of them in real Postgres (PGlite, developer-only) under both the old and new Supabase default grants.
 
 ## Stores (adapters)
 Every screen talks to one contract, `DataStore` (`apps/web/src/data/store.ts`); screens never import an adapter.
@@ -11,8 +11,10 @@ Every screen talks to one contract, `DataStore` (`apps/web/src/data/store.ts`); 
 | Adapter | When | Notes |
 | --- | --- | --- |
 | `LocalStore` (`data/local-store.ts`) | Now (default) | Whole model in this browser: **IndexedDB via Dexie** (`data/backend.ts`, database `avasara`), with a localStorage JSON fallback where IndexedDB is missing. Tables and columns are identical to the SQL (`data/rows.ts`). Bookings are re-checked and written in one transaction (no double booking across tabs). Guest link tokens stored only as SHA-256 hashes. Seeded with the sample host. See it at `#/db`. |
-| `SupabaseStore` | Day 2+ (`VITE_DATA_STORE=supabase`) | Real shared links; free slots from the `slots` function, bookings via the `book` function. |
+| `SupabaseStore` (`data/supabase-store.ts`) | `VITE_DATA_STORE=supabase` + URL + publishable key (`data/config.ts`) | Shared database. supabase-js loads on first use (own `supabase-` chunk, 60 KB budget). Google sign-in with PKCE; `lib/auth-redirect.ts` finishes it before the router starts. Host account = one request (embedded joins). Multi-row saves call the 0003 functions. Reads retry 3x on network loss (supabase-js); errors map to AVA codes (`toAvaError`). Guest booking methods return AVA-9002 until the `slots`/`book`/`manage` server functions are deployed. |
 | SQLite (Drizzle) | P8 Docker | One schema for Postgres and SQLite. |
+
+Shared input rules (`data/rules.ts`) and messages (`data/errors.ts`) are used by both adapters, so local and cloud accept exactly the same input.
 
 No two-way sync: bookings need one shared source of truth to prevent double booking. When a host first connects Supabase, a one-time "import my local setup" copies their profile, hours and meeting types.
 
@@ -48,7 +50,8 @@ Row Level Security is **on for every table**. Policies use `auth.uid() = host_id
 
 - Every migration that creates a table also runs `alter table ... enable row level security`. A CI check (`scripts/check-rls.sql`) fails if any public table has RLS off.
 - The booking page never reads `bookings`; it calls the `slots` function, which returns times only.
-- Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are allowed in the browser. Service key only in function secrets.
+- Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are allowed in the browser; `data/config.ts` refuses `sb_secret_` and service_role keys at startup. Service key only in function secrets. CI reads them from repository variables.
+- The CSP `connect-src` allows only the configured Supabase URL (vite.config.ts).
 - A GitHub Actions cron pings the project daily during the showcase so it does not pause.
 - Delete dev logs older than 7 days; keep logs free of personal data.
 - Reserved handles list in `core/handles.ts`.

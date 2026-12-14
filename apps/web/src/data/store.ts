@@ -1,8 +1,10 @@
 // The one contract every screen uses for data. Adapters: LocalStore (now, in this browser),
-// SupabaseStore (Day 2+, real shared links), SQLite (P8 self-hosting). Screens never import an adapter.
+// SupabaseStore (shared database; supabase-store.ts), SQLite (P8 self-hosting). Screens never import an adapter.
 import type { EventType, HostAccount, PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
+import { cloudConfig } from './config'
 import { LocalStore } from './local-store'
+import { SupabaseStore } from './supabase-store'
 
 export interface GuestDetails {
   name: string
@@ -106,10 +108,11 @@ export type EventTypeInput = Omit<EventType, 'id' | 'hostId' | 'slug'> & { id?: 
 
 let instance: DataStore | null = null
 
-/** Picks the adapter from config. VITE_DATA_STORE=supabase arrives with Day 2; local is the default. */
+/** Picks the adapter from config: VITE_DATA_STORE=supabase (+ URL and publishable key) for the shared database; local otherwise. */
 export function getStore(): DataStore {
   if (!instance) {
-    instance = new LocalStore()
+    const cloud = cloudConfig()
+    instance = cloud ? new SupabaseStore(cloud) : new LocalStore()
     // Development only: inspect the store from the browser console (window.__avasara.store).
     if (import.meta.env.DEV) (window as unknown as { __avasara: object }).__avasara = { store: instance }
   }

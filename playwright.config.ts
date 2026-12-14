@@ -27,5 +27,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/avasara/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // Always local mode, even if apps/web/.env.local switches the app to Supabase: tests never touch real data.
+    env: { VITE_DATA_STORE: 'local' },
   },
 })

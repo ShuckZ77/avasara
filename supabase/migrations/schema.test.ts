@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -211,5 +211,39 @@ describe.each([
       .rejects.toThrow(/row-level security/)
     const g = await as<{ slug: string }>('anon', null, `select slug from public.event_types where host_id = $1 order by slug`, [A])
     expect(g.rows.map((r) => r.slug)).toEqual(['deep-dive', 'intro'])
+  })
+
+  it('host actions run as one transaction, only for the signed-in host', async () => {
+    const C = '00000000-0000-0000-0000-0000000000ce'
+    await db.exec(`insert into auth.users values ('${C}'); insert into public.profiles (id) values ('${C}')`)
+    const week = JSON.stringify([{ weekday: 1, start_min: 540, end_min: 1020 }, { weekday: 2, start_min: 540, end_min: 1020 }])
+    const setup = (handle: string) =>
+      as('authenticated', C, `select public.complete_setup($1, 'Chitra Iyer', 'Asia/Kolkata', $2::jsonb, 'intro', 'Intro call', 30, 'Google Meet')`, [handle, week])
+
+    // All or nothing: a taken link name rolls back the hours too.
+    await expect(setup('priya')).rejects.toThrow(/duplicate key|unique/)
+    const none = await db.query<{ n: number }>(`select count(*)::int as n from public.availability_weekly where host_id = '${C}'`)
+    expect(none.rows[0]?.n).toBe(0)
+
+    await setup('chitra')
+    const p = await db.query<{ handle: string; n: number; e: number }>(`select handle,
+      (select count(*)::int from public.availability_weekly where host_id = '${C}') as n,
+      (select count(*)::int from public.event_types where host_id = '${C}') as e from public.profiles where id = '${C}'`)
+    expect(p.rows[0]).toEqual({ handle: 'chitra', n: 2, e: 1 })
+
+    // Replace hours and days off; other hosts are untouched; empty hours are refused.
+    const before = await db.query<{ n: number }>(`select count(*)::int as n from public.availability_weekly where host_id <> '${C}'`)
+    await as('authenticated', C, `select public.save_hours($1::jsonb)`, [JSON.stringify([{ weekday: 3, start_min: 600, end_min: 660 }])])
+    await as('authenticated', C, `select public.set_days_off($1::date[])`, [['2027-02-01', '2027-02-01', '2027-02-02']])
+    const after = await db.query<{ mine: number; others: number; off: number }>(`select
+      (select count(*)::int from public.availability_weekly where host_id = '${C}') as mine,
+      (select count(*)::int from public.availability_weekly where host_id <> '${C}') as others,
+      (select count(*)::int from public.availability_overrides where host_id = '${C}') as off`)
+    expect(after.rows[0]).toEqual({ mine: 1, others: before.rows[0]?.n, off: 2 })
+    await expect(as('authenticated', C, `select public.save_hours('[]'::jsonb)`)).rejects.toThrow(/1 to 50/)
+
+    // Guests can't call them at all.
+    await expect(as('anon', null, `select public.save_hours($1::jsonb)`, [week])).rejects.toThrow(/permission denied/)
+    await expect(as('anon', null, `select public.set_days_off('{}'::date[])`)).rejects.toThrow(/permission denied/)
   })
 })

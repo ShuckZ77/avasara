@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Info } from 'lucide-react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { SiteFooter } from '@/components/layout/SiteFooter'
@@ -8,21 +8,32 @@ import { SiteHeader } from '@/components/layout/SiteHeader'
 import { getStore } from '@/data/store'
 import { useHost } from '@/hooks/useHost'
 import { track } from '@/lib/analytics'
+import { MESSAGES } from '@/data/errors'
+import { AvasaraError } from '@core/model.ts'
 
 export function Login() {
   const { host } = useHost()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
+  const [params] = useSearchParams()
+  const [error, setError] = useState(params.get('signin') === 'failed' ? MESSAGES['AVA-1005'] : '')
   const local = getStore().kind === 'local'
 
   if (host) return <Navigate to={host.setupComplete ? '/app' : '/setup'} replace />
 
   async function signIn() {
     setBusy(true)
-    const before = await getStore().currentHost()
-    const account = await getStore().signIn()
-    track('host_signed_in', { new_host: !before && !account.setupComplete })
-    navigate(account.setupComplete ? '/app' : '/setup', { replace: true })
+    setError('')
+    try {
+      const before = await getStore().currentHost()
+      // Cloud mode leaves for Google here and comes back through finishAuthRedirect (main.tsx).
+      const account = await getStore().signIn()
+      track('host_signed_in', { new_host: !before && !account.setupComplete })
+      navigate(account.setupComplete ? '/app' : '/setup', { replace: true })
+    } catch (e) {
+      setError(e instanceof AvasaraError ? e.message : MESSAGES['AVA-1005'])
+      setBusy(false)
+    }
   }
 
   return (
@@ -40,6 +51,9 @@ export function Login() {
             <Button className="w-full" size="lg" onClick={signIn} disabled={busy || host === undefined} aria-busy={busy}>
               {busy ? 'Signing in…' : 'Continue with Google'}
             </Button>
+            {error && (
+              <p role="alert" className="mt-4 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{error}</p>
+            )}
             <p className="mt-4 text-[13px] text-muted-foreground">
               We only check when you are busy and add the meetings people book.
             </p>

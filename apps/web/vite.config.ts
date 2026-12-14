@@ -11,9 +11,15 @@ import { defineConfig, type Plugin } from 'vite'
  * https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP
  */
 function csp(): Plugin {
+  let api = ''
   return {
     name: 'avasara-csp',
     apply: 'build',
+    configResolved(config) {
+      // Cloud builds may talk to their own Supabase project, and nothing else.
+      const url = config.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '') ?? ''
+      api = config.env.VITE_DATA_STORE === 'supabase' && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ? ` ${url}` : ''
+    },
     transformIndexHtml(html) {
       const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
         (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`,
@@ -24,7 +30,7 @@ function csp(): Plugin {
         "style-src 'self' 'unsafe-inline'", // React style attributes (glider positions, flag)
         "img-src 'self' data:",
         "font-src 'self'",
-        "connect-src 'self'", // add the Supabase URL with Day 2
+        `connect-src 'self'${api}`,
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
@@ -43,6 +49,15 @@ export default defineConfig({
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
       '@core': path.resolve(import.meta.dirname, '../../supabase/functions/_shared/core'),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        // The Supabase library gets its own named chunk (cloud mode only, loaded on first data use) so the
+        // size check can budget it on its own. https://vite.dev/guide/build#chunking-strategy
+        manualChunks: (id: string) => (id.includes('/node_modules/') && id.includes('@supabase') ? 'supabase' : undefined),
+      },
     },
   },
   // 127.0.0.1 so both http://localhost:5173 and http://127.0.0.1:5173 work on Windows.

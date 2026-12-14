@@ -1,0 +1,213 @@
+// SupabaseStore against the REAL supabase-js client with a fake network: checks the exact requests it sends
+// (table, filters, body) and how answers and errors map back. Row-level security itself is tested on real
+// Postgres in supabase/migrations/schema.test.ts, and live from outside before each release.
+import { createClient } from '@supabase/supabase-js'
+import { describe, expect, it } from 'vitest'
+import { AvasaraError } from '@core/model.ts'
+import { cloudConfig } from './config'
+import { accountFromRow, SupabaseStore, toAvaError } from './supabase-store'
+
+const URL_ = 'https://testref.supabase.co'
+const UID = '00000000-0000-0000-0000-0000000000aa'
+
+interface Call { method: string; path: string; query: URLSearchParams; body: unknown; headers: Headers }
+type Reply = { status?: number; body?: unknown }
+type Handler = (c: Call) => Reply | undefined
+
+/** A fake network for supabase-js. `handler` answers each request; unanswered requests fail the test. */
+function fakeNetwork(handler: Handler, opts: { offline?: boolean } = {}) {
+  const calls: Call[] = []
+  const attempts = { n: 0 }
+  const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    attempts.n++
+    if (opts.offline) throw new TypeError('Failed to fetch')
+    const url = new URL(String(input instanceof Request ? input.url : input))
+    const headers = new Headers(init?.headers)
+    const call: Call = {
+      method: init?.method ?? 'GET', path: url.pathname.replace('/rest/v1/', ''), query: url.searchParams,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined, headers,
+    }
+    calls.push(call)
+    const r = handler(call)
+    if (!r) throw new Error(`unexpected request ${call.method} ${url.pathname}?${url.searchParams}`)
+    let body = r.body ?? null
+    // .maybeSingle() may ask PostgREST for one object instead of an array.
+    if (headers.get('Accept')?.includes('vnd.pgrst.object') && Array.isArray(body)) {
+      if (!body.length) return new Response(JSON.stringify({ code: 'PGRST116', message: 'no rows' }), { status: 406 })
+      body = body[0]
+    }
+    return new Response(body === null ? null : JSON.stringify(body), { status: r.status ?? 200, headers: { 'Content-Type': 'application/json' } })
+  }
+  return { calls, fetch, attempts }
+}
+
+/** A stored session, as supabase-js keeps it after Google sign-in (no network needed to read it). */
+function signedInStorage() {
+  const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, role: 'authenticated', exp })}.sig`
+  const session = {
+    access_token: jwt, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: exp,
+    user: { id: UID, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: { full_name: 'Anita Rao' }, created_at: '' },
+  }
+  const mem = new Map([['sb-testref-auth-token', JSON.stringify(session)]])
+  return { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) }
+}
+
+function storeWith(handler: Handler, opts: { signedIn?: boolean; offline?: boolean } = {}) {
+  const net = fakeNetwork(handler, opts)
+  const storage = opts.signedIn ? signedInStorage() : { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+  const store = new SupabaseStore({ url: URL_, key: 'sb_publishable_test' }, async () =>
+    createClient(URL_, 'sb_publishable_test', {
+      global: { fetch: net.fetch as typeof fetch },
+      auth: { storage, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false },
+    }))
+  return { store, calls: net.calls, attempts: net.attempts }
+}
+
+const eventRow = (o: Partial<Record<string, unknown>> = {}) => ({
+  id: 'e1', host_id: UID, slug: 'intro', title: 'Intro call', description: null, meeting: 'Google Meet', duration_min: 30,
+  interval_min: null, buffer_before_min: 0, buffer_after_min: 0, min_notice_min: 120, window_days: 60, daily_cap: null,
+  active: true, created_at: '2026-12-14T00:00:00Z', ...o,
+})
+const accountRow = (o: Partial<Record<string, unknown>> = {}) => ({
+  id: UID, handle: 'anita', name: 'Anita Rao', headline: null, time_zone: 'Asia/Kolkata', place: null, role: 'host', created_at: '',
+  event_types: [eventRow()], availability_weekly: [{ host_id: UID, weekday: 1, start_min: 540, end_min: 1020 }], availability_overrides: [], ...o,
+})
+const pgError = (status: number, code: string) => ({ status, body: { code, message: code, details: null, hint: null } })
+
+async function code(p: Promise<unknown>) {
+  try { await p } catch (e) { return e instanceof AvasaraError ? e.code : String(e) }
+  return 'no error'
+}
+
+describe('cloudConfig', () => {
+  const env = (o: Partial<ImportMetaEnv>) => ({ VITE_DATA_STORE: 'supabase', VITE_SUPABASE_URL: URL_, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x', ...o }) as ImportMetaEnv
+  it('is off unless switched on with a URL and a key', () => {
+    expect(cloudConfig(env({ VITE_DATA_STORE: 'local' }))).toBeNull()
+    expect(cloudConfig(env({ VITE_SUPABASE_PUBLISHABLE_KEY: '' }))).toBeNull()
+    expect(cloudConfig(env({ VITE_SUPABASE_URL: `${URL_}/` }))).toEqual({ url: URL_, key: 'sb_publishable_x' })
+  })
+  it('refuses secret keys and non-Supabase URLs in a browser build', () => {
+    expect(() => cloudConfig(env({ VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_x' }))).toThrow(/secret/)
+    const serviceJwt = `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ role: 'service_role' }))}.x`
+    expect(() => cloudConfig(env({ VITE_SUPABASE_PUBLISHABLE_KEY: serviceJwt }))).toThrow(/service_role/)
+    expect(() => cloudConfig(env({ VITE_SUPABASE_URL: 'http://evil.example.com' }))).toThrow(/supabase\.co/)
+  })
+})
+
+describe('error mapping', () => {
+  it('turns database errors into AVA codes', () => {
+    expect(toAvaError({ code: '23505' }).code).toBe('AVA-2004')
+    expect(toAvaError({ code: '23514' }).code).toBe('AVA-2005')
+    expect(toAvaError({ code: '23P01' }).code).toBe('AVA-3001')
+    expect(toAvaError({ code: '42501' }).code).toBe('AVA-1001')
+    expect(toAvaError({ message: 'TypeError: Failed to fetch' }).code).toBe('AVA-9003')
+    expect(toAvaError({ code: 'XX000' }).code).toBe('AVA-9001')
+  })
+  it('builds the account and decides when setup is complete', () => {
+    expect(accountFromRow(accountRow() as never).setupComplete).toBe(true)
+    expect(accountFromRow(accountRow({ handle: null }) as never).setupComplete).toBe(false)
+    expect(accountFromRow(accountRow({ event_types: [eventRow({ active: false })] }) as never).setupComplete).toBe(false)
+  })
+})
+
+describe('SupabaseStore (guest side)', () => {
+  it('reads a public host from the safe view and only active meeting types', async () => {
+    const { store, calls } = storeWith((c) => {
+      if (c.path === 'public_profiles') return { body: [{ id: UID, handle: 'anita', name: 'Anita Rao', headline: null, place: 'India', time_zone: 'Asia/Kolkata' }] }
+      if (c.path === 'event_types') return { body: [eventRow()] }
+    })
+    const host = await store.getPublicHost('Anita')
+    expect(host?.profile).toMatchObject({ handle: 'anita', name: 'Anita Rao', place: 'India' })
+    expect(host?.eventTypes.map((e) => e.slug)).toEqual(['intro'])
+    expect(calls[0].query.get('handle')).toBe('eq.anita')
+    expect(calls[1].query.get('active')).toBe('eq.true')
+    expect(calls[1].query.get('host_id')).toBe(`eq.${UID}`)
+  })
+  it('returns null for an unknown link', async () => {
+    expect(await storeWith((c) => (c.path === 'public_profiles' ? { body: [] } : undefined)).store.getPublicHost('nobody')).toBeNull()
+  })
+  it('offline: reads are retried 3 times by supabase-js (1 s, 2 s, 4 s), then show AVA-9003', async () => {
+    const { store, attempts } = storeWith(() => undefined, { offline: true })
+    expect(await code(store.getPublicHost('anita'))).toBe('AVA-9003')
+    expect(attempts.n).toBe(4)
+  }, 15_000)
+  it('guest booking waits for the server functions (AVA-9002), never writing tables directly', async () => {
+    const { store, calls } = storeWith(() => undefined)
+    expect(await code(store.getFreeSlots({ handle: 'anita', eventSlug: 'intro', from: new Date(), to: new Date() }))).toBe('AVA-9002')
+    expect(await code(store.createBooking({ handle: 'anita', eventSlug: 'intro', start: new Date(), guest: { name: 'R', email: 'r@x.io' } }))).toBe('AVA-9002')
+    expect(calls).toEqual([])
+  })
+})
+
+describe('SupabaseStore (host side)', () => {
+  it('signed out: no host, and host actions ask to sign in', async () => {
+    const { store } = storeWith(() => undefined)
+    expect(await store.currentHost()).toBeNull()
+    expect(await code(store.saveHours([{ weekday: 1, start: '09:00', end: '17:00' }]))).toBe('AVA-1001')
+  })
+
+  it('first sign-in creates the profile once (ON CONFLICT DO NOTHING), then loads the account in one request', async () => {
+    let created = false
+    const { store, calls } = storeWith((c) => {
+      if (c.path === 'profiles' && c.method === 'GET') return { body: created ? [accountRow({ handle: null, event_types: [], availability_weekly: [] })] : [] }
+      if (c.path === 'profiles' && c.method === 'POST') { created = true; return { status: 201 } }
+    }, { signedIn: true })
+    const host = await store.currentHost()
+    expect(host?.profile.name).toBe('Anita Rao')
+    expect(host?.setupComplete).toBe(false)
+    const insert = calls.find((c) => c.method === 'POST')!
+    expect(insert.body).toMatchObject({ id: UID, name: 'Anita Rao' })
+    expect(insert.headers.get('Prefer')).toContain('resolution=ignore-duplicates')
+    expect(calls[0].query.get('select')).toContain('event_types(')
+    expect(calls[0].headers.get('Authorization')).toMatch(/^Bearer ey/)
+  })
+
+  it('setup finishes in ONE database call (all or nothing)', async () => {
+    const { store, calls } = storeWith((c) => {
+      if (c.path === 'rpc/complete_setup') return { status: 204 }
+      if (c.path === 'profiles') return { body: [accountRow()] }
+    }, { signedIn: true })
+    const host = await store.completeSetup({
+      name: ' Anita Rao ', handle: 'Anita', timeZone: 'Asia/Kolkata', weekly: [{ weekday: 1, start: '09:00', end: '17:00' }],
+      firstEvent: { title: 'Intro call', durationMin: 30, meeting: 'Google Meet' },
+    })
+    expect(host.setupComplete).toBe(true)
+    expect(calls[0].body).toMatchObject({
+      p_handle: 'anita', p_name: 'Anita Rao', p_event_slug: 'intro-call', p_weekly: [{ weekday: 1, start_min: 540, end_min: 1020 }],
+    })
+  })
+
+  it('a taken link name shows AVA-2004; bad input never reaches the database', async () => {
+    const { store, calls } = storeWith((c) => (c.path === 'profiles' && c.method === 'PATCH' ? pgError(409, '23505') : undefined), { signedIn: true })
+    expect(await code(store.saveProfile({ name: 'Anita Rao', handle: 'priya', timeZone: 'Asia/Kolkata' }))).toBe('AVA-2004')
+    expect(await code(store.saveProfile({ name: 'A', handle: 'anita', timeZone: 'Asia/Kolkata' }))).toBe('AVA-2005')
+    expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1)
+  })
+
+  it('deleting a meeting type that has bookings pauses it instead', async () => {
+    const { store, calls } = storeWith((c) => {
+      if (c.path === 'profiles') return { body: [accountRow({ event_types: [eventRow(), eventRow({ id: 'e2', slug: 'deep' })] })] }
+      if (c.path === 'event_types' && c.method === 'DELETE') return pgError(409, '23503')
+      if (c.path === 'event_types' && c.method === 'PATCH') return { status: 204 }
+    }, { signedIn: true })
+    await store.deleteEventType('e2')
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ active: false })
+  })
+
+  it('lists bookings with meeting details in one request; cancelling a missing booking is AVA-2007', async () => {
+    const { store, calls } = storeWith((c) => {
+      if (c.path === 'bookings' && c.method === 'GET') return { body: [{
+        id: 'b1', guest_name: 'Rahul', guest_email: 'r@x.io', guest_phone: null, notes: null, start_utc: '2027-01-04T05:00:00Z',
+        end_utc: '2027-01-04T05:30:00Z', status: 'confirmed', created_at: '2026-12-14T00:00:00Z', event_types: { title: 'Intro call', duration_min: 30, meeting: 'Google Meet' },
+      }] }
+      if (c.path === 'bookings' && c.method === 'PATCH') return { body: [] }
+    }, { signedIn: true })
+    const list = await store.listMyBookings()
+    expect(list[0]).toMatchObject({ guestName: 'Rahul', eventTitle: 'Intro call', durationMin: 30 })
+    expect(calls[0].query.get('status')).toBe('neq.failed')
+    expect(await code(store.cancelBooking('nope'))).toBe('AVA-2007')
+    expect(calls.at(-1)?.body).toEqual({ status: 'cancelled' })
+  })
+})

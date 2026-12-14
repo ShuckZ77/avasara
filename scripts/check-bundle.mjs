@@ -8,11 +8,15 @@ const dir = 'apps/web/dist/assets'
 const KB = 1024
 const ENTRY_BUDGET = 100 * KB
 const CHUNK_BUDGET = 40 * KB
+// Named exceptions, each with a reason. supabase: the official client (auth + database + realtime), loaded only
+// in cloud mode on first data use, never in the demo. Guest pages should reach the server with plain fetch.
+const NAMED_BUDGETS = { 'supabase-': 60 * KB }
 
 const rows = readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => ({ f, gz: gzipSync(readFileSync(join(dir, f))).length }))
 const over = []
 for (const { f, gz } of rows.sort((a, b) => b.gz - a.gz)) {
-  const budget = f.startsWith('index-') ? ENTRY_BUDGET : CHUNK_BUDGET
+  const named = Object.entries(NAMED_BUDGETS).find(([prefix]) => f.startsWith(prefix))
+  const budget = named ? named[1] : f.startsWith('index-') ? ENTRY_BUDGET : CHUNK_BUDGET
   const ok = gz <= budget
   if (!ok) over.push(f)
   console.log(`${ok ? 'ok  ' : 'OVER'} ${(gz / KB).toFixed(1).padStart(6)} KB  (budget ${budget / KB} KB)  ${f}`)

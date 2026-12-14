@@ -12,7 +12,8 @@ export function useHost() {
   }, [])
   useEffect(() => {
     let alive = true
-    getStore().currentHost().then((h) => { if (alive) setHost(h) })
+    // A failed check (e.g. offline) shows the signed-out state instead of loading forever.
+    getStore().currentHost().catch(() => null).then((h) => { if (alive) setHost(h) })
     return () => { alive = false }
   }, [])
   return { host, setHost, reload }

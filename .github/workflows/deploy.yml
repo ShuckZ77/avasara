@@ -27,14 +27,8 @@ jobs:
       # Fail on known high/critical vulnerabilities in dependencies.
       - run: pnpm audit --audit-level high
       - run: pnpm test
-      - run: pnpm build
-        env:
-          # Public values only (browser-safe). Set in Settings → Secrets and variables → Actions.
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-      # Size budget: fail if the shared or any page chunk grows too big for cheap phones.
-      - run: pnpm check:bundle
       # End-to-end: a real Chrome (preinstalled on ubuntu runners) books a meeting on phone and desktop sizes.
+      # Playwright builds its own local-mode copy (no network), so tests never touch the real database.
       # https://playwright.dev/docs/ci
       - run: pnpm e2e
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -43,6 +37,16 @@ jobs:
           name: playwright-results
           path: test-results
           retention-days: 7
+      # The build that gets published: built LAST so nothing overwrites it, then size-checked.
+      - run: pnpm build
+        env:
+          # Public values only (browser-safe): repository VARIABLES, not secrets.
+          # Settings -> Secrets and variables -> Actions -> Variables. Unset = local mode (the demo).
+          VITE_DATA_STORE: ${{ vars.VITE_DATA_STORE }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      # Size budget: fail if the shared or any page chunk grows too big for cheap phones.
+      - run: pnpm check:bundle
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         if: github.event_name != 'pull_request'
         with:
