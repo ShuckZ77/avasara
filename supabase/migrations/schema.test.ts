@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 const SQL = readFileSync(join(__dirname, '0001_init.sql'), 'utf8')
 const A = '00000000-0000-0000-0000-00000000000a'
@@ -166,5 +167,28 @@ describe('schema 0001_init (real Postgres via PGlite)', () => {
        where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and has_table_privilege(r, c.oid, 'TRUNCATE')`,
     )
     expect(tr.rows[0]?.n).toBe(0)
+  })
+
+  it('the public view is read-only: guests and hosts cannot write through it', async () => {
+    for (const [role, uid] of [['anon', null], ['authenticated', A]] as const) {
+      await expect(as(role, uid, `update public.public_profiles set name = 'Hacked' where handle = 'priya'`)).rejects.toThrow(/permission denied/)
+      await expect(as(role, uid, `delete from public.public_profiles where handle = 'priya'`)).rejects.toThrow(/permission denied/)
+      await expect(as(role, uid, `insert into public.public_profiles (id, handle) values (gen_random_uuid(), 'evil')`)).rejects.toThrow(/permission denied/)
+    }
+    const r = await db.query<{ name: string }>(`select name from public.profiles where handle = 'priya'`)
+    expect(r.rows[0]?.name).toBe('Priya Sharma')
+  })
+
+  it('hosts can only cancel: no re-confirming or marking failed', async () => {
+    await expect(as('authenticated', A, `update public.bookings set status = 'confirmed' where host_id = '${A}' and status = 'cancelled'`))
+      .resolves.toMatchObject({ affectedRows: 0 }) // cancelled rows are out of reach
+    await expect(as('authenticated', A, `update public.bookings set status = 'failed' where host_id = '${A}' and status = 'confirmed'`))
+      .rejects.toThrow(/row-level security/)
+  })
+
+  it('reserved link names match the app (core RESERVED_HANDLES)', async () => {
+    const m = SQL.match(/handle not in \(([^)]*)\)/)
+    const sqlList = [...(m?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((x) => x[1]).sort()
+    expect(sqlList).toEqual([...RESERVED_HANDLES].sort())
   })
 })

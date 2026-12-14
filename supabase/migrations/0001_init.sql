@@ -84,6 +84,7 @@ create table public.bookings (
     where (status in ('pending', 'confirmed'))
 );
 create index on public.bookings (host_id, start_utc);
+create index on public.bookings (event_type_id); -- foreign key index (linter 0001)
 
 -- ---------- events: privacy-first product analytics (docs/modules/analytics.md) ----------
 create table public.events (
@@ -105,11 +106,14 @@ alter table public.availability_overrides enable row level security;
 alter table public.bookings               enable row level security;
 alter table public.events                 enable row level security;
 
+-- Policies call (select auth.uid()) so Postgres evaluates it once per query, not once per row (linter 0003):
+-- https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select
+
 -- Profiles: owners read and edit their own row. Guests use the public_profiles view below (safe columns only,
 -- finished profiles only), so roles and half-made accounts can't be listed.
-create policy profiles_owner_read on public.profiles for select using (auth.uid() = id);
-create policy profiles_owner_write on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
-create policy profiles_owner_insert on public.profiles for insert with check (auth.uid() = id);
+create policy profiles_owner_read on public.profiles for select using ((select auth.uid()) = id);
+create policy profiles_owner_write on public.profiles for update using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
+create policy profiles_owner_insert on public.profiles for insert with check ((select auth.uid()) = id);
 
 -- Nobody can make themselves admin: role changes are allowed only for privileged server roles.
 -- Fixed empty search_path (linter rule 0011): https://supabase.com/docs/guides/database/database-linter?lint=0011_function_search_path_mutable
@@ -129,20 +133,24 @@ create trigger profiles_role_guard before insert or update on public.profiles
 
 create view public.public_profiles as
   select id, handle, name, headline, place, time_zone from public.profiles where handle is not null;
-comment on view public.public_profiles is 'What guests may see about hosts. Runs with the view owner rights, safe columns only.';
+comment on view public.public_profiles is 'What guests may see about hosts. Runs with the view owner rights, safe columns only. Read-only for browser roles.';
 
--- Meeting types: active ones are public; owners see and edit all of theirs.
-create policy event_types_public_read on public.event_types for select using (active or auth.uid() = host_id);
-create policy event_types_owner_all on public.event_types for all using (auth.uid() = host_id) with check (auth.uid() = host_id);
+-- Meeting types: active ones are public; owners see and edit all of theirs (one policy per action, so reads have one rule).
+create policy event_types_public_read on public.event_types for select using (active or (select auth.uid()) = host_id);
+create policy event_types_owner_insert on public.event_types for insert with check ((select auth.uid()) = host_id);
+create policy event_types_owner_update on public.event_types for update using ((select auth.uid()) = host_id) with check ((select auth.uid()) = host_id);
+create policy event_types_owner_delete on public.event_types for delete using ((select auth.uid()) = host_id);
 
 -- Availability: owner only. Guests get free slots from the `slots` function (service role).
-create policy weekly_owner_all on public.availability_weekly for all using (auth.uid() = host_id) with check (auth.uid() = host_id);
-create policy overrides_owner_all on public.availability_overrides for all using (auth.uid() = host_id) with check (auth.uid() = host_id);
+create policy weekly_owner_all on public.availability_weekly for all using ((select auth.uid()) = host_id) with check ((select auth.uid()) = host_id);
+create policy overrides_owner_all on public.availability_overrides for all using ((select auth.uid()) = host_id) with check ((select auth.uid()) = host_id);
 
--- Bookings: the host reads their own and may change only the status (cancel). Nobody inserts from the
+-- Bookings: the host reads their own and may only cancel an active one (status column only, see grants). Nobody inserts from the
 -- browser: the `book` function does, with the service role, after re-checking the slot.
-create policy bookings_owner_read on public.bookings for select using (auth.uid() = host_id);
-create policy bookings_owner_update on public.bookings for update using (auth.uid() = host_id) with check (auth.uid() = host_id);
+create policy bookings_owner_read on public.bookings for select using ((select auth.uid()) = host_id);
+create policy bookings_owner_cancel on public.bookings for update
+  using ((select auth.uid()) = host_id and status in ('pending', 'confirmed'))
+  with check ((select auth.uid()) = host_id and status = 'cancelled');
 
 -- Events (analytics): no browser access at all. The `track` function inserts with the service role after
 -- checking the event name + properties against docs/modules/analytics.md, setting ts/host_id itself,
@@ -161,6 +169,9 @@ revoke insert, delete on public.bookings from authenticated;
 revoke insert, update, delete on public.profiles from authenticated;
 grant insert (id, handle, name, headline, time_zone, place) on public.profiles to authenticated;
 grant update (handle, name, headline, time_zone, place) on public.profiles to authenticated;
+-- CRITICAL: the view runs with its owner's rights (it skips RLS), and Supabase's default grants include
+-- INSERT/UPDATE/DELETE on views too. Without this revoke, anyone with the public key could edit or delete hosts.
+revoke all on public.public_profiles from anon, authenticated;
 grant select on public.public_profiles to anon, authenticated;
 -- Supabase also grants TRUNCATE/REFERENCES/TRIGGER by default. TRUNCATE skips RLS, so take them away.
 revoke truncate, references, trigger on all tables in schema public from anon, authenticated;

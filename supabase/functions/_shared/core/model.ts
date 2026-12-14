@@ -62,7 +62,7 @@ export interface HostAccount {
 /** Link names: 3-30 of a-z, 0-9 and hyphens, not starting or ending with a hyphen. */
 export const HANDLE_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/
 /** Words that would clash with app routes or look official. */
-export const RESERVED_HANDLES = new Set(['app', 'admin', 'api', 'login', 'logout', 'setup', 'stats', 'settings', 'help', 'support', 'u', 'www', 'avasara', 'privacy', 'terms', 'about', 'docs', 'status'])
+export const RESERVED_HANDLES = new Set(['app', 'admin', 'api', 'login', 'logout', 'setup', 'stats', 'settings', 'help', 'support', 'u', 'www', 'avasara', 'privacy', 'terms', 'about', 'docs', 'status', 'db', 'b']) // same list as profiles.handle in 0001_init.sql
 
 /** Why a link name can't be used, or null if it can (availability is checked separately). */
 export function handleProblem(handle: string): string | null {
