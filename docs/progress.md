@@ -1,10 +1,10 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: step 5a, SupabaseStore (host side) + Google sign-in (PKCE) + 0003 host-action functions; CSP/CI/env fixed; cloud build smoke-tested against the live project
-- State: 144 unit + 20 e2e green; demo still local; cloud mode works up to "Google provider not enabled" (owner config pending)
-- Next: owner sets up Google OAuth + Supabase URL config + runs 0003; then live sign-in test; then 5b server functions (slots, book, manage) via Supabase CLI
-- Waiting on owner: Google Cloud OAuth client, Supabase Google provider + redirect URLs, run 0003; domain later
+- Last task: first real Google sign-in + setup on the live project (host `rishish`); booking page now handles load failures (no blank page); demo banner only in local mode; unit tests forced to local mode
+- State: 146 unit + 20 e2e green; cloud mode works for hosts end to end; guests see "Online booking for this link opens soon" (AVA-9002)
+- Next: 5b server functions (slots, book, manage) via Supabase CLI (owner logs in once); then switch the live site to cloud mode
+- Waiting on owner: Supabase CLI login when 5b starts; domain later
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
 
 ## MVP showcase (days 0–8)

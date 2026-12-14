@@ -64,6 +64,8 @@ export default defineConfig({
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   test: {
     environment: 'jsdom',
+    // Always local mode, whatever apps/web/.env.local says: unit tests never touch the real database.
+    env: { VITE_DATA_STORE: 'local' },
     // Web app tests + the shared booking core (supabase/functions/_shared/core).
     dir: '../..',
     include: ['apps/web/src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/core/**/*.test.ts', 'supabase/migrations/**/*.test.ts'],

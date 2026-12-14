@@ -53,7 +53,8 @@ const phonePrefix = (tz: string) => (tz === 'Asia/Kolkata' || tz === 'Asia/Calcu
 
 export function BookingPage({ now: nowProp }: { now?: Date } = {}) {
   const { handle = '' } = useParams()
-  const [state, setState] = useState<{ handle: string; host: HostView | null } | null>(null)
+  const [state, setState] = useState<{ handle: string; host: HostView | null; error?: string } | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const opened = useRef(false)
   useEffect(() => {
     let alive = true
@@ -64,10 +65,14 @@ export function BookingPage({ now: nowProp }: { now?: Date } = {}) {
         opened.current = true
         track('booking_page_opened', { host_known: !!h })
       }
+    }, (err) => {
+      // Offline or server trouble: say so and offer a retry, never a blank or endless skeleton.
+      if (alive) setState({ handle, host: null, error: messageOf(err) })
     })
     return () => { alive = false }
-  }, [handle])
+  }, [handle, attempt])
   if (!state || state.handle !== handle) return <PageSkeleton />
+  if (state.error) return <CantLoadPage message={state.error} onRetry={() => { setState(null); setAttempt((n) => n + 1) }} />
   if (!state.host) return <NoSuchPage handle={handle} />
   return <Booking host={state.host} now={nowProp} />
 }
@@ -82,7 +87,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const [dayIdx, setDayIdx] = useState<number | null>(null)
   const [dir, setDir] = useState<1 | -1>(1)
   const [pick, setPick] = useState<Date | null>(null)
-  const [free, setFree] = useState<{ key: string; slots: Date[] } | null>(null)
+  const [free, setFree] = useState<{ key: string; slots: Date[]; error?: string } | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null)
@@ -119,12 +124,14 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     let current = true
     const from = zonedToUtc(weekStart, '00:00', tz)
     const to = zonedToUtc(addDays(weekStart, WEEK), '00:00', tz)
-    getStore().getFreeSlots({ handle: host.handle, eventSlug: event.slug, from, to }).then((slots) => {
-      if (current) setFree({ key: slotsKey, slots })
-    })
+    getStore().getFreeSlots({ handle: host.handle, eventSlug: event.slug, from, to }).then(
+      (slots) => { if (current) setFree({ key: slotsKey, slots }) },
+      (err) => { if (current) setFree({ key: slotsKey, slots: [], error: messageOf(err) }) },
+    )
     return () => { current = false }
   }, [slotsKey, event, host.handle, tz, weekStart])
   const loadingSlots = !free || free.key !== slotsKey
+  const slotsError = loadingSlots ? undefined : free.error
 
   const days = useMemo(() => {
     if (!event || loadingSlots) return []
@@ -243,8 +250,12 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       <div className="border-b border-line bg-action-tint/60">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-[clamp(16px,4vw,32px)] py-2">
           <p className="flex flex-1 items-center gap-2 text-[13px]">
-            <Info className="size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
-            Demo page with sample data. Bookings stay in this browser; no emails are sent.
+            {getStore().kind === 'local' && (
+              <>
+                <Info className="size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
+                Demo page with sample data. Bookings stay in this browser; no emails are sent.
+              </>
+            )}
           </p>
           <ThemeToggle />
         </div>
@@ -321,9 +332,16 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
             </div>
           )}
 
-          {step === 'time' && event && !day && <SlotsSkeleton />}
+          {step === 'time' && event && slotsError && (
+            <div role="alert" className="mt-4 rounded-xl border border-line bg-action-tint/60 p-4 text-[14px]">
+              <p>{slotsError}</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => setRefresh((n) => n + 1)}>Try again</Button>
+            </div>
+          )}
 
-          {step === 'time' && event && day && (
+          {step === 'time' && event && !slotsError && !day && <SlotsSkeleton />}
+
+          {step === 'time' && event && !slotsError && day && (
             <div className="enter">
               <div className="flex items-center justify-between gap-3">
                 <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Pick a time</h1>
@@ -463,6 +481,19 @@ function Field({ id, label, hint, error, children }: { id: string; label: string
       {error
         ? <p id={`${id}-err`} className="mt-1.5 text-[13px] text-danger">{error}</p>
         : hint && <p id={`${id}-hint`} className={cn('mt-1.5 text-[13px] text-muted-foreground')}>{hint}</p>}
+    </div>
+  )
+}
+
+const messageOf = (err: unknown) => (err instanceof AvasaraError ? err.message : 'Something went wrong. Try again.')
+
+function CantLoadPage({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex min-h-svh flex-col items-center justify-center px-5 text-center">
+      <LogoMark className="size-12 rounded-xl text-2xl" />
+      <h1 className="mt-5 text-3xl">Can't open this page</h1>
+      <p role="alert" className="mt-2 max-w-sm text-muted-foreground">{message}</p>
+      <Button variant="action" className="mt-6" onClick={onRetry}>Try again</Button>
     </div>
   )
 }

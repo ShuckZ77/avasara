@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AvasaraError } from '@core/model.ts'
 import { LocalStore } from '@/data/local-store'
 import { setStore } from '@/data/store'
 import { BookingPage } from './BookingPage'
@@ -114,5 +115,31 @@ describe('BookingPage', () => {
     expect(screen.getByText(/Priya is in India/)).toBeInTheDocument()
     expect(localStorage.getItem('avasara-guest-tz')).toBe('America/New_York')
   })
-})
 
+  it('if free times cannot load, says why and offers a retry (never a blank page)', async () => {
+    const store = new LocalStore({ now: () => NOW })
+    let fail = true
+    const real = store.getFreeSlots.bind(store)
+    store.getFreeSlots = (q) => (fail ? Promise.reject(new AvasaraError('AVA-9003', "Can't reach Avasara. Check your connection and try again.")) : real(q))
+    setStore(store)
+    renderAt()
+    fireEvent.click(await screen.findByRole('button', { name: /Intro call/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach Avasara")
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('group', { name: 'Morning times' })).toBeInTheDocument()
+  })
+
+  it('if the host page cannot load, says so and retries', async () => {
+    const store = new LocalStore({ now: () => NOW })
+    let fail = true
+    const real = store.getPublicHost.bind(store)
+    store.getPublicHost = (h) => (fail ? Promise.reject(new TypeError('Failed to fetch')) : real(h))
+    setStore(store)
+    renderAt()
+    expect(await screen.findByRole('heading', { name: "Can't open this page" })).toBeInTheDocument()
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('button', { name: /Intro call/ })).toBeInTheDocument()
+  })
+})
