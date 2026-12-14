@@ -8,13 +8,13 @@
 | --- | --- | --- |
 | Bookings land in your Google Calendar (next step), and later a Sheet and Drive folder you own. Leave any time with all your data. | Share your link, times and reminders on WhatsApp in one tap. | Assistants like Claude and ChatGPT can find a time and book you (planned), with the guest confirming. |
 
-**Open source, MIT.** Runs on free tiers: static hosting (GitHub Pages or Cloudflare) + Supabase.
+**Open source, MIT.** Runs on free tiers: Cloudflare Pages (clean links) + Supabase; GitHub Pages works too (`#` links).
 
 > Status (Dec 2026): **live.** Hosts sign in with Google, set up a link, and guests book, reschedule and cancel for real. Google Calendar + Meet invites come next. See `docs/progress.md`.
 
 ## Try it
-- Live site: https://shuckz77.github.io/avasara/
-- Demo booking page (sample data, stays in your browser): https://shuckz77.github.io/avasara/#/demo
+- Live site: https://bookavasara.pages.dev/ (the old https://shuckz77.github.io/avasara/ links forward here)
+- Demo booking page (sample data, stays in your browser): https://bookavasara.pages.dev/demo
 - Your own link: sign in with Google on the live site (while the Google app is unverified, only invited test users can sign in)
 
 ## What works today

@@ -24,10 +24,11 @@ jobs:
           echo "$body"
           test "$(echo "$body" | tail -1)" = "200"
           echo "$body" | head -1 | grep -q '"ok":true'
-      - name: Live site
+      - name: Live site (main) and the old address (forwarder)
         run: |
-          code=$(curl -sS -o /dev/null --max-time 20 --retry 2 -w '%{http_code}' https://shuckz77.github.io/avasara/)
-          echo "GitHub Pages: $code"; test "$code" = "200"
+          main=$(curl -sS -o /dev/null --max-time 20 --retry 2 -w '%{http_code}' https://bookavasara.pages.dev/u/rishish)
+          old=$(curl -sS -o /dev/null --max-time 20 --retry 2 -w '%{http_code}' https://shuckz77.github.io/avasara/)
+          echo "main: $main  old address: $old"; test "$main" = "200" && test "$old" = "200"
       - name: Booking API answers (free times for the public page)
         run: |
           from=$(date -u +%Y-%m-%dT%H:%M:%SZ); to=$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)

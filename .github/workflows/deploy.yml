@@ -37,20 +37,18 @@ jobs:
           name: playwright-results
           path: test-results
           retention-days: 7
-      # The build that gets published: built LAST so nothing overwrites it, then size-checked.
-      - run: pnpm build
+      # Size budget on every push and pull request: fail if any chunk grows too big for cheap phones.
+      - run: pnpm build && pnpm check:bundle
+      # GitHub Pages is now a FORWARDER to the main site (Cloudflare): every old link (incl. private manage links)
+      # lands on the same page there. scripts/make-forwarder.mjs documents the mapping.
+      - name: Build the GitHub Pages forwarder
+        run: node scripts/make-forwarder.mjs forwarder
         env:
-          # Public values only (browser-safe): repository VARIABLES, not secrets.
-          # Settings -> Secrets and variables -> Actions -> Variables. Unset = local mode (the demo).
-          VITE_DATA_STORE: ${{ vars.VITE_DATA_STORE }}
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-      # Size budget: fail if the shared or any page chunk grows too big for cheap phones.
-      - run: pnpm check:bundle
+          SITE: ${{ vars.CLOUDFLARE_SITE_URL || 'https://bookavasara.pages.dev' }}
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         if: github.event_name != 'pull_request'
         with:
-          path: apps/web/dist
+          path: forwarder
 
       # ---- Server functions (Supabase): deployed from CI after every test passed, so live = tested.
       # Skipped until the SUPABASE_ACCESS_TOKEN secret exists. Guest functions are public (--no-verify-jwt) and validate input.
