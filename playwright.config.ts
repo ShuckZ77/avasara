@@ -1,15 +1,20 @@
 // End-to-end tests: a real browser clicks through the built site. https://playwright.dev/docs/test-configuration
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 4173
+// Two link styles (apps/web/src/lib/routing.ts). Default run: # links under /avasara/ like GitHub Pages.
+// E2E_ROUTER=path: clean links at / like Cloudflare, running only e2e/clean-links.spec.ts.
+const CLEAN = process.env.E2E_ROUTER === 'path'
+const PORT = CLEAN ? 4174 : 4173
+const SITE = CLEAN ? '/' : '/avasara/'
 export default defineConfig({
   testDir: 'e2e',
+  ...(CLEAN ? { testMatch: 'clean-links.spec.ts' } : { testIgnore: 'clean-links.spec.ts' }),
   outputDir: 'test-results',
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
-    baseURL: `http://127.0.0.1:${PORT}/avasara/`,
+    baseURL: `http://127.0.0.1:${PORT}${SITE}`,
     // Installed Google Chrome (present locally and on GitHub's ubuntu runners), so no browser download.
     channel: 'chrome',
     // Same zone locally and on CI (GitHub runners are UTC); the clock is pinned in e2e/fixtures.ts.
@@ -24,10 +29,10 @@ export default defineConfig({
   // Test the production build, served the way GitHub Pages serves it (under /avasara/).
   webServer: {
     command: `pnpm build && pnpm --filter web preview --host 127.0.0.1 --port ${PORT} --strictPort`,
-    url: `http://127.0.0.1:${PORT}/avasara/`,
+    url: `http://127.0.0.1:${PORT}${SITE}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     // Always local mode, even if apps/web/.env.local switches the app to Supabase: tests never touch real data.
-    env: { VITE_DATA_STORE: 'local' },
+    env: { VITE_DATA_STORE: 'local', ...(CLEAN ? { VITE_ROUTER: 'path', VITE_BASE: '/', MSYS_NO_PATHCONV: '1' } : {}) },
   },
 })

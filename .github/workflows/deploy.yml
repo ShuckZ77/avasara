@@ -52,6 +52,35 @@ jobs:
         with:
           path: apps/web/dist
 
+      # ---- Cloudflare copy with clean links (trial). Runs AFTER the GitHub Pages copy is packaged, so it can never
+      # change it. Deploys only once the CLOUDFLARE_API_TOKEN secret exists; until then these steps are skipped.
+      - name: End-to-end, clean links
+        run: pnpm e2e
+        env:
+          E2E_ROUTER: path
+      - id: cf
+        name: Cloudflare configured?
+        run: echo "enabled=${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
+      - name: Build for Cloudflare (clean links at /)
+        if: steps.cf.outputs.enabled == 'true'
+        run: pnpm build && pnpm check:bundle
+        env:
+          VITE_BASE: /
+          VITE_ROUTER: path
+          VITE_SITE_URL: https://avasara.pages.dev
+          VITE_DATA_STORE: ${{ vars.VITE_DATA_STORE }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      - name: Deploy to Cloudflare Pages
+        if: steps.cf.outputs.enabled == 'true'
+        # The token is visible to this step only. https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4.173.1 pages project create avasara --production-branch=main 2>/dev/null || true
+          npx --yes wrangler@4.173.1 pages deploy apps/web/dist --project-name=avasara --branch=main --commit-dirty=true
+
   deploy:
     if: github.event_name != 'pull_request'
     needs: build

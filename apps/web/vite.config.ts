@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -12,10 +13,17 @@ import { defineConfig, type Plugin } from 'vite'
  */
 function csp(): Plugin {
   let api = ''
+  let outDir = ''
+  let pathRoutes = false
+  let siteUrl = ''
+  let policy = ''
   return {
     name: 'avasara-csp',
     apply: 'build',
     configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir)
+      pathRoutes = config.env.VITE_ROUTER === 'path'
+      siteUrl = config.env.VITE_SITE_URL?.trim().replace(/\/+$/, '') ?? ''
       // Fail the BUILD if a secret key was configured: by the time the app could complain in the browser, the key
       // would already be public in the published JavaScript.
       const key = config.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? ''
@@ -31,7 +39,7 @@ function csp(): Plugin {
       const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
         (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`,
       )
-      const policy = [
+      policy = [
         "default-src 'self'",
         `script-src 'self' ${hashes.join(' ')}`,
         "style-src 'self' 'unsafe-inline'", // React style attributes (glider positions, flag)
@@ -42,15 +50,41 @@ function csp(): Plugin {
         "base-uri 'self'",
         "form-action 'self'",
       ].join('; ')
-      return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
+      // Link previews (WhatsApp, LinkedIn) need absolute URLs of THIS site.
+      const withSite = siteUrl ? html.replaceAll('https://shuckz77.github.io/avasara', siteUrl) : html
+      return withSite.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
+    },
+    // Hosts that send headers (Cloudflare Pages: _headers file) get the policy as a real header, plus what a
+    // <meta> can't do: frame-ancestors (clickjacking). https://developers.cloudflare.com/pages/configuration/headers/
+    closeBundle() {
+      if (!pathRoutes || !policy) return
+      writeFileSync(path.join(outDir, '_headers'), [
+        '/*',
+        `  Content-Security-Policy: ${policy}; frame-ancestors 'none'`,
+        '  X-Frame-Options: DENY',
+        '  X-Content-Type-Options: nosniff',
+        '  Referrer-Policy: strict-origin-when-cross-origin',
+        '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
+        '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
+        '/assets/*',
+        '  Cache-Control: public, max-age=31536000, immutable',
+        '',
+      ].join('\n'))
     },
   }
 }
 
+/** '/avasara/' (GitHub Pages) or '/' etc. Refuses odd values (e.g. a Windows shell turning '/' into a disk path). */
+function siteBase() {
+  const b = process.env.VITE_BASE ?? '/avasara/'
+  if (!/^\/([a-z0-9-]+\/)?$/.test(b)) throw new Error(`VITE_BASE must look like / or /name/ (got ${b})`)
+  return b
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  // GitHub Pages serves the site from /<repo>/ — https://vite.dev/guide/static-deploy#github-pages
-  base: '/avasara/',
+  // GitHub Pages serves the site from /avasara/; other hosts (Cloudflare) from / (VITE_BASE=/).
+  base: siteBase(),
   plugins: [react(), tailwindcss(), csp()],
   resolve: {
     alias: {

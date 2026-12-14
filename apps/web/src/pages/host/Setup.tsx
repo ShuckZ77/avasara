@@ -14,6 +14,7 @@ import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { messageOf } from '@/data/errors'
+import { linkFor } from '@/lib/links'
 
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 
@@ -92,7 +93,7 @@ function SetupForm({ host }: { host: HostAccount }) {
     }
   }
 
-  const linkPreview = `${window.location.host}${import.meta.env.BASE_URL}#/u/${handle || 'yourname'}`
+  const linkPreview = linkFor(handle || 'yourname').replace(/^https?:\/\//, '')
 
   return (
     <div className="flex min-h-svh flex-col">

@@ -9,8 +9,12 @@ import { AvasaraError } from './core/model.ts'
 export const ALLOWED_ORIGINS = [
   'https://shuckz77.github.io',
   'http://127.0.0.1:5173', 'http://localhost:5173', // dev server
-  'http://127.0.0.1:4173', // preview / end-to-end
+  'http://127.0.0.1:4173', 'http://127.0.0.1:4174', // preview / end-to-end
+  'https://avasara.pages.dev', // Cloudflare (clean links)
 ]
+/** Cloudflare preview deploys: https://<hash>.avasara.pages.dev */
+const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.avasara\.pages\.dev$/
+export const originAllowed = (o: string) => ALLOWED_ORIGINS.includes(o) || PREVIEW_ORIGIN.test(o)
 const MAX_BODY = 8 * 1024
 
 const STATUS: Record<string, number> = {
@@ -28,7 +32,7 @@ export function jsonEndpoint(name: string, handler: (body: unknown) => Promise<u
     const requestId = crypto.randomUUID()
     const origin = req.headers.get('Origin') ?? ''
     const headers: Record<string, string> = {
-      'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+      'Access-Control-Allow-Origin': originAllowed(origin) ? origin : ALLOWED_ORIGINS[0],
       'Access-Control-Allow-Headers': 'apikey, authorization, content-type, x-client-info',
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Max-Age': '86400',

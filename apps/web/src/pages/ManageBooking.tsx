@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, Info, Video, X } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { AvasaraError } from '@core/model.ts'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,11 @@ const guestZone = () => {
 /** Guest's private page from the confirmation link: see, reschedule or cancel. No account needed. */
 export function ManageBooking() {
   const { store, base } = useGuestStore()
-  const { id = '', token = '' } = useParams()
+  const params = useParams()
+  const { hash } = useLocation()
+  const id = params.id ?? ''
+  // Hash links carry the token in the route; clean links carry it after the '#'.
+  const token = params.token ?? decodeURIComponent(hash.slice(1))
   const [state, setState] = useState<{ booking: GuestBooking } | { error: string } | null>(null)
   const [mode, setMode] = useState<'view' | 'reschedule'>('view')
   const [notice, setNotice] = useState<string | null>(null)

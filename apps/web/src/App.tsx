@@ -67,9 +67,11 @@ export function App() {
         <Route path="/setup" element={<Setup />} />
         <Route path="/u/:handle" element={<BookingPage />} />
         <Route path="/b/:id/:token" element={<ManageBooking />} />
+        <Route path="/b/:id" element={<ManageBooking />} />
         {/* Demo: sample data in the visitor's browser, in every mode. */}
         <Route path="/demo" element={<DemoBooking />} />
         <Route path="/demo/b/:id/:token" element={<DemoManage />} />
+        <Route path="/demo/b/:id" element={<DemoManage />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />

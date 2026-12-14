@@ -3,6 +3,8 @@
 // /app or /setup. A failed or cancelled sign-in lands on #/login?signin=failed with a clear message.
 // The data layer is imported only on that return trip, so normal page loads don't pay for it.
 // https://supabase.com/docs/guides/auth/sessions/pkce-flow
+import { track } from './analytics'
+import { appUrl } from './routing'
 
 export async function finishAuthRedirect(loc: Location = window.location, hist: History = window.history): Promise<void> {
   const q = new URLSearchParams(loc.search)
@@ -13,10 +15,9 @@ export async function finishAuthRedirect(loc: Location = window.location, hist: 
     const host = await getStore().currentHost().catch(() => null)
     ok = !!host
     if (host) {
-      const { track } = await import('@/lib/analytics')
       track('host_signed_in', { new_host: !host.setupComplete })
     }
   }
   // Drop ?code= from the address bar and history either way (it is single-use, but never leave it lying around).
-  hist.replaceState(null, '', `${import.meta.env.BASE_URL}#/login${ok ? '' : '?signin=failed'}`)
+  hist.replaceState(null, '', appUrl(`/login${ok ? '' : '?signin=failed'}`, ''))
 }

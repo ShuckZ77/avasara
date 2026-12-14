@@ -4,6 +4,7 @@
 import { createContext, useContext } from 'react'
 import { LocalStore } from './local-store'
 import { getStore, type DataStore } from './store'
+import { managePath } from '@/lib/routing'
 
 /** Sample host shown by the demo (lib/sample-host.ts). */
 export const DEMO_HANDLE = 'priya'
@@ -30,5 +31,5 @@ export function useGuestStore(): GuestStore {
 /** In-app paths for a guest flow. */
 export const guestPaths = (base: string) => ({
   host: (handle: string) => (base ? base : `/u/${handle}`),
-  manage: (id: string, token: string) => `${base}/b/${id}/${token}`,
+  manage: (id: string, token: string) => managePath(base, id, token),
 })
