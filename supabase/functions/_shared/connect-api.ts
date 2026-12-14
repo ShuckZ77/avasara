@@ -3,7 +3,7 @@
 // client secret (server only), check the granted scopes, encrypt the refresh token and store it (service role).
 import { AvasaraError } from './core/model.ts'
 import { encrypt } from './crypto.ts'
-import { appendSheetRows, CALENDAR_SCOPES, createSheet, exchangeCode, revoke, SHEET_SCOPE, type GoogleDeps } from './google.ts'
+import { appendSheetRows, CALENDAR_SCOPES, createSheet, exchangeCode, findAvasaraSheet, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
 import { sheetRow, type SheetBooking } from './sheet-row.ts'
 
 export interface ConnectDeps {
@@ -73,11 +73,20 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
   await deps.saveToken({ host_id: hostId, enc_refresh: enc, scopes: t.scopes.join(' '), google_email: t.email })
 
   let sheetId = await deps.getSheetId(hostId)
-  if (features.includes('sheet') && !sheetId) {
-    const sheet = await createSheet(deps.google, t.accessToken)
-    await appendSheetRows(deps.google, t.accessToken, sheet.id, (await deps.bookingsForSheet(hostId)).map(sheetRow))
-    await deps.saveSheetId(hostId, sheet.id)
-    sheetId = sheet.id
+  if (features.includes('sheet')) {
+    // Always the same sheet: the one we remember if it still exists, else Avasara's tagged sheet in this Drive
+    // (even renamed or moved), else a new one. A found sheet is brought up to date; a new one gets all bookings.
+    const at = t.accessToken
+    if (sheetId && !(await sheetUsable(deps.google, at, sheetId))) sheetId = null
+    sheetId ??= await findAvasaraSheet(deps.google, at)
+    const rows = (await deps.bookingsForSheet(hostId)).map(sheetRow)
+    if (sheetId) {
+      await syncSheetRows(deps.google, at, sheetId, rows)
+    } else {
+      sheetId = (await createSheet(deps.google, at)).id
+      await appendSheetRows(deps.google, at, sheetId, rows)
+    }
+    await deps.saveSheetId(hostId, sheetId)
   }
   return { connected: true, email: t.email, calendar: CALENDAR_SCOPES.every((s) => t.scopes.includes(s)), sheetId }
 }

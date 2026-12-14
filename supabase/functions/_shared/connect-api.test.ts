@@ -4,7 +4,7 @@ import { decrypt, importKey } from './crypto.ts'
 import { CALENDAR_SCOPES } from './google.ts'
 
 const idToken = (o: object) => `x.${btoa(JSON.stringify(o)).replace(/=+$/, '')}.y`
-async function setup(tokenReply: Record<string, unknown>) {
+async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boolean; tagged?: string | null } = {}) {
   const key = await importKey(btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))))
   const store = new Map<string, string>()
   const saved: Record<string, unknown>[] = []
@@ -16,8 +16,13 @@ async function setup(tokenReply: Record<string, unknown>) {
     google: { clientId: 'cid', clientSecret: 'sec', fetch: (async (u: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(String(u)).pathname
       googleCalls.push(path)
-      if (path === '/v4/spreadsheets') return new Response(JSON.stringify({ spreadsheetId: 'SheetId_0123456789abcdefghij', spreadsheetUrl: 'https://docs.google.com/x' }), { status: 200 })
-      if (path.includes('/values/')) { sheetBodies.push(String(init?.body ?? '')); return new Response('{}', { status: 200 }) }
+      const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (path === '/v4/spreadsheets') return ok({ spreadsheetId: 'SheetId_0123456789abcdefghij', spreadsheetUrl: 'https://docs.google.com/x', sheets: [{ properties: { sheetId: 0 } }] })
+      if (path === '/drive/v3/files') return ok({ files: drive.tagged ? [{ id: drive.tagged }] : [] })
+      if (path.startsWith('/drive/v3/files/')) return ok({ id: path.split('/').pop(), trashed: !!drive.trashed })
+      if (path.endsWith('/values/Bookings!A:A') || path.endsWith(encodeURIComponent('Bookings!A:A'))) return ok({ values: [['booking_id'], ['b1']] })
+      if (path.includes('/values')) { sheetBodies.push(String(init?.body ?? '')); return ok({}) }
+      if (path.endsWith(':batchUpdate')) return ok({})
       return new Response(JSON.stringify(tokenReply), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }) as typeof fetch },
     userFromJwt: async (jwt) => (jwt === 'good-session' ? 'host-1' : null),
@@ -58,22 +63,40 @@ describe('connect Google Calendar (server)', () => {
     expect(store.size).toBe(0)
     expect(googleCalls).toContain('/revoke')
   })
-
-  it('sheet: creates "Avasara bookings" once, copies past bookings (formula-safe), keeps the old key when Google sends none', async () => {
+  it('sheet: creates "Avasara bookings" once (tagged), copies past bookings (formula-safe), keeps the old key when Google sends none', async () => {
     const all = [...CALENDAR_SCOPES, 'https://www.googleapis.com/auth/drive.file'].join(' ')
     const first = await setup({ access_token: 'at', refresh_token: '1//rt', scope: CALENDAR_SCOPES.join(' ') })
     await googleCalendar({ action: 'connect', code: '4/abcdefghij' }, 'Bearer good-session', first.deps)
-    // Adding the sheet later: Google returns no new refresh token; the stored one is kept.
     const before = first.store.get('host-1')
-    first.deps.google.fetch = (await setup({ access_token: 'at2', scope: all })).deps.google.fetch
-    const { deps: d2, sheet, sheetBodies } = await setup({ access_token: 'at2', scope: all })
+    const { deps: d2, sheet, sheetBodies, googleCalls } = await setup({ access_token: 'at2', scope: all })
     Object.assign(first.deps, { google: d2.google, getSheetId: d2.getSheetId, saveSheetId: d2.saveSheetId })
     const r = await googleCalendar({ action: 'connect', code: '4/abcdefghij', features: ['sheet'] }, 'Bearer good-session', first.deps)
     expect(r).toMatchObject({ connected: true, calendar: true, sheetId: 'SheetId_0123456789abcdefghij' })
     expect(sheet.id).toBe('SheetId_0123456789abcdefghij')
-    expect(first.store.get('host-1')).toBe(before)
+    expect(first.store.get('host-1')).toBe(before) // no new refresh token from Google: the stored one is kept
     expect(sheetBodies.join(' ')).toContain("'=HYPERLINK")
-    // A missing permission for the sheet is refused.
+    expect(googleCalls).toContain('/drive/v3/files/SheetId_0123456789abcdefghij') // tagged for later reconnects
     expect(await code(googleCalendar({ action: 'connect', code: '4/abcdefghij', features: ['sheet'] }, 'Bearer good-session', (await setup({ access_token: 'a', refresh_token: 'r', scope: CALENDAR_SCOPES.join(' ') })).deps))).toBe('AVA-1004')
+  })
+
+  it('reconnect: always the same sheet (remembered, else the tagged one even if renamed), synced without duplicates; new only if none', async () => {
+    const all = [...CALENDAR_SCOPES, 'https://www.googleapis.com/auth/drive.file'].join(' ')
+    const run = async (o: { remembered: string | null; trashed?: boolean; tagged: string | null }) => {
+      const env = await setup({ access_token: 'at', refresh_token: 'r', scope: all }, o)
+      env.sheet.id = o.remembered
+      await googleCalendar({ action: 'connect', code: '4/abcdefghij', features: ['sheet'] }, 'Bearer good-session', env.deps)
+      return env
+    }
+    const kept = await run({ remembered: 'Remembered_0123456789abcdef', tagged: 'Tagged_0123456789abcdefghij' })
+    expect(kept.sheet.id).toBe('Remembered_0123456789abcdef')
+    expect(kept.googleCalls).not.toContain('/v4/spreadsheets') // nothing created
+    const binned = await run({ remembered: 'Remembered_0123456789abcdef', trashed: true, tagged: 'Tagged_0123456789abcdefghij' })
+    expect(binned.sheet.id).toBe('Tagged_0123456789abcdefghij')
+    const fresh = await run({ remembered: null, tagged: null })
+    expect(fresh.sheet.id).toBe('SheetId_0123456789abcdefghij')
+    expect(fresh.googleCalls).toContain('/v4/spreadsheets')
+    // A found sheet that already has the booking: rewritten in place, not appended again.
+    expect(kept.sheetBodies.some((b) => b.includes('"data"'))).toBe(true)
+    expect(kept.googleCalls.some((c) => c.endsWith(':append'))).toBe(false)
   })
 })

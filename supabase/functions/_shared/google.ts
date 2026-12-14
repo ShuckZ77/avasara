@@ -124,7 +124,44 @@ export async function createSheet(g: GoogleDeps, token: string): Promise<{ id: s
       { updateCells: { range: { sheetId: tabId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 1 }, rows: [{ values: [{ note: 'Used by Avasara to find and update this row. Please don\'t edit.' }] }], fields: 'note' } },
     ] }),
   }))
+  // Hidden tag, so a reconnect finds this sheet even if the host renamed or moved it.
+  // https://developers.google.com/drive/api/guides/properties
+  await json(await g.fetch(`${DRIVE}/${id}?fields=id`, { method: 'PATCH', headers: auth(token), body: JSON.stringify({ appProperties: { [TAG_KEY]: TAG_VALUE } }) }))
   return { id, url: String(r.spreadsheetUrl ?? `https://docs.google.com/spreadsheets/d/${id}`) }
+}
+
+const DRIVE = 'https://www.googleapis.com/drive/v3/files'
+const TAG_KEY = 'avasara'
+const TAG_VALUE = 'bookings-v1'
+
+/** Is this sheet still there (not deleted, not in the bin) and reachable with this Google account? */
+export async function sheetUsable(g: GoogleDeps, token: string, id: string): Promise<boolean> {
+  const res = await g.fetch(`${DRIVE}/${encodeURIComponent(id)}?fields=id,trashed`, { headers: auth(token) })
+  if (res.status === 404 || res.status === 403) return false
+  return !(await json(res)).trashed
+}
+
+/** Avasara's tagged sheet in this Drive (drive.file only sees files Avasara created), newest first, or null.
+ *  https://developers.google.com/drive/api/guides/search-files */
+export async function findAvasaraSheet(g: GoogleDeps, token: string): Promise<string | null> {
+  const q = `appProperties has { key='${TAG_KEY}' and value='${TAG_VALUE}' } and trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet'`
+  const r = await json(await g.fetch(`${DRIVE}?q=${encodeURIComponent(q)}&orderBy=createdTime desc&pageSize=1&fields=files(id)`, { headers: auth(token) }))
+  return r.files?.[0]?.id ?? null
+}
+
+/** Bring a found sheet up to date in one go: rows already there are rewritten, missing ones appended (no duplicates). */
+export async function syncSheetRows(g: GoogleDeps, token: string, sheetId: string, rows: string[][]): Promise<void> {
+  const r = await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A:A`)}`, { headers: auth(token) }))
+  const at = new Map(((r.values ?? []) as string[][]).map((row, i) => [row[0], i + 1]))
+  const existing = rows.filter((row) => at.has(row[0].replace(/^'/, '')))
+  const missing = rows.filter((row) => !at.has(row[0].replace(/^'/, '')))
+  if (existing.length) {
+    await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchUpdate`, {
+      method: 'POST', headers: auth(token), body: JSON.stringify({ valueInputOption: 'USER_ENTERED',
+        data: existing.map((row) => ({ range: `${TAB}!A${at.get(row[0].replace(/^'/, ''))}`, values: [row] })) }),
+    }))
+  }
+  await appendSheetRows(g, token, sheetId, missing)
 }
 
 /** USER_ENTERED: real dates/times/numbers; free text is apostrophe-prefixed by sheetRow, so it stays text.

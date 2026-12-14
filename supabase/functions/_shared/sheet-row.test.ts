@@ -9,7 +9,8 @@ describe('bookings sheet row (final layout)', () => {
       meetUrl: 'https://meet.google.com/abc-defg-hij', source: 'whatsapp', createdAt: '2026-12-14T15:35:00Z', updatedAt: '2026-12-14T16:00:00Z',
     })
     expect(row).toHaveLength(SHEET_HEADER.length)
-    expect(SHEET_HEADER[0]).toBe('Booking ID')
+    expect(SHEET_HEADER[0]).toBe('booking_id')
+    expect(SHEET_HEADER.every((h) => /^[a-z_]+$/.test(h))).toBe(true)
     expect(row).toEqual([
       "'f5612057-5fc5-4cd5-a626-1f2c8c212753", '2026-12-15', '09:00', '09:15', '15', "'Demo Calls", `'=HYPERLINK("http://evil")`, "'r@x.io",
       "'+91 98765 43210", 'Confirmed', "'@everyone hi", "'https://meet.google.com/abc-defg-hij", "'whatsapp", '2026-12-14 21:05', '2026-12-14 21:30',

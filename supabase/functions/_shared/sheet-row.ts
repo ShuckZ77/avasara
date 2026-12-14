@@ -1,9 +1,10 @@
 // One booking as a row of the host's "Avasara bookings" sheet. Final layout (owner, 14 Dec 2026), Booking ID first:
-// A Booking ID | B Date | C Start | D End | E Duration (min) | F Meeting | G Guest | H Email | I Phone | J Status |
-// K Notes | L Meet link | M Source | N Booked at | O Last updated
+// A booking_id | B date | C start_time | D end_time | E duration_min | F meeting | G guest_name | H guest_email |
+// I guest_phone | J status | K notes | L meet_link | M source | N booked_at | O last_updated
 // Written with valueInputOption USER_ENTERED so dates, times and numbers are real values (sortable, filterable);
 // every free-text cell gets a leading apostrophe, which forces plain text: guest input can never run as a formula.
-export const SHEET_HEADER = ['Booking ID', 'Date', 'Start', 'End', 'Duration (min)', 'Meeting', 'Guest', 'Email', 'Phone', 'Status', 'Notes', 'Meet link', 'Source', 'Booked at', 'Last updated']
+// Column names are SQL-style (owner, 14 Dec): easy to import into databases and tools.
+export const SHEET_HEADER = ['booking_id', 'date', 'start_time', 'end_time', 'duration_min', 'meeting', 'guest_name', 'guest_email', 'guest_phone', 'status', 'notes', 'meet_link', 'source', 'booked_at', 'last_updated']
 export const STATUS_COL = 'J'
 export const UPDATED_COL = 'O'
 
