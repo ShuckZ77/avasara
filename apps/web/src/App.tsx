@@ -6,6 +6,8 @@ const Landing = lazy(() => import('@/pages/Landing').then((m) => ({ default: m.L
 const Login = lazy(() => import('@/pages/Login').then((m) => ({ default: m.Login })))
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })))
 const BookingPage = lazy(() => import('@/pages/BookingPage').then((m) => ({ default: m.BookingPage })))
+const DemoBooking = lazy(() => import('@/pages/Demo').then((m) => ({ default: m.DemoBooking })))
+const DemoManage = lazy(() => import('@/pages/Demo').then((m) => ({ default: m.DemoManage })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((m) => ({ default: m.NotFound })))
 const HostShell = lazy(() => import('@/components/host/HostShell').then((m) => ({ default: m.HostShell })))
 const Bookings = lazy(() => import('@/pages/host/Bookings').then((m) => ({ default: m.Bookings })))
@@ -28,10 +30,10 @@ function ScrollToTop() {
   return null
 }
 
-const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db', '/privacy', '/terms']
+const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db', '/privacy', '/terms', '/demo']
 /** Route pattern only: never the handle or anything a person typed. */
 // Never record the guest's secret token: /b/<id>/<token> becomes /b/:id.
-const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/app/') ? p : '404')
+const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/') ? p : '404')
 
 function PageViews() {
   const { key, pathname } = useLocation()
@@ -65,6 +67,9 @@ export function App() {
         <Route path="/setup" element={<Setup />} />
         <Route path="/u/:handle" element={<BookingPage />} />
         <Route path="/b/:id/:token" element={<ManageBooking />} />
+        {/* Demo: sample data in the visitor's browser, in every mode. */}
+        <Route path="/demo" element={<DemoBooking />} />
+        <Route path="/demo/b/:id/:token" element={<DemoManage />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />

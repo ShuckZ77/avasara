@@ -22,7 +22,7 @@ export function SiteFooter() {
           <h2 className="mb-3 font-sans text-[13px] font-semibold tracking-[0.1em] text-ink uppercase">Product</h2>
           <ul className="grid gap-2">
             <li><Link to="/" state={{ scrollTo: 'how' }} className={linkCls}>How it works</Link></li>
-            <li><Link to="/u/priya" className={linkCls}>Booking page demo</Link></li>
+            <li><Link to="/demo" className={linkCls}>Booking page demo</Link></li>
             <li><Link to="/login" className={linkCls}>Sign in</Link></li>
           </ul>
         </div>

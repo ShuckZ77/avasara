@@ -38,9 +38,9 @@ export function Privacy() {
 
       <h2>Where your information lives</h2>
       <ul>
-        <li><b>Our database</b> (hosted with Supabase) holds accounts and booking records.</li>
+        <li><b>Our database</b> (hosted with Supabase, in Tokyo, Japan) holds accounts and booking records. Data is encrypted in transit.</li>
         <li><b>Your Google Calendar</b> receives the meetings, if you connect it. A copy of your bookings can also go to a Google Sheet in your own Drive, if you turn that on.</li>
-        <li><b>Demo mode</b>: while Avasara runs without accounts, everything stays in your own browser on this device and is never sent to us.</li>
+        <li><b>The demo page</b>: bookings you try on the demo (sample host “Priya”) stay in your own browser on this device and are never sent to us.</li>
       </ul>
 
       <h2>Who we share it with</h2>

@@ -96,7 +96,7 @@ export function Landing() {
                 <Link to="/login" onClick={() => track('cta_clicked', { cta: 'get_link' })} className="text-on-action no-underline">Get your free link</Link>
               </Button>
               <Button variant="outline" size="lg" asChild>
-                <Link to="/u/priya" onClick={() => track('cta_clicked', { cta: 'see_booking_page' })} className="text-ink no-underline">See a booking page</Link>
+                <Link to="/demo" onClick={() => track('cta_clicked', { cta: 'see_booking_page' })} className="text-ink no-underline">See a booking page</Link>
               </Button>
             </div>
             <p className="enter mt-5 text-[14px] text-muted-foreground [animation-delay:280ms]">

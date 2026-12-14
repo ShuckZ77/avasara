@@ -7,11 +7,12 @@ import { Button } from '@/components/ui/button'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { LogoMark } from '@/components/brand/Logo'
-import { getStore, type GuestBooking } from '@/data/store'
+import type { GuestBooking } from '@/data/store'
 import { track } from '@/lib/analytics'
 import { detectTimeZone, noonOf, timeFormatter, zoneLongName } from '@/lib/format'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
+import { guestPaths, useGuestStore } from '@/data/guest-store'
 
 const WEEK = 7
 const guestZone = () => {
@@ -20,6 +21,7 @@ const guestZone = () => {
 
 /** Guest's private page from the confirmation link: see, reschedule or cancel. No account needed. */
 export function ManageBooking() {
+  const { store, base } = useGuestStore()
   const { id = '', token = '' } = useParams()
   const [state, setState] = useState<{ booking: GuestBooking } | { error: string } | null>(null)
   const [mode, setMode] = useState<'view' | 'reschedule'>('view')
@@ -29,11 +31,11 @@ export function ManageBooking() {
 
   useEffect(() => {
     let alive = true
-    getStore().getGuestBooking(id, token)
+    store.getGuestBooking(id, token)
       .then((booking) => { if (alive) setState({ booking }) })
       .catch((e) => { if (alive) setState({ error: e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.' }) })
     return () => { alive = false }
-  }, [id, token])
+  }, [id, token, store])
 
   useEffect(() => { heading.current?.focus() }, [mode])
 
@@ -59,7 +61,7 @@ export function ManageBooking() {
   async function cancel() {
     if (!window.confirm(`Cancel your ${b.eventTitle} with ${b.hostName}?`)) return
     try {
-      await getStore().guestCancel(id, token)
+      await store.guestCancel(id, token)
       track('guest_cancelled')
       setState({ booking: { ...b, status: 'cancelled' } })
       setNotice('Your booking is cancelled. The time is free for others again.')
@@ -110,7 +112,7 @@ export function ManageBooking() {
 
       {cancelled ? (
         <Button variant="action" className="mt-6" asChild>
-          <Link to={`/u/${b.hostHandle}`} className="text-on-action no-underline">Book a new time with {b.hostName.split(' ')[0]}</Link>
+          <Link to={guestPaths(base).host(b.hostHandle)} className="text-on-action no-underline">Book a new time with {b.hostName.split(' ')[0]}</Link>
         </Button>
       ) : (
         <div className="mt-6 flex flex-wrap gap-2">
@@ -127,6 +129,7 @@ export function ManageBooking() {
 }
 
 function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking; tz: string; id: string; token: string; onDone: (b: GuestBooking) => void }) {
+  const { store } = useGuestStore()
   const [now] = useState(() => new Date())
   const [week, setWeek] = useState(0)
   const [dayIdx, setDayIdx] = useState<number | null>(null)
@@ -143,13 +146,13 @@ function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking;
 
   useEffect(() => {
     let alive = true
-    getStore().getFreeSlots({ handle: booking.hostHandle, eventSlug: booking.eventSlug, from: zonedToUtc(start, '00:00', tz), to: zonedToUtc(addDays(start, WEEK), '00:00', tz) })
+    store.getFreeSlots({ handle: booking.hostHandle, eventSlug: booking.eventSlug, from: zonedToUtc(start, '00:00', tz), to: zonedToUtc(addDays(start, WEEK), '00:00', tz) })
       .then(
         (slots) => { if (alive) setFree({ key, slots }) },
         (e) => { if (alive) setFree({ key, slots: [], error: messageOf(e) }) },
       )
     return () => { alive = false }
-  }, [key, booking.hostHandle, booking.eventSlug, start, tz])
+  }, [key, booking.hostHandle, booking.eventSlug, start, tz, store])
 
   const loading = !free || free.key !== key
   const loadError = loading ? undefined : free.error
@@ -168,7 +171,7 @@ function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking;
     setSaving(true)
     setError(null)
     try {
-      onDone(await getStore().guestReschedule(id, token, pick))
+      onDone(await store.guestReschedule(id, token, pick))
     } catch (e) {
       setSaving(false)
       setPick(null)

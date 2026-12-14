@@ -13,8 +13,9 @@ import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { googleCalendarUrl, icsFile, type CalendarEvent } from '@/lib/ics'
 import { detectTimeZone, noonOf, timeFormatter, zoneCity, zoneLongName } from '@/lib/format'
-import { getStore, type BookingReceipt } from '@/data/store'
+import type { BookingReceipt } from '@/data/store'
 import { manageLinkFor } from '@/lib/links'
+import { guestPaths, useGuestStore } from '@/data/guest-store'
 import { cn } from '@/lib/utils'
 import { track } from '@/lib/analytics'
 import { dayPart } from '@/lib/format'
@@ -53,14 +54,16 @@ function initialTimeZone(): string {
 /** Country calling code guess from the time zone (India first; others left blank for the guest). */
 const phonePrefix = (tz: string) => (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta' ? '+91 ' : '')
 
-export function BookingPage({ now: nowProp }: { now?: Date } = {}) {
-  const { handle = '' } = useParams()
+export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date; handle?: string } = {}) {
+  const params = useParams()
+  const handle = fixedHandle ?? params.handle ?? ''
+  const { store } = useGuestStore()
   const [state, setState] = useState<{ handle: string; host: HostView | null; error?: string } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const opened = useRef(false)
   useEffect(() => {
     let alive = true
-    getStore().getPublicHost(handle).then((h) => {
+    store.getPublicHost(handle).then((h) => {
       if (!alive) return
       setState({ handle, host: h ? toView(h) : null })
       if (!opened.current) {
@@ -72,7 +75,7 @@ export function BookingPage({ now: nowProp }: { now?: Date } = {}) {
       if (alive) setState({ handle, host: null, error: messageOf(err) })
     })
     return () => { alive = false }
-  }, [handle, attempt])
+  }, [handle, attempt, store])
   if (!state || state.handle !== handle) return <PageSkeleton />
   if (state.error) return <CantLoadPage message={state.error} onRetry={() => { setState(null); setAttempt((n) => n + 1) }} />
   if (!state.host) return <NoSuchPage handle={handle} />
@@ -80,6 +83,8 @@ export function BookingPage({ now: nowProp }: { now?: Date } = {}) {
 }
 
 function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
+  const { store, base } = useGuestStore()
+  const paths = guestPaths(base)
   const [now] = useState(() => nowProp ?? new Date())
   const [tz, setTz] = useState(initialTimeZone)
   const [tzOpen, setTzOpen] = useState(false)
@@ -126,12 +131,12 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     let current = true
     const from = zonedToUtc(weekStart, '00:00', tz)
     const to = zonedToUtc(addDays(weekStart, WEEK), '00:00', tz)
-    getStore().getFreeSlots({ handle: host.handle, eventSlug: event.slug, from, to }).then(
+    store.getFreeSlots({ handle: host.handle, eventSlug: event.slug, from, to }).then(
       (slots) => { if (current) setFree({ key: slotsKey, slots }) },
       (err) => { if (current) setFree({ key: slotsKey, slots: [], error: messageOf(err) }) },
     )
     return () => { current = false }
-  }, [slotsKey, event, host.handle, tz, weekStart])
+  }, [slotsKey, event, host.handle, tz, weekStart, store])
   const loadingSlots = !free || free.key !== slotsKey
   const slotsError = loadingSlots ? undefined : free.error
 
@@ -201,7 +206,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     try {
       // The store re-checks the time "server side". A short minimum keeps the progress line readable.
       const [r] = await Promise.all([
-        getStore().createBooking({ handle: host.handle, eventSlug: event!.slug, start: pick!, guest: { name: details.name, email: details.email, phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined, notes: details.notes } }),
+        store.createBooking({ handle: host.handle, eventSlug: event!.slug, start: pick!, guest: { name: details.name, email: details.email, phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined, notes: details.notes } }),
         wait(500),
       ])
       if (!alive.current) return
@@ -252,7 +257,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       <div className="border-b border-line bg-action-tint/60">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-[clamp(16px,4vw,32px)] py-2">
           <p className="flex flex-1 items-center gap-2 text-[13px]">
-            {getStore().kind === 'local' && (
+            {store.kind === 'local' && (
               <>
                 <Info className="size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
                 Demo page with sample data. Bookings stay in this browser; no emails are sent.
@@ -433,7 +438,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 {differentZone && <><br />That's {fmtHost.format(pick)} {zoneCity(host.timeZone)} time for {host.name.split(' ')[0]}.</>}
               </p>
               <p className="mx-auto mt-4 max-w-sm text-[13.5px] text-muted-foreground">
-                {getStore().kind === 'local'
+                {store.kind === 'local'
                   ? <>In the real app, a calendar invite with a Meet link goes to {details.email.trim()}. This demo doesn't send emails.</>
                   : <>Add it to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
@@ -446,13 +451,13 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               {receipt && (
                 <div className="mx-auto mt-6 max-w-md rounded-xl border border-gold bg-paper p-4 text-left">
                   <p className="text-[14px] font-semibold">Need to change it?</p>
-                  <p className="mt-0.5 text-[13.5px] text-muted-foreground">Save your private link to reschedule or cancel.{getStore().kind === 'local' ? " In the real app it's also in your email." : ''}</p>
+                  <p className="mt-0.5 text-[13.5px] text-muted-foreground">Save your private link to reschedule or cancel.{store.kind === 'local' ? " In the real app it's also in your email." : ''}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(manageLinkFor(receipt.id, receipt.cancelToken)); setCopied(true) } catch { window.prompt('Copy your link:', manageLinkFor(receipt.id, receipt.cancelToken)) } }}>
+                    <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(manageLinkFor(receipt.id, receipt.cancelToken, base)); setCopied(true) } catch { window.prompt('Copy your link:', manageLinkFor(receipt.id, receipt.cancelToken, base)) } }}>
                       {copied ? 'Copied' : 'Copy link'}
                     </Button>
                     <Button variant="ghost" asChild>
-                      <Link to={`/b/${receipt.id}/${receipt.cancelToken}`} className="text-ink no-underline">Manage booking</Link>
+                      <Link to={paths.manage(receipt.id, receipt.cancelToken)} className="text-ink no-underline">Manage booking</Link>
                     </Button>
                   </div>
                 </div>
@@ -504,7 +509,7 @@ function NoSuchPage({ handle }: { handle: string }) {
         Nobody uses the link <span className="font-medium text-ink">/u/{handle}</span> yet. Check the link with the person who sent it.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Button variant="outline" asChild><Link to="/u/priya" className="text-ink no-underline">See a demo page</Link></Button>
+        <Button variant="outline" asChild><Link to="/demo" className="text-ink no-underline">See a demo page</Link></Button>
         <Button variant="action" asChild><Link to="/login" className="text-on-action no-underline">Get your own link</Link></Button>
       </div>
     </div>
