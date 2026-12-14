@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -76,7 +76,7 @@ describe.each([
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     )
-    expect(r.rows.map((x) => x.relname)).toEqual(['availability_overrides', 'availability_weekly', 'bookings', 'event_types', 'events', 'profiles'])
+    expect(r.rows.map((x) => x.relname)).toEqual(['availability_overrides', 'availability_weekly', 'bookings', 'event_types', 'events', 'google_tokens', 'profiles'])
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true)
   })
 
@@ -292,5 +292,35 @@ describe.each([
     await expect(S(`update public.bookings set host_id = '${A}' where guest_name = 'Server Guest'`)).rejects.toThrow(/permission denied/)
     await expect(S(`delete from public.bookings where guest_name = 'Server Guest'`)).rejects.toThrow(/permission denied/)
     await expect(S(`update public.profiles set name = 'x' where handle = 'priya'`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('calendar keys: only the server can read them; a host sees just their own connection status', async () => {
+    await db.query(`insert into public.google_tokens (host_id, enc_refresh, scopes, google_email) values ($1, 'ENCRYPTED', 'calendar.freebusy', 'anita@gmail.com')`, [A])
+    // Guests and hosts can't read the table at all, not even their own row.
+    await expect(as('anon', null, `select * from public.google_tokens`)).rejects.toThrow(/permission denied/)
+    await expect(as('authenticated', A, `select enc_refresh from public.google_tokens`)).rejects.toThrow(/permission denied/)
+    await expect(as('authenticated', A, `insert into public.google_tokens (host_id, enc_refresh, scopes) values ('${A}', 'x', 'y')`)).rejects.toThrow(/permission denied/)
+    // Status only, and only their own.
+    const mine = await as<{ connected: boolean; google_email: string }>('authenticated', A, `select * from public.my_calendar_status()`)
+    expect(mine.rows).toEqual([expect.objectContaining({ connected: true, status: 'ok', google_email: 'anita@gmail.com' })])
+    const other = await as<{ connected: boolean }>('authenticated', B, `select * from public.my_calendar_status()`)
+    expect(other.rows).toEqual([expect.objectContaining({ connected: false })])
+    await expect(as('anon', null, `select * from public.my_calendar_status()`)).rejects.toThrow(/permission denied/)
+    // The server reads it; a host can disconnect only themselves.
+    const srv = await as<{ enc_refresh: string }>('service_role', null, `select enc_refresh from public.google_tokens where host_id = $1`, [A])
+    expect(srv.rows[0]?.enc_refresh).toBe('ENCRYPTED')
+    await as('authenticated', B, `select public.disconnect_my_calendar()`)
+    expect((await db.query(`select count(*)::int as n from public.google_tokens`)).rows[0]).toEqual({ n: 1 })
+    await as('authenticated', A, `select public.disconnect_my_calendar()`)
+    expect((await db.query(`select count(*)::int as n from public.google_tokens`)).rows[0]).toEqual({ n: 0 })
+  })
+
+  it('Meet links: the server sets them, hosts read them, nobody else changes them', async () => {
+    await expect(as('authenticated', A, `update public.bookings set meet_url = 'https://meet.google.com/abc-defg-hij' where host_id = '${A}'`)).rejects.toThrow(/permission denied/)
+    const r = await as('service_role', null, `update public.bookings set meet_url = 'https://meet.google.com/abc-defg-hij', google_event_id = 'evt1' where host_id = $1`, [A])
+    expect(r.affectedRows).toBeGreaterThan(0)
+    await expect(as('service_role', null, `update public.bookings set meet_url = 'https://evil.example.com' where host_id = $1`, [A])).rejects.toThrow(/check/)
+    const seen = await as<{ meet_url: string }>('authenticated', A, `select meet_url from public.bookings where meet_url is not null limit 1`)
+    expect(seen.rows[0]?.meet_url).toBe('https://meet.google.com/abc-defg-hij')
   })
 })
