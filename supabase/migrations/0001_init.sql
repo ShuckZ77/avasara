@@ -3,7 +3,8 @@
 -- Row-level security is ON for every table (AGENTS.md rule 2). Times are UTC timestamptz (rule 3).
 -- Supabase docs: https://supabase.com/docs/guides/database/postgres/row-level-security
 
-create extension if not exists btree_gist; -- needed for the no-overlap constraint on bookings
+-- Supabase keeps extensions in their own schema (linter rule 0014). Docs: https://supabase.com/docs/guides/database/database-linter?lint=0014_extension_in_public
+create extension if not exists btree_gist with schema extensions; -- needed for the no-overlap constraint on bookings
 
 -- ---------- profiles: one per host (and admin) ----------
 create table public.profiles (
@@ -111,7 +112,8 @@ create policy profiles_owner_write on public.profiles for update using (auth.uid
 create policy profiles_owner_insert on public.profiles for insert with check (auth.uid() = id);
 
 -- Nobody can make themselves admin: role changes are allowed only for privileged server roles.
-create function public.profiles_role_guard() returns trigger language plpgsql as $$
+-- Fixed empty search_path (linter rule 0011): https://supabase.com/docs/guides/database/database-linter?lint=0011_function_search_path_mutable
+create function public.profiles_role_guard() returns trigger language plpgsql set search_path = '' as $$
 begin
   if current_user in ('anon', 'authenticated') then
     if tg_op = 'INSERT' and new.role <> 'host' then
@@ -160,3 +162,5 @@ revoke insert, update, delete on public.profiles from authenticated;
 grant insert (id, handle, name, headline, time_zone, place) on public.profiles to authenticated;
 grant update (handle, name, headline, time_zone, place) on public.profiles to authenticated;
 grant select on public.public_profiles to anon, authenticated;
+-- Supabase also grants TRUNCATE/REFERENCES/TRIGGER by default. TRUNCATE skips RLS, so take them away.
+revoke truncate, references, trigger on all tables in schema public from anon, authenticated;

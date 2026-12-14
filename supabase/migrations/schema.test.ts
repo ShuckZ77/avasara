@@ -15,6 +15,7 @@ let db: PGlite
 /** Minimal stand-ins for what Supabase provides: auth.users, auth.uid(), and the anon/authenticated roles. */
 const SUPABASE_STUB = `
   create schema auth;
+  create schema extensions;
   create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -151,5 +152,19 @@ describe('schema 0001_init (real Postgres via PGlite)', () => {
     await db.query(`insert into public.availability_overrides (host_id, day) values ('${A}', '2027-01-05')`) // whole day off
     await expect(db.query(`insert into public.bookings (host_id, event_type_id, guest_name, guest_email, guest_phone, start_utc, end_utc, manage_token_hash)
       values ('${A}', '10000000-0000-0000-0000-000000000001', 'Rahul', 'r@x.io', '<script>', '2027-03-01T05:00:00Z', '2027-03-01T05:30:00Z', 'h')`)).rejects.toThrow(/check/)
+  })
+
+  it('passes the Supabase linter basics: extension schema, fixed search_path, no TRUNCATE for browser roles', async () => {
+    const ext = await db.query<{ nspname: string }>(
+      `select n.nspname from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'btree_gist'`,
+    )
+    expect(ext.rows[0]?.nspname).toBe('extensions')
+    const fn = await db.query<{ proconfig: string[] | null }>(`select proconfig from pg_proc where proname = 'profiles_role_guard'`)
+    expect(fn.rows[0]?.proconfig).toContain('search_path=""')
+    const tr = await db.query<{ n: number }>(
+      `select count(*)::int as n from pg_class c, unnest(array['anon','authenticated']) r
+       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and has_table_privilege(r, c.oid, 'TRUNCATE')`,
+    )
+    expect(tr.rows[0]?.n).toBe(0)
   })
 })

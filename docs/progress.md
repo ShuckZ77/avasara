@@ -1,10 +1,10 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task: guest Manage link, host Bookings, Privacy/Terms, security hardening (DB rules + CSP + CI), Dexie local DB with SQL-identical tables
-- State: full host + guest loop works in local mode (IndexedDB); 107 unit + 20 e2e tests green; live on GitHub Pages
-- Next: tracked links (?src=) + host Insights (local); then Supabase adapter + email sign-in, Google sign-in + Calendar connector
-- Waiting on owner: create private repo ShuckZ77/avasara-pm (PM workspace is committed locally in f:/Shipment/Avsara); create the Supabase project and share the Project URL; domain later
+- Last task: Supabase project created (ref osltydpcgirnqtygvcxa, Mumbai, owner's personal account); 0001_init.sql hardened for the Supabase linter (extension schema, fixed search_path, no TRUNCATE) + test
+- State: full host + guest loop works in local mode (IndexedDB); 108 unit + 20 e2e tests green; live on GitHub Pages
+- Next: owner pastes 0001_init.sql in the Supabase SQL editor; agent verifies RLS from outside with the anon key; then Supabase adapter + email sign-in
+- Waiting on owner: run the schema; share the anon/publishable key (public by design); domain later
 - Agent used: Claude Code (Opus 5.5), 2026-12-14
 
 ## MVP showcase (days 0–8)
