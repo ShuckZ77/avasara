@@ -1,5 +1,7 @@
 # Google APIs
 
+> Status (14 Dec 2026): planned files such as `_shared/google.ts` arrive with the Google Calendar connector; they do not exist yet.
+
 All Google calls live in `supabase/functions/_shared/google.ts`. In tests, `GOOGLE_FAKE=1` swaps in `google.fake.ts`, which returns fixed busy blocks and fake event ids.
 
 ## How it works

@@ -1,4 +1,4 @@
-// Sample host used by the landing demo and the /u/priya booking page until real accounts exist (Day 2).
+// Sample host "Priya": the landing demo card and the /demo booking page (always sample data in the visitor's browser).
 // All availability comes from the real slot engine (AGENTS.md rule 4).
 import { buildSlots } from '@core/slots.ts'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'

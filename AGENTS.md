@@ -6,18 +6,18 @@ Read this file first, every session. Then read `docs/progress.md` (where we are)
 Avasara is an open-source (MIT) booking app: hosts sign in with Google, share a link, and guests book a real Google Calendar meeting. Headline: "Your booking link that lives in your own Google, works on WhatsApp, and lets AI assistants book you."
 
 ## Stack (showcase phase)
-- Front end: React + Vite + TypeScript (strict) + Tailwind + shadcn/ui, deployed to GitHub Pages, `HashRouter`.
-- Back end: Supabase (Auth with Google, Postgres with row-level security, Edge Functions in Deno).
+- Front end: React + Vite + TypeScript (strict) + Tailwind + shadcn/ui. Deployed to GitHub Pages (`#` links, HashRouter) and, on trial, Cloudflare Pages (clean links: `VITE_ROUTER=path`, `VITE_BASE=/`). Same code; `src/lib/routing.ts` builds every link.
+- Back end: Supabase (Auth with Google, Postgres with row-level security, Edge Functions in Deno: `slots`, `book`, `manage`, `health`). Data store chosen at build time: `VITE_DATA_STORE=supabase` or local (IndexedDB demo).
 - Shared core: `supabase/functions/_shared/core/` — pure TypeScript, zero dependencies, explicit `.ts` import extensions, so the web app, Deno functions, tests and the later Node/Docker build can all import it.
 - Tests: Vitest (unit, web + core), Playwright (end-to-end, phone + desktop). CI: GitHub Actions runs both before every deploy.
 
 ## Folder map
 ```
-apps/web/                     React app: src/pages, src/components/{booking,landing,layout,brand,ui}, src/lib, src/styles
-apps/web/src/lib/supabase.ts  Supabase client (anon key only)
-supabase/migrations/          SQL migrations (tables, RLS policies)
-supabase/functions/<name>/    Edge functions: save-google-token, slots, book
-supabase/functions/_shared/   core/ (slot engine, booking rules), google.ts, crypto.ts, log.ts, errors.ts
+apps/web/                     React app: src/pages, src/components/{booking,host,landing,layout,brand,ui}, src/lib, src/styles
+apps/web/src/data/            DataStore contract (store.ts) + LocalStore (demo) + SupabaseStore (cloud), rules, errors
+supabase/migrations/          SQL migrations 0001-0005 + schema.test.ts (never edit an applied migration)
+supabase/functions/<name>/    Edge functions: slots, book, manage, health (thin entries)
+supabase/functions/_shared/   core/ (slot engine, scheduling, rows, model), booking-api.ts, http.ts, health.ts, db.ts (Deno only)
 docs/                         living docs (index: docs/README.md)
 docs/tasks/                   one file per build step
 e2e/                          Playwright tests (pnpm e2e; installed Chrome)
@@ -25,10 +25,11 @@ e2e/                          Playwright tests (pnpm e2e; installed Chrome)
 
 ## Commands
 - `pnpm install` · `pnpm dev` (web on localhost:5173) · `pnpm test` (Vitest) · `pnpm e2e` (Playwright) · `pnpm build`
-- `supabase link --project-ref <ref>` · `supabase db push` · `supabase functions deploy <name>` · `supabase secrets set KEY=value`
+- `E2E_ROUTER=path pnpm e2e` (clean-link e2e) · `node scripts/check-bundle.mjs` (size budget)
+- Functions: `npx supabase functions deploy <name> --remote=<ref> --no-verify-jwt --use-api` (guest functions are public; each validates input). Migrations: paste into the SQL editor for now.
 
 ## Hard rules
-1. No secrets in the browser or in git. The browser may hold only the Supabase URL and anon key. Google client secret, service-role key, encryption key and AI keys live in Supabase secrets.
+1. No secrets in the browser or in git. The browser may hold only the Supabase URL and the publishable (anon) key; the build fails on a secret key. Google client secret, service-role key, encryption key and AI keys live in Supabase secrets.
 2. Every table has row-level security. Guests never write tables directly; only edge functions (service role) create bookings.
 3. Store every time in UTC (`timestamptz`). Convert to a time zone only for display, using the core time helpers.
 4. Availability always comes from the slot engine. AI never invents times.

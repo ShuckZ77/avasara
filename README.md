@@ -2,31 +2,31 @@
 
 **Your booking link that lives in your own Google, works on WhatsApp, and lets AI assistants book you.**
 
-*Avasara* (Sanskrit: "the right moment") is a free, open-source alternative to Calendly for coaches, counsellors, advisors, tutors, consultants and creators who sell their time one-to-one.
+*Avasara* (Sanskrit: "the right moment") is a free, open-source alternative to Calendly for anyone who sells or shares their time one-to-one.
 
 | Your data in your Google | WhatsApp-first | AI can book you |
 | --- | --- | --- |
-| Every booking lands in your Google Calendar, and (from P2) a Sheet and Drive folder you own. Leave any time with all your data. | Share your link, times and reminders on WhatsApp in one tap. No Meta approval needed. | Claude, ChatGPT and other assistants can find a time and book you (P6), with the guest confirming by email. |
+| Bookings land in your Google Calendar (next step), and later a Sheet and Drive folder you own. Leave any time with all your data. | Share your link, times and reminders on WhatsApp in one tap. | Assistants like Claude and ChatGPT can find a time and book you (planned), with the guest confirming. |
 
-**Open source, MIT.** Run it free on GitHub Pages + Supabase, or (from P8) with Docker on your own server.
+**Open source, MIT.** Runs on free tiers: static hosting (GitHub Pages or Cloudflare) + Supabase.
 
-> Status: in development. The guest booking flow works end to end on sample data; real Google sign-in and bookings come next. See `docs/progress.md`.
+> Status (Dec 2026): **live.** Hosts sign in with Google, set up a link, and guests book, reschedule and cancel for real. Google Calendar + Meet invites come next. See `docs/progress.md`.
 
 ## Try it
 - Live site: https://shuckz77.github.io/avasara/
-- Demo booking page: https://shuckz77.github.io/avasara/#/u/priya (sample data; bookings stay in your browser)
-- Booking funnel for your own visits: https://shuckz77.github.io/avasara/#/stats
-- Self-host: `docs/setup/` (Docker guide arrives in P8)
+- Demo booking page (sample data, stays in your browser): https://shuckz77.github.io/avasara/#/demo
+- Your own link: sign in with Google on the live site (while the Google app is unverified, only invited test users can sign in)
 
 ## What works today
-- Landing page with a live demo card, Light / Dark / System theme
-- Guest booking flow: meeting type → day → time (Morning / Afternoon / Evening) → details → confirmed, with Google Calendar link and .ics invite
-- Times in the guest's own time zone (from the device, changeable), correct across daylight-saving changes
-- Slot engine (pure TypeScript, shared by the web app and the future server functions)
+- Hosts: Google sign-in, 3-step setup, Home with your link, Meetings, Hours and days off, Profile, Bookings (cancel)
+- Guests: pick a meeting, day and time (Morning / Afternoon / Evening, in their own time zone), book; a private link to reschedule or cancel; Google Calendar link and .ics file
+- Server: `slots` / `book` / `manage` functions re-check every booking with the same scheduling code as the app; the database itself refuses overlapping bookings
+- Security: row-level security and exact grants per role, tested on real Postgres and attacked from outside; no secret ever reaches the browser
+- Operations: 6-hourly health check that emails the owner on failure
 - Privacy-first analytics: no cookies, no personal data, honours Do Not Track
 
 ## Run it locally
-Needs Node 20+ and pnpm (`npm i -g pnpm`).
+Needs Node 22+ and pnpm (`npm i -g pnpm`).
 
 ```bash
 pnpm install
@@ -37,22 +37,21 @@ pnpm build   # production build in apps/web/dist
 pnpm lint    # oxlint
 ```
 
-Every push to `main` runs tests, end-to-end tests and the build on GitHub Actions, then deploys to GitHub Pages.
+Every push to `main` runs unit tests, end-to-end tests (both link styles), the size budget and a dependency audit, then deploys to GitHub Pages (and to Cloudflare once its token is set).
 
 ## Project layout
 ```
 apps/web/src/
-  pages/            Landing, BookingPage (/u/:handle), Login, Dashboard, Stats, NotFound
-  components/
-    booking/        DayStrip, SlotPicker, TimeZonePicker
-    landing/        DemoCard, ChatMockup
-    layout/         SiteHeader, SiteFooter, ThemeToggle
-    brand/          Logo, GitHubMark, IndiaFlag
-    ui/             shadcn/ui primitives (themed)
-  lib/              analytics, format, sample-host, theme, ics, utils
+  pages/            Landing, BookingPage (/u/:handle), Demo (/demo), ManageBooking (/b/...), Login, Setup,
+                    Dashboard + host/ (Bookings, Meetings, Hours, Profile), legal/, Stats, NotFound
+  components/       booking/, host/, landing/, layout/, brand/, ui/ (shadcn/ui, themed)
+  data/             DataStore contract; LocalStore (demo, IndexedDB) and SupabaseStore (cloud)
+  lib/              routing (link styles), analytics, theme, ics, format, links
   styles/tokens.css design tokens (light + dark)
-supabase/functions/_shared/core/   slot engine, time zones, calendar provider interface (+ tests)
-e2e/                Playwright tests
+supabase/
+  migrations/       0001-0005 + schema tests (real Postgres via PGlite)
+  functions/        slots, book, manage, health; _shared/ (core scheduling, booking API, HTTP, DB)
+e2e/                Playwright tests (# links + clean links)
 docs/               product, design, module docs; start at docs/README.md
 ```
 

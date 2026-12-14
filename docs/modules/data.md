@@ -28,40 +28,30 @@ Shared types: `core/model.ts` (Profile, EventType, Availability, Booking, Public
 
 ## How it works
 
-| Table | Holds | Who can read |
-|---|---|---|
-| `profiles` | Host name, handle (`/u/<handle>`), time zone, avatar | Public: name, handle, avatar. Owner: everything |
-| `event_types` | Title, slug, duration, buffers, notice, window, daily cap, location type, active | Public if active. Owner: all |
-| `availability` | Weekly hours (weekday, start, end) + date overrides | Owner only. Slots function reads with the service role |
-| `bookings` | Host, event type, guest name/email/notes, `start_utc`, `end_utc`, status, `google_event_id`, cancel token | Owner only. Guests act through functions with their cancel token |
-| `google_tokens` | Encrypted refresh token per host | Nobody through the API. Service role only |
-| `logs` (optional, dev) | requestId, function, code, ms | Owner of the row only |
+| Table | Holds | Guest (anon) | Host (authenticated) | Server functions (service_role) |
+|---|---|---|---|---|
+| `profiles` | Name, link name, headline, place, time zone, role | Only via the `public_profiles` view (safe columns, finished profiles) | Own row; can't change `role` | Read |
+| `event_types` | Meeting settings, active flag | Active ones | Own: read/write (cap 50) | Read |
+| `availability_weekly` / `availability_overrides` | Hours and days off | No | Own: read/write via functions (caps 50/400) | Read |
+| `bookings` | Guest details, UTC times, status, hash of the guest's link token | No | Own: read (no token hash), cancel only | Insert, move, cancel (no delete) |
+| `events` | Privacy-first analytics | No | No | Insert only |
 
-Row Level Security is **on for every table**. Policies use `auth.uid() = host_id` (or `= id` on profiles).
+RLS is on for every table; policies use `(select auth.uid())`. Exact rights per role: migrations 0002, 0004, 0005, tested under both old and new Supabase default grants (`schema.test.ts`). Planned: an encrypted `google_tokens` table (service role only) with the Calendar connector.
 
 ## What can go wrong
 
-| Risk | Example |
-|---|---|
-| Missing RLS | New table added without RLS; anyone with the anon key reads all bookings |
-| Guest data leak | Public booking page query returns other guests' names |
-| Service key in browser | `SUPABASE_SERVICE_ROLE_KEY` put in a `VITE_` variable ships to every visitor |
-| Free-tier pause | Supabase free projects pause after a week without activity |
-| Storage limit | Free tier is 500 MB; logs grow fast |
-| Handle squatting | Someone claims `/u/google` |
-
-## Guard
-
-- Every migration that creates a table also runs `alter table ... enable row level security`. A CI check (`scripts/check-rls.sql`) fails if any public table has RLS off.
-- The booking page never reads `bookings`; it calls the `slots` function, which returns times only.
-- Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are allowed in the browser; `data/config.ts` refuses `sb_secret_` and service_role keys at startup. Service key only in function secrets. CI reads them from repository variables.
-- The CSP `connect-src` allows only the configured Supabase URL (vite.config.ts).
-- A GitHub Actions cron pings the project daily during the showcase so it does not pause.
-- Delete dev logs older than 7 days; keep logs free of personal data.
-- Reserved handles list in `core/handles.ts`.
+| Risk | Example | Guard |
+|---|---|---|
+| Missing RLS or broad grants | New table readable with the public key | Default privileges revoked (0004); every migration grants explicitly; schema tests |
+| Writes through a view | Owner-rights view editable by guests | `public_profiles` is select-only (tested) |
+| Guest data leak | Booking page sees other guests | Guests only get free start times from `slots` |
+| Secret key in the browser | A `VITE_` variable holds `sb_secret_` | Build fails; `data/config.ts` refuses it at startup |
+| Free-tier pause | No activity for a week | 6-hourly health check (`.github/workflows/health.yml`) |
+| Abuse by a signed-in user | Loop inserts to fill the database | Per-host row caps (0004) |
+| Handle squatting / route clashes | `/u/admin` | Reserved list in `core/model.ts` = SQL check (tested to match) |
 
 ## How to test
 
-- SQL: with the anon key, `select * from bookings` returns zero rows.
-- CI: `check-rls.sql` passes.
-- Manual: open the booking page signed out; the network tab shows only slot times, no guest data.
+- `pnpm test`: schema tests run every migration in real Postgres (PGlite) as guest, host and server.
+- Live, with only the public key: private tables answer 401; `public_profiles` and active `event_types` answer 200 (see the playbook's attack checklist).
+- Manual: open a booking page signed out; the network tab shows only free start times.

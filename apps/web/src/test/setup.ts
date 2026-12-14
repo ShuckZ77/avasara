@@ -7,7 +7,7 @@ configure({ asyncUtilTimeout: 4000 })
 afterEach(() => cleanup())
 
 if (typeof window !== 'undefined') {
-// jsdom has no matchMedia; sonner uses it to follow the system theme.
+// jsdom has no matchMedia; the theme switcher uses it to follow the system setting.
 // https://developer.mozilla.org/docs/Web/API/Window/matchMedia
 if (!window.matchMedia) {
   window.matchMedia = (query: string) =>

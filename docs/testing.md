@@ -1,5 +1,7 @@
 # Testing
 
+> Status (14 Dec 2026): planned files such as `_shared/google.ts` arrive with the Google Calendar connector; they do not exist yet.
+
 ## Automated (runs in GitHub Actions on every push)
 - **Unit (Vitest)** for `_shared/core`: slot engine and booking rules. Must cover:
   - Host in Asia/Kolkata, guest in America/New_York across the US DST change (March and November).
