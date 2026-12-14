@@ -90,3 +90,6 @@ Copy: short, plain, second person. "Pick a time", "You're booked", "Times shown 
 - Use it to generate the static public landing page, and to audit built pages at the end of Week 1 and each phase (`sloplint --render`).
 - Don't use it to build app screens, and don't install its edit-time hook (costs tokens on every edit).
 - Read its scripts before installing, as with any third-party skill.
+
+## Third-party brand exception
+The "Continue with Google" button uses Google's own colours (the four-colour G; white with #747775 border in light mode, #131314 with #8E918F border in dark mode), as Google's sign-in branding rules require. This is the only place non-token colours are allowed. https://developers.google.com/identity/branding-guidelines
