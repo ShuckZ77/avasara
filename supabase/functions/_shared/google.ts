@@ -2,6 +2,7 @@
 // Scopes (narrowest that work): calendar.freebusy (availability only) + calendar.events.owned (events on calendars
 // the host owns). https://developers.google.com/calendar/api/auth
 import type { TimeRange } from './core/types.ts'
+import { SHEET_HEADER, STATUS_COL, UPDATED_COL } from './sheet-row.ts'
 
 export const CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.freebusy', 'https://www.googleapis.com/auth/calendar.events.owned']
 
@@ -102,23 +103,34 @@ function emailFromIdToken(idToken: unknown): string | null {
 // ---------------- Google Sheets: the host's "Avasara bookings" mirror ----------------
 /** Only files the app creates (non-sensitive). https://developers.google.com/drive/api/guides/api-specific-auth */
 export const SHEET_SCOPE = 'https://www.googleapis.com/auth/drive.file'
-export const SHEET_HEADER = ['Booking ID', 'Status', 'Date', 'Start', 'End', 'Time zone', 'Meeting', 'Guest', 'Email', 'Phone', 'Notes', 'Meet link', 'Booked at']
 const TAB = 'Bookings'
+const WIDTHS = [110, 100, 70, 70, 110, 160, 160, 220, 140, 100, 260, 230, 100, 140, 140] // pixels, columns A-O
 
-/** New spreadsheet in the host's Drive with a frozen header row. https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets/create */
+/** New spreadsheet in the host's Drive: bold frozen header, column widths, a note on Booking ID.
+ *  https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets/create
+ *  https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets/batchUpdate */
 export async function createSheet(g: GoogleDeps, token: string): Promise<{ id: string; url: string }> {
   const r = await json(await g.fetch('https://sheets.googleapis.com/v4/spreadsheets', {
     method: 'POST', headers: auth(token),
     body: JSON.stringify({ properties: { title: 'Avasara bookings' }, sheets: [{ properties: { title: TAB, gridProperties: { frozenRowCount: 1 } } }] }),
   }))
   const id = String(r.spreadsheetId)
+  const tabId = Number(r.sheets?.[0]?.properties?.sheetId ?? 0)
   await putRange(g, token, id, `${TAB}!A1`, [SHEET_HEADER])
+  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}:batchUpdate`, {
+    method: 'POST', headers: auth(token), body: JSON.stringify({ requests: [
+      { repeatCell: { range: { sheetId: tabId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } },
+      ...WIDTHS.map((px, i) => ({ updateDimensionProperties: { range: { sheetId: tabId, dimension: 'COLUMNS', startIndex: i, endIndex: i + 1 }, properties: { pixelSize: px }, fields: 'pixelSize' } })),
+      { updateCells: { range: { sheetId: tabId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 1 }, rows: [{ values: [{ note: 'Used by Avasara to find and update this row. Please don\'t edit.' }] }], fields: 'note' } },
+    ] }),
+  }))
   return { id, url: String(r.spreadsheetUrl ?? `https://docs.google.com/spreadsheets/d/${id}`) }
 }
 
-/** https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/update */
+/** USER_ENTERED: real dates/times/numbers; free text is apostrophe-prefixed by sheetRow, so it stays text.
+ *  https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/update */
 async function putRange(g: GoogleDeps, token: string, sheetId: string, range: string, values: string[][]) {
-  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
+  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`, {
     method: 'PUT', headers: auth(token), body: JSON.stringify({ range, values }),
   }))
 }
@@ -133,23 +145,27 @@ async function rowOf(g: GoogleDeps, token: string, sheetId: string, bookingId: s
 /** Write a booking's row: update it if it is there, otherwise append it.
  *  https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/append */
 export async function upsertSheetRow(g: GoogleDeps, token: string, sheetId: string, row: string[]): Promise<void> {
-  const n = await rowOf(g, token, sheetId, row[0])
+  const n = await rowOf(g, token, sheetId, row[0].replace(/^'/, ''))
   if (n) return putRange(g, token, sheetId, `${TAB}!A${n}`, [row])
-  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-    method: 'POST', headers: auth(token), body: JSON.stringify({ values: [row] }),
-  }))
+  await appendSheetRows(g, token, sheetId, [row])
 }
 
 /** Several rows at once (the one-time copy of past bookings). */
 export async function appendSheetRows(g: GoogleDeps, token: string, sheetId: string, rows: string[][]): Promise<void> {
   if (!rows.length) return
-  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A1`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
     method: 'POST', headers: auth(token), body: JSON.stringify({ values: rows }),
   }))
 }
 
-/** Update just the Status cell of a booking's row (host cancel). */
-export async function setSheetStatus(g: GoogleDeps, token: string, sheetId: string, bookingId: string, status: string): Promise<void> {
+/** Host cancel: update Status (J) and Last updated (O) of the booking's row.
+ *  https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/batchUpdate */
+export async function setSheetStatus(g: GoogleDeps, token: string, sheetId: string, bookingId: string, status: string, updated: string): Promise<void> {
   const n = await rowOf(g, token, sheetId, bookingId)
-  if (n) await putRange(g, token, sheetId, `${TAB}!B${n}`, [[status]])
+  if (!n) return
+  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchUpdate`, {
+    method: 'POST', headers: auth(token), body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: [
+      { range: `${TAB}!${STATUS_COL}${n}`, values: [[status]] }, { range: `${TAB}!${UPDATED_COL}${n}`, values: [[updated]] },
+    ] }),
+  }))
 }

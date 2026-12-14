@@ -28,7 +28,8 @@ async function setup(tokenReply: Record<string, unknown>) {
     getSheetId: async () => sheet.id,
     saveSheetId: async (_h, id) => { sheet.id = id },
     bookingsForSheet: async () => [{ id: 'b1', status: 'confirmed', start: '2027-01-04T04:30:00Z', end: '2027-01-04T05:00:00Z', timeZone: 'Asia/Kolkata',
-      meeting: 'Intro call', guestName: '=HYPERLINK("x")', guestEmail: 'r@x.io', guestPhone: null, notes: null, meetUrl: null, createdAt: '2027-01-01T00:00:00Z' }],
+      meeting: 'Intro call', guestName: '=HYPERLINK("x")', guestEmail: 'r@x.io', guestPhone: null, notes: null, meetUrl: null, source: null,
+      createdAt: '2027-01-01T00:00:00Z', updatedAt: '2027-01-01T00:00:00Z' }],
   }
   return { deps, store, saved, googleCalls, key, sheet, sheetBodies }
 }

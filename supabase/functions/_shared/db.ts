@@ -8,7 +8,7 @@ import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { accessToken, busy, CALENDAR_SCOPES, cancelEvent, createEvent, GoogleRevoked, moveEvent, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
-import { sheetRow } from './sheet-row.ts'
+import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import type { HostData } from './core/scheduling.ts'
 
 /** New secret key (SUPABASE_SECRET_KEYS JSON, "default") first; the legacy service_role key as a fallback. */
@@ -111,9 +111,14 @@ export function sheets(): Sheets {
       const g = await googleFor(hostId, [SHEET_SCOPE])
       if (!g?.sheetId) return null
       const sheetId = g.sheetId
+      const { data: p } = await sb.from('profiles').select('time_zone').eq('id', hostId).maybeSingle()
+      const tz = p?.time_zone ?? 'UTC'
       return {
         upsert: (b) => upsertSheetRow(googleCfg!, g.at, sheetId, sheetRow(b)),
-        setStatus: (id, status) => setSheetStatus(googleCfg!, g.at, sheetId, id, status),
+        setStatus: (id, status) => {
+          const u = localParts(new Date().toISOString(), tz)
+          return setSheetStatus(googleCfg!, g.at, sheetId, id, statusLabel(status), `${u.date} ${u.time}`)
+        },
       }
     },
   }
@@ -158,7 +163,8 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
       // deno-lint-ignore no-explicit-any
       return (data ?? []).map((b: any) => ({
         id: b.id, status: b.status, start: b.start_utc, end: b.end_utc, timeZone: p?.time_zone ?? 'UTC', meeting: b.event_types?.title ?? '',
-        guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone, notes: b.notes, meetUrl: b.meet_url, createdAt: b.created_at,
+        guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone, notes: b.notes, meetUrl: b.meet_url,
+        source: b.source, createdAt: b.created_at, updatedAt: new Date().toISOString(),
       }))
     },
   }
