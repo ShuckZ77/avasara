@@ -12,6 +12,8 @@ import { AvasaraError } from '@core/model.ts'
 import { hasSessionHint } from '@/lib/session-hint'
 import { PageLoading } from '@/components/layout/PageLoading'
 import { GoogleG } from '@/components/brand/GoogleG'
+import { WaitPill } from '@/components/auth/WaitPill'
+import { SIGNING_IN } from '@/lib/fun'
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton'
 import type { SupabaseStore } from '@/data/supabase-store'
 
@@ -82,7 +84,9 @@ export function Login() {
                 <p>Google sign-in couldn't load. If you use an ad or tracker blocker, allow <span className="font-medium">accounts.google.com</span> for this site, then try again.</p>
                 <button type="button" onClick={() => setGoogleDown(false)} className="tap mt-3 font-medium text-accent-ink hover:underline">Try again</button>
               </div>
-            ) : useGoogleButton && !busy ? (
+            ) : useGoogleButton && busy ? (
+              <WaitPill label="Signing in" lines={SIGNING_IN} />
+            ) : useGoogleButton ? (
               <GoogleSignInButton clientId={clientId!} onCredential={signInWithGoogle} onUnavailable={() => setGoogleDown(true)} />
             ) : (
             <button

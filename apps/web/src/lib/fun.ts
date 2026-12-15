@@ -8,6 +8,9 @@ export const LOADING_LINES = [
   'Polishing the Time Stone…', 'Asking J.A.R.V.I.S. nicely…', 'Butcher is double-checking the plan…',
   'Herding superheroes into one calendar…', 'Kimiko is on it. Silently.', 'Shuri is upgrading the loading bar…',
 ]
+// The sign-in button while Google gets ready, and while it signs you in.
+export const GOOGLE_WAIT = ['Knocking on Google’s door…', 'Straightening the doormat…', 'Good manners take time…']
+export const SIGNING_IN = ['Signing you in…', 'Warming up your calendar…', 'Almost the right moment…']
 // Shown AFTER the plain fact ("No upcoming bookings."), so they never restate it.
 export const EMPTY_UPCOMING = [
   'Even Tony needed a first client.', 'Share your link on WhatsApp and watch it fill up.',

@@ -99,17 +99,20 @@ function csp(): Plugin {
 /**
  * Faster booking pages (clean-link cloud builds): on /u/<name> and /embed/<name>, index.html itself asks the server for the page and starts
  * downloading the page's code at once, instead of after the app has loaded. SupabaseStore.getPublicHost picks the answer up.
+ * On /login it fetches the page's code and Google's button script side by side, instead of one after the other.
  * Must come before csp(), which allows inline scripts by their hash.
  */
 function earlyPage(): Plugin {
   let url = ''
   let region = ''
+  let google = false
   return {
     name: 'avasara-early-page',
     apply: 'build',
     configResolved({ env, base }) {
       const on = env.VITE_DATA_STORE === 'supabase' && env.VITE_ROUTER === 'path' && base === '/'
       url = on ? env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '') ?? '' : ''
+      google = !!env.VITE_GOOGLE_CLIENT_ID?.trim()
       region = /^[a-z0-9-]+$/.test(env.VITE_SUPABASE_REGION?.trim() ?? '') ? `?forceFunctionRegion=${env.VITE_SUPABASE_REGION.trim()}` : ''
     },
     transformIndexHtml(html, { bundle }) {
@@ -117,15 +120,28 @@ function earlyPage(): Plugin {
       const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
       const booking = chunks.find((c) => c.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/pages/BookingPage.tsx'))
       if (!booking) throw new Error('early-page: no BookingPage chunk')
-      const files = new Set<string>()
-      const add = (name: string) => {
-        const c = chunks.find((x) => x.fileName === name)
-        if (!c || c.isEntry || files.has(name)) return
-        files.add(name)
-        c.imports.forEach(add)
+      const login = chunks.find((c) => c.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/pages/Login.tsx'))
+      if (!login) throw new Error('early-page: no Login chunk')
+      const withImports = (start: string) => {
+        const files = new Set<string>()
+        const add = (name: string) => {
+          const c = chunks.find((x) => x.fileName === name)
+          if (!c || c.isEntry || files.has(name)) return
+          files.add(name)
+          c.imports.forEach(add)
+        }
+        add(start)
+        return [...files]
       }
-      add(booking.fileName)
       const script = `(function () {
+        var ahead = function (files) { files.forEach(function (f) {
+          var l = document.createElement("link"); l.rel = "modulepreload"; l.href = "/" + f; document.head.appendChild(l);
+        }); };
+        if (/^\\/login\\/?$/.test(location.pathname)) {
+          ahead(${JSON.stringify(withImports(login.fileName))});
+          ${google ? 'var g = document.createElement("link"); g.rel = "preload"; g.as = "script"; g.href = "https://accounts.google.com/gsi/client"; document.head.appendChild(g);' : ''}
+          return;
+        }
         var m = /^\\/(?:u|embed)\\/([a-z0-9-]{3,30})\\/?$/i.exec(location.pathname);
         if (!m || !window.fetch) return;
         var from = Date.now(), to = from + 8 * 864e5, handle = m[1].toLowerCase();
@@ -133,9 +149,7 @@ function earlyPage(): Plugin {
           body: JSON.stringify({ action: "page", handle: handle, from: new Date(from).toISOString(), to: new Date(to).toISOString() }) });
         reply.catch(function () {});
         window.__avasaraPage = { handle: handle, from: from, to: to, reply: reply };
-        ${JSON.stringify([...files])}.forEach(function (f) {
-          var l = document.createElement("link"); l.rel = "modulepreload"; l.href = "/" + f; document.head.appendChild(l);
-        });
+        ahead(${JSON.stringify(withImports(booking.fileName))});
       })();`
       const at = '<meta name="description"'
       if (!html.includes(at)) throw new Error('early-page: index.html changed')

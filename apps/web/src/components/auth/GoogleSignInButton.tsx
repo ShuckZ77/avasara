@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadGoogleIdentity, makeNonce } from '@/lib/google-identity'
+import { WaitPill } from '@/components/auth/WaitPill'
+import { GOOGLE_WAIT } from '@/lib/fun'
 import { useTheme } from '@/lib/theme'
 
 /** Google's own "Continue with Google" button (rendered by Google, so it always meets their branding rules).
@@ -13,6 +15,12 @@ export function GoogleSignInButton({ clientId, onCredential, onUnavailable }: {
   const box = useRef<HTMLDivElement>(null)
   const { dark } = useTheme()
   const [ready, setReady] = useState(false)
+  const [settled, setSettled] = useState(false) // a moment after ready: the waiting pill has faded out
+  useEffect(() => {
+    if (!ready) return
+    const t = window.setTimeout(() => setSettled(true), 350)
+    return () => window.clearTimeout(t)
+  }, [ready])
   // Latest callbacks for Google's (long-lived) callback, updated after each render.
   const latest = useRef({ onCredential, onUnavailable })
   useEffect(() => { latest.current = { onCredential, onUnavailable } })
@@ -52,7 +60,7 @@ export function GoogleSignInButton({ clientId, onCredential, onUnavailable }: {
   // Same height as Google's large button, so nothing jumps when it appears.
   return (
     <div className="relative h-11">
-      {!ready && <div aria-hidden="true" className="breathe absolute inset-0 rounded-full border border-line-strong bg-muted/50" />}
+      <div className={`absolute inset-0 transition-opacity duration-300 ${ready ? 'pointer-events-none opacity-0' : ''}`}>{!settled && <WaitPill label="Loading Google sign-in" lines={GOOGLE_WAIT} />}</div>
       {/* Google's button is an embedded frame with a light colour scheme. If its container is dark, browsers paint the
           frame's background white (a box behind the button in dark mode). Matching the scheme keeps it transparent.
           https://developer.mozilla.org/docs/Web/CSS/color-scheme */}

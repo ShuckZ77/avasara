@@ -230,6 +230,13 @@
 }
 .sheen:not(:disabled)::after { animation: sheen 1100ms 450ms cubic-bezier(0.4, 0, 0.2, 1) 1; }
 @media (hover: hover) { .sheen:not(:disabled):hover::after { animation: sheen-again 900ms cubic-bezier(0.4, 0, 0.2, 1) 1; } }
+/* Waiting (the Google button): the same sheen, passing by until it is ready. */
+.sheen-wait { position: relative; overflow: hidden; isolation: isolate; }
+.sheen-wait::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; transform: translateX(-101%);
+  background: linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--gold), transparent 62%) 50%, transparent 75%);
+  animation: sheen 1700ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
 @keyframes sheen { to { transform: translateX(101%); } }
 @keyframes sheen-again { to { transform: translateX(101%); } }
 
@@ -269,7 +276,7 @@ html.theme-fade, html.theme-fade * {
   }
   .reveal, .enter { transform: none; }
   .breathe, .twinkle, .bar-grow, .pop-in { animation: none; }
-  .sheen::after { content: none; }
+  .sheen::after, .sheen-wait::after { content: none; }
   .loading-in { animation-delay: 200ms; animation-duration: 1ms; }
   .lift:hover { transform: none; }
   .flag-slice { animation: none; }
