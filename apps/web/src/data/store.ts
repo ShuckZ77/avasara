@@ -72,6 +72,11 @@ export interface DataStore {
   cancelBooking(id: string): Promise<void>
   /** The host's private note on a booking (empty text removes it). Guests never see it. */
   saveBookingNote(id: string, note: string): Promise<void>
+  // ---- "I'm attending": meetings this signed-in person booked with others (matched by their confirmed email) ----
+  listAttending(): Promise<GuestBooking[]>
+  attendingBooking(id: string): Promise<GuestBooking>
+  cancelAttending(id: string): Promise<void>
+  moveAttending(id: string, start: Date): Promise<GuestBooking>
   /** Visits to the host's page for 8 weeks: counts per day and source. */
   myPageViews(): Promise<PageViews[]>
 

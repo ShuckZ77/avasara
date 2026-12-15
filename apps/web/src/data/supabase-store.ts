@@ -447,6 +447,20 @@ export class SupabaseStore implements DataStore {
     await this.hostFn('host-actions', { action: 'note', id: bookingId, note })
   }
 
+  async listAttending(): Promise<GuestBooking[]> {
+    await this.requireUser()
+    const r = await this.hostFn<{ bookings: GuestView[] }>('host-actions', { action: 'attending' })
+    return r.bookings.map(withDates)
+  }
+  async attendingBooking(id: string): Promise<GuestBooking> { return this.attendingAction('attending-get', id) }
+  async cancelAttending(id: string): Promise<void> { await this.attendingAction('attending-cancel', id) }
+  async moveAttending(id: string, start: Date): Promise<GuestBooking> { return this.attendingAction('attending-move', id, start) }
+  private async attendingAction(action: string, id: string, start?: Date) {
+    await this.requireUser()
+    this.firstView = null
+    return withDates(await this.hostFn<GuestView>('host-actions', { action, id, ...(start ? { start: start.toISOString() } : {}) }))
+  }
+
   async myPageViews(): Promise<PageViews[]> {
     await this.requireUser()
     return ((await this.run((await this.client()).rpc('my_page_views'))) ?? []) as PageViews[]
@@ -458,6 +472,8 @@ export class SupabaseStore implements DataStore {
     await this.hostFn('host-actions', { action: 'cancel', id: bookingId })
   }
 }
+
+const withDates = (v: GuestView): GuestBooking => ({ ...v, start: new Date(v.start), end: new Date(v.end) })
 
 interface BookingJoin {
   id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; meet_url?: string | null; source?: string | null

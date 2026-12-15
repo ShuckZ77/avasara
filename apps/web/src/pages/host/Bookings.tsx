@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toZoned } from '@core/tz.ts'
+import { AttendingList } from '@/components/host/AttendingList'
 import { BookingItem } from '@/components/host/BookingItem'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
@@ -14,8 +15,27 @@ import { EMPTY_CANCELLED, EMPTY_PAST, EMPTY_UPCOMING, useFunLine } from '@/lib/f
 
 type Tab = 'upcoming' | 'past' | 'cancelled'
 
-/** All bookings, grouped by day in the host's time zone. */
+/** Two sides: people who booked you, and meetings you booked with others. */
 export function Bookings() {
+  const [params, setParams] = useSearchParams()
+  const attending = params.get('show') === 'attending'
+  const side = (on: boolean) => cn('rounded-[9px] px-3 py-1.5 text-[14px] transition-colors pointer-coarse:py-2.5', on ? 'bg-action-tint font-semibold text-ink' : 'text-muted-foreground hover:text-ink')
+  return (
+    <div className="enter">
+      <h1 className="text-3xl">Bookings</h1>
+      <div role="group" aria-label="Whose bookings" className="mt-4 inline-flex rounded-[12px] border border-line-strong p-0.5">
+        <button type="button" aria-pressed={!attending} onClick={() => setParams({}, { replace: true })} className={side(!attending)}>Booked with me</button>
+        <button type="button" aria-pressed={attending} onClick={() => setParams({ show: 'attending' }, { replace: true })} className={side(attending)}>I’m attending</button>
+      </div>
+      {attending
+        ? <><p className="mt-3 text-[14.5px] text-muted-foreground">Meetings you booked with other people.</p><AttendingList /></>
+        : <BookedWithMe />}
+    </div>
+  )
+}
+
+/** All of the host's bookings, grouped by day in the host's time zone. */
+function BookedWithMe() {
   const { host } = useHostArea()
   const { items, error, reload } = useMyBookings()
   const [tab, setTab] = useState<Tab>('upcoming')
@@ -63,9 +83,8 @@ export function Bookings() {
   }
 
   return (
-    <div className="enter">
-      <h1 className="text-3xl">Bookings</h1>
-      <p className="mt-1 text-[14.5px] text-muted-foreground">People who booked you. To change what they can choose, go to <Link to="/app/meetings">Meetings</Link>.</p>
+    <div>
+      <p className="mt-3 text-[14.5px] text-muted-foreground">People who booked you. To change what they can choose, go to <Link to="/app/meetings">Meetings</Link>.</p>
       {question}
       <div role="tablist" aria-label="Bookings" className="mt-4 flex gap-1.5">
         {(['upcoming', 'past', 'cancelled'] as Tab[]).map((t) => (

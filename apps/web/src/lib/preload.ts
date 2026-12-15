@@ -19,6 +19,7 @@ export const pages = {
   setup: () => import('@/pages/host/Setup'),
   database: () => import('@/pages/Database'),
   manage: () => import('@/pages/ManageBooking'),
+  attending: () => import('@/pages/Attending'),
   privacy: () => import('@/pages/legal/Privacy'),
   terms: () => import('@/pages/legal/Terms'),
   stats: () => import('@/pages/Stats'),

@@ -23,6 +23,8 @@ export function Login() {
   const [busy, setBusy] = useState(false)
   const [params] = useSearchParams()
   const [error, setError] = useState(params.get('signin') === 'failed' ? MESSAGES['AVA-1005'] : '')
+  const attendee = params.get('next') === 'attending' // came to see meetings they booked, not to host
+  const after = (a: { setupComplete: boolean }) => (attendee ? '/attending' : a.setupComplete ? '/app' : '/setup')
   const local = getStore().kind === 'local'
   const [hintedIn] = useState(hasSessionHint)
   // Cloud mode with a Google client ID: Google's own button (no redirect via supabase.co). Otherwise, or if
@@ -31,7 +33,7 @@ export function Login() {
   const [googleDown, setGoogleDown] = useState(false)
   const useGoogleButton = !local && !!clientId && !googleDown
 
-  if (host) return <Navigate to={host.setupComplete ? '/app' : '/setup'} replace />
+  if (host) return <Navigate to={after(host)} replace />
   // Probably signed in already: a calm wait instead of flashing the sign-in form.
   if (host === undefined && hintedIn) return <PageLoading label="Opening your dashboard…" />
 
@@ -44,7 +46,7 @@ export function Login() {
       // Cloud mode leaves for Google here and comes back through finishAuthRedirect (main.tsx), which tracks it.
       const account = await getStore().signIn()
       track('host_signed_in', { new_host: !before && !account.setupComplete })
-      navigate(account.setupComplete ? '/app' : '/setup', { replace: true })
+      navigate(after(account), { replace: true })
     } catch (e) {
       setError(e instanceof AvasaraError ? e.message : MESSAGES['AVA-1005'])
       setBusy(false)
@@ -57,7 +59,7 @@ export function Login() {
     try {
       const account = await (getStore() as SupabaseStore).signInWithGoogleIdToken(credential, nonce)
       track('host_signed_in', { new_host: !account.setupComplete })
-      navigate(account.setupComplete ? '/app' : '/setup', { replace: true })
+      navigate(after(account), { replace: true })
     } catch (e) {
       setError(e instanceof AvasaraError ? e.message : MESSAGES['AVA-1005'])
       setBusy(false)
@@ -72,7 +74,7 @@ export function Login() {
           <CardHeader>
             <CardTitle className="font-heading text-2xl">Sign in</CardTitle>
             <CardDescription>
-              Use the Google account whose calendar people should book into.
+              {attendee ? 'Use the Google account with the email you booked with.' : 'Use the Google account whose calendar people should book into.'}
             </CardDescription>
           </CardHeader>
           <CardContent>

@@ -30,6 +30,10 @@ test('a guest books; the host sees it on Home and in Bookings, cancels it, and t
   await page.goto('#/app')
   await expect(page.getByRole('region', { name: 'Upcoming' }).or(page.locator('section[aria-labelledby="h-bookings"]'))).toContainText('Rahul Verma')
 
+  // The host's own page is not something they attend.
+  await page.goto('#/app/bookings?show=attending')
+  await expect(page.getByText('Nothing to attend yet')).toBeVisible()
+
   // Bookings page: details, then cancel.
   await page.getByRole('navigation', { name: 'Host menu' }).getByRole('link', { name: 'Bookings' }).click()
   await expect(page.getByText('Algebra help')).toBeVisible()

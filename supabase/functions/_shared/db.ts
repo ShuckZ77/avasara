@@ -4,6 +4,7 @@
 // Embedded filters: https://supabase.com/docs/reference/javascript/using-filters
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import type { BookingRecord, Calendars, Db, Sheets, SheetSink } from './booking-api.ts'
+import type { AttendingDeps } from './attending-api.ts'
 import type { BookingQuery } from './public-api.ts'
 import type { CleanEvent } from './track-api.ts'
 import { ONLINE_LINK } from './core/model.ts'
@@ -297,5 +298,31 @@ export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps {
     calendars: cals,
     sheets: sheets(),
     log,
+  }
+}
+
+/** Dependencies of "I'm attending" (attending-api.ts). */
+export function attendingDeps(req: Request, log: (line: Record<string, unknown>) => void): AttendingDeps {
+  return {
+    async confirmedEmail(jwt) {
+      const { data, error } = await sb.auth.getUser(jwt)
+      // Google has proven the address; without that confirmation it is only something typed.
+      return error || !data.user?.email || !data.user.email_confirmed_at ? null : data.user.email
+    },
+    async bookingsFor(email, since, limit) {
+      // ilike: capital letters don't matter. Its wildcards are escaped, so "_" in an address means "_"; an address with
+      // "*" (PostgREST's own wildcard) falls back to an exact match. https://docs.postgrest.org/en/stable/references/api/tables_views.html#operators
+      const q = sb.from('bookings').select('id,start_utc,end_utc,status,meet_url,google_event_id,event_type_id,event_types!bookings_event_type_id_fkey(slug,title,description,duration_min,meeting),profiles!bookings_host_id_fkey(name,handle,time_zone,place)')
+      const { data, error } = await (email.includes('*') ? q.eq('guest_email', email) : q.ilike('guest_email', email.replace(/[\\%_]/g, '\\$&')))
+        .gte('start_utc', since.toISOString()).order('start_utc').limit(limit)
+      if (error) throw error
+      // deno-lint-ignore no-explicit-any
+      const rows = (data ?? []) as any[]
+      const own = rows.filter((r) => r.event_types?.meeting === ONLINE_LINK && r.status !== 'cancelled').map((r) => r.event_type_id)
+      const links = own.length ? (await sb.from('meeting_details').select('event_type_id,join_link').in('event_type_id', own)).data ?? [] : []
+      const linkOf = new Map(links.map((l: { event_type_id: string; join_link: string | null }) => [l.event_type_id, l.join_link]))
+      return rows.filter((r) => r.event_types && r.profiles).map((r) => ({ ...r, meeting: { ...r.event_types, join_link: linkOf.get(r.event_type_id) ?? null }, host: r.profiles }))
+    },
+    db, clock: { now: () => new Date(), site: SITE_URL }, calendars: calendars(), sheets: sheets(), guard: guardFor(req, log), log,
   }
 }

@@ -26,6 +26,8 @@ const Insights = lazy(() => pages.insights().then((m) => ({ default: m.Insights 
 const Setup = lazy(() => pages.setup().then((m) => ({ default: m.Setup })))
 const Database = lazy(() => pages.database().then((m) => ({ default: m.Database })))
 const ManageBooking = lazy(() => pages.manage().then((m) => ({ default: m.ManageBooking })))
+const Attending = lazy(() => pages.attending().then((m) => ({ default: m.Attending })))
+const AttendingOne = lazy(() => pages.attending().then((m) => ({ default: m.AttendingOne })))
 const Privacy = lazy(() => pages.privacy().then((m) => ({ default: m.Privacy })))
 const Terms = lazy(() => pages.terms().then((m) => ({ default: m.Terms })))
 const Stats = lazy(() => pages.stats().then((m) => ({ default: m.Stats })))
@@ -44,10 +46,10 @@ function ScrollToTop() {
   return null
 }
 
-const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db', '/privacy', '/terms', '/demo', '/developers', ...GUIDES]
+const KNOWN = ['/', '/login', '/app', '/setup', '/attending', '/stats', '/db', '/privacy', '/terms', '/demo', '/developers', ...GUIDES]
 /** Route pattern only: never the handle or anything a person typed. */
 // Never record the guest's secret token: /b/<id>/<token> becomes /b/:id.
-const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/embed/') ? '/embed/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/') ? p : '404')
+const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/embed/') ? '/embed/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/attending/') ? '/attending/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/') ? p : '404')
 
 function PageViews() {
   const { key, pathname } = useLocation()
@@ -107,6 +109,8 @@ export function App() {
           <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="/setup" element={<Setup />} />
+        <Route path="/attending" element={<Attending />} />
+        <Route path="/attending/:id" element={<AttendingOne />} />
         <Route path="/u/:handle" element={<BookingPage />} />
         <Route path="/embed/:handle" element={<Embed />} />
         <Route path="/b/:id/:token" element={<ManageBooking />} />

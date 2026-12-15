@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task (15 Dec): front page rewritten (QR, website, meeting places, notes, signature line), round icons + real favicon.ico + backup site names for Google, sign-in button starts earlier with a friendly waiting pill; before that: description always shown, private page with calendar buttons
-- State: 306 unit, 26 + 14 e2e, phone tour green; migrations 0001-0011 applied; locked version v0.9.0, this is after it
-- Next: owner asks Google to re-read the home page (Search Console), makes one real booking, retries Branding on 16 Dec, records the Calendar video. Waiting for the owner's yes: "I'm attending" tab, then two time ranges a day and changes made inside Google (PM repo, plans/product-audit-2026-12-15.md)
+- Last task (15 Dec): "I'm attending" (Bookings tab + `/attending` for people without a link): see, join, move, cancel meetings booked with others; front-page demo says it is a demo
+- State: 311 unit, 28 + 14 e2e, phone tour green; migrations 0001-0011 applied; no new SQL; locked version v0.9.0, this is after it
+- Next: owner checks "I'm attending" with a real booking (the live query can't be tested without a sign-in), asks Google to re-read the home page, Branding on 16 Dec, Calendar video. Then two time ranges a day and changes made inside Google (PM repo, plans/product-audit-2026-12-15.md)
 - Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
 - Agent used: Claude Code (Opus 5.5), 2026-12-15
 

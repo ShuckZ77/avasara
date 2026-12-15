@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { HostAccount } from '@core/model.ts'
 import { ArrowLeft, ArrowRight, Check, Globe, Loader2 } from 'lucide-react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AvasaraError, handleProblem, MEETING_PLACES, ONLINE_LINK } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { Button } from '@/components/ui/button'
@@ -120,6 +120,7 @@ function SetupForm({ host }: { host: HostAccount }) {
             <>
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Create your link</h1>
               <p className="mt-1 text-[14.5px] text-muted-foreground">This is what you'll share. People open it to book you.</p>
+              <p className="mt-2 text-[13.5px]">Only here to see meetings you booked? <Link to="/attending" className="font-medium">No link needed, go to I’m attending</Link></p>
               <div className="mt-6 grid gap-5">
                 <div>
                   <label htmlFor="s-name" className="mb-1.5 block text-[14px] font-medium">Your name</label>

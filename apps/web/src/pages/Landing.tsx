@@ -118,7 +118,7 @@ export function Landing() {
           <div className="enter [animation-delay:120ms]">
             <p className="mb-2.5 flex items-center gap-1.5 text-[13px] font-medium text-gold-ink">
               <ArrowDown className="size-4" strokeWidth={1.5} aria-hidden="true" />
-              What people see when they open your link. Try it.
+              What people see when they open your link. Try it, it’s only a demo.
             </p>
             <DemoCard />
           </div>

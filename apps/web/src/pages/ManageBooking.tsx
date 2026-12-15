@@ -25,7 +25,7 @@ const guestZone = () => {
 
 /** Guest's private page from the confirmation link: see, reschedule or cancel. No account needed. */
 export function ManageBooking() {
-  const { store, base } = useGuestStore()
+  const { store, base, signedIn } = useGuestStore()
   const params = useParams()
   const { hash } = useLocation()
   const id = params.id ?? ''
@@ -58,7 +58,7 @@ export function ManageBooking() {
   if ('error' in state) {
     return (
       <Shell>
-        <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Link not valid</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">{signedIn ? 'Can’t open this booking' : 'Link not valid'}</h1>
         <p className="mt-2 text-muted-foreground">{state.error}</p>
       </Shell>
     )
@@ -147,7 +147,7 @@ export function ManageBooking() {
       )}
       <p className="mt-6 flex items-start gap-2 text-[13px] text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        This page is private to you. Anyone with this link can change the booking, so don't share it.
+        {signedIn ? 'Only you can open this page, while you are signed in.' : "This page is private to you. Anyone with this link can change the booking, so don't share it."}
       </p>
     </Shell>
   )
@@ -233,9 +233,13 @@ function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const { signedIn } = useGuestStore()
   return (
     <div className="flex min-h-svh flex-col">
-      <main className="mx-auto w-full max-w-lg flex-1 px-[clamp(16px,4vw,32px)] py-10">{children}</main>
+      <main className="mx-auto w-full max-w-lg flex-1 px-[clamp(16px,4vw,32px)] py-10">
+        {signedIn && <Link to="/attending" className="tap mb-4 inline-flex items-center gap-1 text-[13.5px]"><ArrowLeft className="size-4" aria-hidden="true" />I’m attending</Link>}
+        {children}
+      </main>
       <p className="pb-8 text-center text-[13px]">
         <Link to="/" className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
           <LogoMark className="size-5 rounded-md text-[12px]" /> Booked with Avasara

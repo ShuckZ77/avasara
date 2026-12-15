@@ -95,6 +95,13 @@ describe.each([
     expect((await as('service_role', null, 'select join_link from public.meeting_details')).rows).toEqual([{ join_link: 'https://zoom.us/j/1' }])
   })
 
+  it('the links between tables that "I\'m attending" names (db.ts) exist', async () => {
+    const r = await db.query<{ conname: string }>(`select conname from pg_constraint where conrelid = 'public.bookings'::regclass and contype = 'f' order by conname`)
+    expect(r.rows.map((x) => x.conname)).toEqual(['bookings_event_type_id_fkey', 'bookings_host_id_fkey'])
+    const src = readFileSync(join(__dirname, '../functions/_shared/db.ts'), 'utf8')
+    for (const { conname } of r.rows) expect(src).toContain(`!${conname}(`)
+  })
+
   it('the owner\'s numbers (docs/owner-numbers.sql) run on the real schema and only read', async () => {
     const sql = readFileSync(join(__dirname, '../../docs/owner-numbers.sql'), 'utf8')
     expect(sql).not.toMatch(/\b(insert|update|delete|drop|alter|create|grant)\b/i)

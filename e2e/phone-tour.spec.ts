@@ -43,6 +43,7 @@ test('phone tour', async ({ page }, info) => {
     if (path === 'bookings') { await page.getByRole('button', { name: /^Add a note/ }).click(); await page.getByLabel(/Private note/).fill('Bring last term\'s report. https://drive.google.com/file/d/example'); await page.getByRole('button', { name: 'Save note' }).click(); await expect(page.getByRole('button', { name: /^Edit note/ })).toBeVisible() }
     await shot(name)
   }
+  await page.goto('#/app/bookings?show=attending'); await expect(page.getByText(/Nothing to attend yet|with Tony/).first()).toBeVisible(); await shot('14-attending')
   await page.goto('#/developers'); await shot('19-developers')
   for (const g of ['calendly-alternative', 'whatsapp-booking-link', 'tutors-and-coaches', 'doctors-and-clinics']) { await page.goto(`#/guides/${g}`); await shot(`18-${g}`) }
   expect(errors).toEqual([])

@@ -15,6 +15,8 @@ export interface GuestStore {
   base: string
   /** Shown inside another website (pages/Embed.tsx): links open in a new tab. */
   embed?: boolean
+  /** Opened from the person's account ("I'm attending"), not from a private link. */
+  signedIn?: boolean
 }
 
 export const GuestStoreContext = createContext<GuestStore | null>(null)

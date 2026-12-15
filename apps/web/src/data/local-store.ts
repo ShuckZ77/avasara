@@ -371,21 +371,46 @@ export class LocalStore implements DataStore {
   async guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking> {
     await this.init()
     const hash = await sha256(token)
-    return this.backend.write((t) => {
-      const b = t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash)
-      if (!b) return fail('AVA-3006')
-      if (b.status === 'cancelled') return fail('AVA-3007')
-      const prow = t.profiles.find((p) => p.id === b.host_id)!
-      const erow = t.event_types.find((e) => e.id === b.event_type_id)!
-      // Re-check the new time like a new booking, ignoring this booking's own current slot.
-      const { ctx, busyFor } = this.context(t, prow.handle ?? '', erow.slug, b.id)
-      const at = start.getTime()
-      const check = recheck(ctx, start, this.now(), busyFor(new Date(at - 86_400_000), new Date(at + 86_400_000)))
-      if (!check.ok) return fail(check.code)
-      b.start_utc = start.toISOString()
-      b.end_utc = check.end.toISOString()
-      return this.guestView(t, b)
-    })
+    return this.backend.write((t) => this.moveRow(t, t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash) ?? fail('AVA-3006'), start))
+  }
+
+  /** Re-checks the new time like a new booking, ignoring this booking's own current slot. */
+  private moveRow(t: Tables, b: BookingRow, start: Date): GuestBooking {
+    if (b.status === 'cancelled') return fail('AVA-3007')
+    const prow = t.profiles.find((p) => p.id === b.host_id)!
+    const erow = t.event_types.find((e) => e.id === b.event_type_id)!
+    const { ctx, busyFor } = this.context(t, prow.handle ?? '', erow.slug, b.id)
+    const at = start.getTime()
+    const check = recheck(ctx, start, this.now(), busyFor(new Date(at - 86_400_000), new Date(at + 86_400_000)))
+    if (!check.ok) return fail(check.code)
+    b.start_utc = start.toISOString()
+    b.end_utc = check.end.toISOString()
+    return this.guestView(t, b)
+  }
+
+  // ---------------- "I'm attending" ----------------
+  // Local accounts have no email, so this is every booking made in this browser with someone else.
+
+  private attendingRow(t: Tables, id: string): BookingRow {
+    const me = this.sessionHostId() ?? fail('AVA-1001')
+    return t.bookings.find((b) => b.id === id && b.host_id !== me) ?? fail('AVA-2007')
+  }
+  async listAttending(): Promise<GuestBooking[]> {
+    const me = this.sessionHostId() ?? fail('AVA-1001')
+    const t = await this.tables()
+    return t.bookings.filter((b) => b.host_id !== me).map((b) => this.guestView(t, b))
+  }
+  async attendingBooking(id: string): Promise<GuestBooking> {
+    const t = await this.tables()
+    return this.guestView(t, this.attendingRow(t, id))
+  }
+  async cancelAttending(id: string): Promise<void> {
+    await this.init()
+    await this.backend.write((t) => { this.attendingRow(t, id).status = 'cancelled' })
+  }
+  async moveAttending(id: string, start: Date): Promise<GuestBooking> {
+    await this.init()
+    return this.backend.write((t) => this.moveRow(t, this.attendingRow(t, id), start))
   }
 
   // ---------------- Developer tools (Database page) ----------------

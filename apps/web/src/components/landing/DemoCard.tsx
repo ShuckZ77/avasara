@@ -188,7 +188,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
             <p className="mt-0.5 text-[14px] text-accent-ink">{bookedLine}</p>
             <p className="mt-1.5 text-ink">{day.long} · {fmtTime.format(pick)}</p>
             <p className="mt-1 mb-5 text-sm text-muted-foreground">
-              with {DEMO_HOST.name}{!sameZone && <> ({fmtHostTime.format(pick)} their time)</>}. An invite is on its way.
+              with {DEMO_HOST.name}{!sameZone && <> ({fmtHostTime.format(pick)} their time)</>}. This was a rehearsal: nothing was booked, and no calendar was harmed.
             </p>
             <Button variant="outline" onClick={again}>
               Book another time
