@@ -55,13 +55,14 @@ function withHead(html: string, url: string, p: PageInfo): string {
 }
 
 /** Who and what this site is. Not a SoftwareApplication: Google requires real ratings for that type, and we have none.
- *  https://developers.google.com/search/docs/appearance/site-names
+ *  https://developers.google.com/search/docs/appearance/site-names (alternateName, with the bare address last, is what
+ *  Google suggests when it shows another name than ours)
  *  https://developers.google.com/search/docs/appearance/structured-data/software-app */
 const siteJson = (site: string, description: string) => JSON.stringify({
   '@context': 'https://schema.org',
   '@graph': [
     { '@type': 'Organization', '@id': `${site}/#org`, name: 'Avasara', url: `${site}/`, logo: `${site}/brand/avasara-logo-512.png`, sameAs: [REPO] },
-    { '@type': 'WebSite', '@id': `${site}/#site`, name: 'Avasara', url: `${site}/`, description, publisher: { '@id': `${site}/#org` } },
+    { '@type': 'WebSite', '@id': `${site}/#site`, name: 'Avasara', alternateName: ['Avasara Booking', new URL(site).hostname], url: `${site}/`, description, publisher: { '@id': `${site}/#org` } },
   ],
 })
 

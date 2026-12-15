@@ -59,6 +59,8 @@ test('clean links: home, privacy and terms have real text without JavaScript (cr
   const text = async (p: string) => (await page.request.get(p)).text()
   expect(await text('/robots.txt')).toMatch(/^User-agent: \*\nAllow: \/\n\nSitemap: https:\/\/.+\/sitemap\.xml/)
   expect(await text('/llms.txt')).toMatch(/^# Avasara/)
+  expect((await page.request.get('/favicon.ico')).headers()['content-type']).toContain('icon') // it once answered with a web page
+  for (const { src } of JSON.parse(await text('/site.webmanifest')).icons) expect((await page.request.get(`/${src}`)).headers()['content-type'], src).toBe('image/png')
   // Every address in the sitemap is a real page with its own title and its own canonical address.
   const urls = [...(await text('/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
   expect(urls).toHaveLength(8)
