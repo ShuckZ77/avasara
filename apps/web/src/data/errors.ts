@@ -11,9 +11,11 @@ export const MESSAGES: Record<string, string> = {
   'AVA-2006': 'Keep at least one active meeting type.',
   'AVA-2007': 'That booking was not found.',
   'AVA-3001': 'Someone just took that time. Pick another.',
+  'AVA-3004': 'Too many attempts. Try again later.',
   'AVA-3005': "That time can't be booked anymore.",
   'AVA-3006': "This booking link isn't valid. Check the link in your confirmation.",
   'AVA-3007': 'This booking was cancelled.',
+  'AVA-3008': "We couldn't check that you're human. Try again, or use another browser if it keeps happening.",
   'AVA-9001': 'Something went wrong. Try again.',
   'AVA-9003': "Can't reach Avasara. Check your connection and try again.",
 }

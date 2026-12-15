@@ -146,11 +146,12 @@ export class SupabaseStore implements DataStore {
   }
 
   /** The server re-checks the time and saves it; never retried automatically (no double bookings). */
-  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails }): Promise<BookingReceipt> {
+  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string }): Promise<BookingReceipt> {
     const { name, email, phone, notes } = input.guest
     const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; invited?: boolean }>('book', {
       handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
       guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}) },
+      ...(input.botToken ? { botToken: input.botToken } : {}),
     }, false)
     return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, invited: r.invited ?? !!r.meetUrl }
   }

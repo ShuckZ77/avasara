@@ -23,6 +23,7 @@ import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { PLACEHOLDER } from '@/lib/personas'
 import { BOOKED_LINES, useFunLine } from '@/lib/fun'
+import { botCheckKey, useBotCheck } from '@/lib/turnstile'
 
 const WEEK = 7
 const MAX_WEEKS = 8
@@ -105,8 +106,11 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const [copied, setCopied] = useState(false)
   const [details, setDetails] = useState<Details>(() => ({ name: '', email: '', phone: phonePrefix(initialTimeZone()), notes: '' }))
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({})
+  const bot = useBotCheck(store.kind === 'local' ? undefined : botCheckKey()) // never in the demo
+  const [formNotice, setFormNotice] = useState<string | null>(null)
   const alive = useRef(true)
   const heading = useRef<HTMLHeadingElement>(null)
+  const problem = useRef<HTMLParagraphElement>(null)
 
   // Set on every mount (React may mount, unmount and remount; a cleanup-only flag would stay false).
   useEffect(() => {
@@ -117,7 +121,8 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const firstStep = useRef(true)
   useEffect(() => {
     if (firstStep.current) { firstStep.current = false; return }
-    if (step !== 'booking') heading.current?.focus()
+    // A refused booking: go to the message (near the button), not back to the top of the form.
+    if (step !== 'booking') (problem.current ?? heading.current)?.focus()
   }, [step])
 
   const fmtTime = useMemo(() => timeFormatter(tz), [tz])
@@ -209,10 +214,18 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     }
     setStep('booking')
     setNotice(null)
+    setFormNotice(null)
+    const human = await bot.pass()
+    if (!alive.current) return
+    if (human.needsClick) {
+      setFormNotice("Tick the box below to show you're human, then confirm.")
+      setStep('details')
+      return
+    }
     try {
       // The store re-checks the time "server side". A short minimum keeps the progress line readable.
       const [r] = await Promise.all([
-        store.createBooking({ handle: host.handle, eventSlug: event!.slug, start: pick!, guest: { name: details.name, email: details.email, phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined, notes: details.notes } }),
+        store.createBooking({ handle: host.handle, eventSlug: event!.slug, start: pick!, guest: { name: details.name, email: details.email, phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined, notes: details.notes }, botToken: human.token }),
         wait(500),
       ])
       if (!alive.current) return
@@ -222,6 +235,13 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       track('booking_completed', { duration_min: event!.durationMin, days_ahead: daysAhead(pick!), tz_differs: differentZone })
     } catch (err) {
       if (!alive.current) return
+      // Too many tries (AVA-3004) or the bot check failed (AVA-3008): the time is fine, so stay here.
+      if (err instanceof AvasaraError && (err.code === 'AVA-3004' || err.code === 'AVA-3008')) {
+        bot.renew()
+        setFormNotice(err.message)
+        setStep('details')
+        return
+      }
       // Taken meanwhile (AVA-3001) or no longer allowed (AVA-3005): back to times, keep what they typed.
       setNotice(err instanceof AvasaraError ? err.message : 'Something went wrong. Try again.')
       setPick(null)
@@ -394,7 +414,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
               {/* Sticky on phones so the next step is always in reach. */}
               <div className="sticky bottom-3 mt-5">
-                <Button variant="action" size="lg" className="group w-full" disabled={!pick} onClick={() => { setStep('details'); track('details_started') }}>
+                <Button variant="action" size="lg" className="group w-full" disabled={!pick} onClick={() => { setFormNotice(null); setStep('details'); track('details_started') }}>
                   {pick ? <>Continue · {fmtDow.format(pick)} {fmtTime.format(pick)} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></> : 'Pick a time to continue'}
                 </Button>
               </div>
@@ -427,6 +447,9 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                   <textarea id="f-notes" maxLength={1000} rows={3} placeholder={PLACEHOLDER.guestNotes} value={details.notes} onChange={(e) => setDetails({ ...details, notes: e.target.value })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
                 </Field>
               </div>
+              {formNotice && <p ref={problem} tabIndex={-1} role="alert" className="mt-5 outline-none rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{formNotice}</p>}
+              {/* Cloudflare's bot check: takes no space unless it needs the guest to tick a box. */}
+              <div ref={bot.box} className={bot.visible ? 'mt-5' : undefined} />
               <Button type="submit" variant="action" size="lg" className="relative mt-6 w-full overflow-hidden" disabled={step === 'booking'} aria-busy={step === 'booking'}>
                 {step === 'booking' ? 'Booking…' : 'Confirm booking'}
                 {step === 'booking' && <span aria-hidden="true" className="book-progress absolute inset-x-0 bottom-0 h-[3px] bg-on-action/70" />}

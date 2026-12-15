@@ -152,6 +152,11 @@ describe('SupabaseStore (guest side)', () => {
     expect(await store.createBooking(input)).toEqual({ id: 'b1', start: new Date('2027-01-04T04:30:00Z'), end: new Date('2027-01-04T05:00:00Z'), cancelToken: 'a'.repeat(32), invited: false })
     expect(calls[0].body).toMatchObject({ guest: { name: 'Rahul', email: 'r@x.io' } })
     expect((calls[0].body as { guest: object }).guest).not.toHaveProperty('phone')
+    expect(calls[0].body).not.toHaveProperty('botToken')
+    await store.createBooking({ ...input, botToken: 'pass' })
+    expect(calls[1].body).toMatchObject({ botToken: 'pass' })
+    reply = { status: 429, body: { error: { code: 'AVA-3004' } } }
+    expect(await code(store.createBooking(input))).toBe('AVA-3004')
     reply = { status: 409, body: { error: { code: 'AVA-3001', message: 'taken' } } }
     expect(await code(store.createBooking(input))).toBe('AVA-3001')
     reply = { status: 500, body: { error: { code: 'AVA-9001' } } }

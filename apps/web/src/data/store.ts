@@ -39,7 +39,7 @@ export interface DataStore {
   /** Free start times in [from, to) for one meeting type. Guests never see bookings themselves. */
   getFreeSlots(q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]>
   /** Re-checks the time on the "server" side; throws AvasaraError AVA-3001/3005 if it is no longer bookable. */
-  createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails }): Promise<BookingReceipt>
+  createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string }): Promise<BookingReceipt>
 
   // ---- Host side (signed in) ----
   /** The signed-in host, or null. */

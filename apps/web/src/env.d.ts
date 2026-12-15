@@ -10,6 +10,8 @@ interface ImportMetaEnv {
   readonly VITE_ROUTER?: string
   /** Google OAuth web client ID (public). Enables Google's own sign-in button in cloud mode. */
   readonly VITE_GOOGLE_CLIENT_ID?: string
+  /** Cloudflare Turnstile SITE key (public): turns on the bot check on the booking form. Never the secret key. */
+  readonly VITE_TURNSTILE_SITE_KEY?: string
   /** Absolute URL of this site for link previews, e.g. https://avasara.app (default: the GitHub Pages URL). */
   readonly VITE_SITE_URL?: string
 }

@@ -19,6 +19,7 @@ function csp(): Plugin {
   let siteUrl = ''
   let policy = ''
   let gsi = false
+  let turnstile = false
   return {
     name: 'avasara-csp',
     apply: 'build',
@@ -38,6 +39,11 @@ function csp(): Plugin {
       // Google's sign-in button (cloud builds with a client ID): allow exactly what Google documents, nothing more.
       // https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#content_security_policy
       gsi = config.env.VITE_DATA_STORE === 'supabase' && !!config.env.VITE_GOOGLE_CLIENT_ID?.trim()
+      // The bot check on the booking form. Its secret key looks similar but is longer: never publish that one.
+      // https://developers.cloudflare.com/turnstile/reference/content-security-policy/
+      const siteKey = config.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? ''
+      if (siteKey.length > 30) throw new Error('VITE_TURNSTILE_SITE_KEY looks like the SECRET key. Use the site key; rotate the secret one now.')
+      turnstile = config.env.VITE_DATA_STORE === 'supabase' && !!siteKey
       api = config.env.VITE_DATA_STORE === 'supabase' && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ? ` ${url}` : ''
     },
     transformIndexHtml(html) {
@@ -46,12 +52,12 @@ function csp(): Plugin {
       )
       policy = [
         "default-src 'self'",
-        `script-src 'self' ${hashes.join(' ')}${gsi ? ' https://accounts.google.com/gsi/client' : ''}`,
+        `script-src 'self' ${hashes.join(' ')}${gsi ? ' https://accounts.google.com/gsi/client' : ''}${turnstile ? ' https://challenges.cloudflare.com' : ''}`,
         `style-src 'self' 'unsafe-inline'${gsi ? ' https://accounts.google.com/gsi/style' : ''}`, // React style attributes (glider positions, flag)
         "img-src 'self' data:",
         "font-src 'self'",
         `connect-src 'self'${api}${gsi ? ' https://accounts.google.com/gsi/' : ''}`,
-        `frame-src ${gsi ? 'https://accounts.google.com/gsi/' : "'none'"}`,
+        `frame-src ${[gsi && 'https://accounts.google.com/gsi/', turnstile && 'https://challenges.cloudflare.com'].filter(Boolean).join(' ') || "'none'"}`,
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",

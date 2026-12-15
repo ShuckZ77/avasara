@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -76,8 +76,29 @@ describe.each([
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     )
-    expect(r.rows.map((x) => x.relname)).toEqual(['availability_overrides', 'availability_weekly', 'bookings', 'event_types', 'events', 'google_tokens', 'profiles'])
+    expect(r.rows.map((x) => x.relname)).toEqual(['availability_overrides', 'availability_weekly', 'bookings', 'event_types', 'events', 'google_tokens', 'profiles', 'rate_limits'])
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true)
+  })
+
+  it('limits: counts per key, names the limit reached, starts again after the window, clears old counters', async () => {
+    const take = async (keys: string[], limits: number[], secs: number[]) =>
+      (await as<{ n: number }>('service_role', null, 'select public.take_limits($1, $2, $3) as n', [keys, limits, secs])).rows[0].n
+    expect(await take([], [], [])).toBe(0)
+    expect([await take(['a', 'b'], [2, 9], [60, 60]), await take(['a', 'b'], [2, 9], [60, 60]), await take(['a', 'b'], [2, 9], [60, 60])]).toEqual([0, 0, 1])
+    expect(await take(['c', 'b'], [9, 2], [60, 60])).toBe(2) // b was counted twice; the refused third call stopped at a
+    await db.exec(`update public.rate_limits set expires_at = now() - interval '1 second'`)
+    expect(await take(['a'], [2], [60])).toBe(0)
+    expect((await db.query('select key from public.rate_limits')).rows).toEqual([{ key: 'a' }])
+  })
+
+  it('limits: only the server may count, and nobody can read or reset the counters', async () => {
+    for (const role of ['anon', 'authenticated'] as const) {
+      await expect(as(role, A, `select public.take_limits('{a}', '{1}', '{1}')`)).rejects.toThrow(/permission denied/)
+    }
+    for (const role of ['anon', 'authenticated', 'service_role'] as const) {
+      await expect(as(role, A, 'select * from public.rate_limits')).rejects.toThrow(/permission denied/)
+      await expect(as(role, A, 'delete from public.rate_limits')).rejects.toThrow(/permission denied/)
+    }
   })
 
   it('enforces link-name rules', async () => {

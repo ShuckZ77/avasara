@@ -7,6 +7,7 @@ import { AvasaraError, PHONE_CALL, wantsMeet } from './core/model.ts'
 import type { BookingRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
+import { noGuard, type Guard } from './guard.ts'
 import type { SheetBooking } from './sheet-row.ts'
 
 /** A stored booking, as the server reads it. */
@@ -111,7 +112,7 @@ const dbCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? Stri
 // ---------------- the three endpoints ----------------
 
 /** POST slots { handle, eventSlug, from, to } -> { slots: ISO[] }. Times only; never who booked. */
-export async function slots(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog): Promise<{ slots: string[] }> {
+export async function slots(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, guard: Guard = noGuard): Promise<{ slots: string[] }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -119,7 +120,9 @@ export async function slots(input: unknown, db: Db, clock: Clock, calendars: Cal
   const to = time(b, 'to')
   if (to <= from || to.getTime() - from.getTime() > 10 * DAY) fail('AVA-2005') // one week view at a time
   const now = clock.now()
-  const host = (await db.hostByHandle(handle, sinceFor(now))) ?? fail('AVA-2001')
+  // Side by side, so the limit adds no waiting time; Google is asked only after both are fine.
+  const [found] = await Promise.all([db.hostByHandle(handle, sinceFor(now)), guard.visitor('slots')])
+  const host = found ?? fail('AVA-2001')
   const ctx = schedulingContext(host, eventSlug)
   // The host's real busy times (titles never leave Google); Google trouble shows times without them.
   const cal = await soft('connect', log, () => calendars.forHost(ctx.profile.id), null)
@@ -127,8 +130,8 @@ export async function slots(input: unknown, db: Db, clock: Clock, calendars: Cal
   return { slots: freeStarts(ctx, from, to, now, busy).map((d) => d.toISOString()) }
 }
 
-/** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source? } -> receipt with the private token. */
-export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; invited: boolean }> {
+/** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
+export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; invited: boolean }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -139,10 +142,12 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const phone = str(g, 'phone', PHONE, { optional: true, max: 20 })
   const notes = str(g, 'notes', ANY, { optional: true, max: 1000 })?.trim()
   const source = str(b, 'source', SOURCE, { optional: true, max: 20 })
+  const botToken = str(b, 'botToken', ANY, { optional: true, max: 2048 })
   if (name.length < 2 || !EMAIL.test(email)) fail('AVA-2005')
 
   const now = clock.now()
-  const host = (await db.hostByHandle(handle, sinceFor(now))) ?? fail('AVA-2001')
+  const [found] = await Promise.all([db.hostByHandle(handle, sinceFor(now)), guard.visitor('book', botToken)])
+  const host = found ?? fail('AVA-2001')
   const ctx = schedulingContext(host, eventSlug)
   const byPhone = ctx.eventType.meeting === PHONE_CALL
   if (byPhone && !phone) fail('AVA-2005') // the host calls the guest, so a number is needed
@@ -151,6 +156,8 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []
   const check = recheck(ctx, start, now, busy)
   if (!check.ok) return fail(check.code)
+  // Counted only for a time that can really be booked, so failed tries don't use up the guest's or the host's limit.
+  await guard.booking(ctx.profile.id, email)
 
   const token = hex(crypto.getRandomValues(new Uint8Array(16))) // 128 bits; only its hash is stored
   const id = crypto.randomUUID()
@@ -191,12 +198,12 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
 }
 
 /** POST manage { action: get | cancel | reschedule, id, token, start? } -> the guest's view of the booking. */
-export async function manage(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets): Promise<GuestView> {
+export async function manage(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<GuestView> {
   const b = asBody(input)
   const action = str(b, 'action', /^(get|cancel|reschedule)$/, { max: 12 })!
   const id = str(b, 'id', UUID, { max: 36 })!
   const token = str(b, 'token', TOKEN, { max: 32 })!
-  const booking = await db.bookingById(id)
+  const [booking] = await Promise.all([db.bookingById(id), guard.visitor('manage')])
   // Same answer for "no such booking" and "wrong token", so the link can't be probed.
   const hash = await sha256(token)
   if (!booking || !booking.manage_token_hash || !sameHex(hash, booking.manage_token_hash)) fail('AVA-3006')
@@ -222,6 +229,7 @@ export async function manage(input: unknown, db: Db, clock: Clock, calendars: Ca
     const others = busy.filter((x) => !(x.start.getTime() === own.start && x.end.getTime() === own.end))
     const check = recheck(schedulingContext(host, erow.slug, id), start, now, others)
     if (!check.ok) return fail(check.code)
+    await guard.move(id) // cancelling is never limited
     try {
       await db.updateBooking(id, { start_utc: start.toISOString(), end_utc: check.end.toISOString() })
     } catch (e) {

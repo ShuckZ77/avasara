@@ -15,7 +15,7 @@ Avasara is an open-source (MIT) booking app: hosts sign in with Google, share a 
 ```
 apps/web/                     React app: src/pages, src/components/{booking,host,landing,layout,brand,ui}, src/lib, src/styles
 apps/web/src/data/            DataStore contract (store.ts) + LocalStore (demo) + SupabaseStore (cloud), rules, errors
-supabase/migrations/          SQL migrations 0001-0005 + schema.test.ts (never edit an applied migration)
+supabase/migrations/          SQL migrations 0001-0008 + schema.test.ts (never edit an applied migration)
 supabase/functions/<name>/    Edge functions: slots, book, manage, health (thin entries)
 supabase/functions/_shared/   core/ (slot engine, scheduling, rows, model), booking-api.ts, http.ts, health.ts, db.ts (Deno only)
 docs/                         living docs (index: docs/README.md)

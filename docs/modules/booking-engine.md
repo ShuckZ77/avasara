@@ -40,7 +40,23 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
 - **Server-side re-check** in `book`: never trust the slot the browser sends; rebuild it from the rules and a fresh `freeBusy`.
 - **Store UTC only** (`timestamptz`); convert at the edges. Time zone math only in `tz.ts`.
 - **Half-done booking**: insert as `pending`, create the Google event, then set `confirmed` with the event id. If Google fails, set `failed`, log AVA-3002, and tell the guest. A cleanup query lists `pending` rows older than 10 minutes.
-- **Spam** (P1): rate limit per IP and per email, Cloudflare Turnstile on the booking form, optional "confirm by email" for new guests.
+- **Spam** (`_shared/guard.ts`, numbers in `LIMITS`):
+
+  | Counted per | Limit | Why this size |
+  |---|---|---|
+  | Visitor address, free times | 300 / 10 min | Each view asks Google for busy times |
+  | Visitor address, bookings | 30 / hour, 100 / day | Indian mobile networks put many people behind one address |
+  | Guest email (all hosts together) | 8 / hour, 15 / day | Stops using invites to flood someone's inbox |
+  | Host | 60 / hour, 200 / day | Caps the damage of a many-address attack |
+  | One booking, moves | 6 / day | Each move emails people; cancelling is never limited |
+  | Visitor address, private link | 120 / 10 min | |
+
+  - Address = `cf-connecting-ip` only. `x-forwarded-for` can be faked; Cloudflare refuses a faked `cf-connecting-ip` (tested live, 403).
+  - Counters: table `rate_limits`, reached only through `take_limits()`; keys are keyed hashes (no addresses or emails).
+  - **Bot check:** Cloudflare Turnstile on the details step (`apps/web/src/lib/turnstile.ts`), verified by `book`. Never in the demo. On when both keys are set: `VITE_TURNSTILE_SITE_KEY` (GitHub variable, public) and `TURNSTILE_SECRET_KEY` (Supabase secret). Set the variable and deploy BEFORE the secret, or guests are refused.
+  - Our own trouble (table missing, Cloudflare down, wrong secret) lets the booking through and logs `unavailable`.
+  - Check: `/functions/v1/health` shows `limits` and `botCheck` as on/off.
+  - Later, if needed: "confirm by email" for new guests.
 
 ## How to test
 

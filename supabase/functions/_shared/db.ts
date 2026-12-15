@@ -7,6 +7,7 @@ import type { BookingRecord, Calendars, Db, Sheets } from './booking-api.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
+import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
 import { accessToken, busy, CALENDAR_SCOPES, cancelEvent, createEvent, GoogleRevoked, moveEvent, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import type { HostData } from './core/scheduling.ts'
@@ -64,6 +65,29 @@ export const db: Db = {
     if (error) throw error
   },
 }
+
+// ---------------- Abuse limits and bot check (guard.ts) ----------------
+/** https://supabase.com/docs/reference/javascript/rpc */
+async function take(keys: string[], limits: number[], seconds: number[]): Promise<number> {
+  const { data, error } = await sb.rpc('take_limits', { p_keys: keys, p_limits: limits, p_seconds: seconds })
+  if (error) throw error
+  return Number(data)
+}
+
+export const guardFor = (req: Request, log: (line: Record<string, unknown>) => void): Guard => makeGuard({
+  address: visitorAddress(req.headers),
+  hash: (v) => keyedHash(`rate-limits|${serverKey()}`, v),
+  take,
+  botSecret: Deno.env.get('TURNSTILE_SECRET_KEY')?.trim(),
+  fetch: (...a) => fetch(...a),
+  log,
+})
+
+/** For the health check: is each protection switched on? (No counters are written.) */
+export const protection = async () => ({
+  limits: await take([], [], []).then(() => 'on' as const, () => 'off' as const),
+  botCheck: Deno.env.get('TURNSTILE_SECRET_KEY')?.trim() ? 'on' as const : 'off' as const,
+})
 
 // ---------------- Google Calendar (only when the three secrets are set) ----------------
 const googleCfg: GoogleDeps | null = Deno.env.get('GOOGLE_CLIENT_ID') && Deno.env.get('GOOGLE_CLIENT_SECRET')

@@ -1,11 +1,12 @@
 // Public health check (no data, no auth; deployed with --no-verify-jwt). Logic: _shared/health.ts
-import { sb } from '../_shared/db.ts'
+import { protection, sb } from '../_shared/db.ts'
 import { health } from '../_shared/health.ts'
 
 Deno.serve(async () => {
   const r = await health({
     // One tiny indexed read: proves the database answers (and counts as activity).
     pingDb: async () => { const { error } = await sb.from('profiles').select('id').limit(1); if (error) throw error },
+    protection,
     now: () => Date.now(),
   })
   console.log(JSON.stringify({ fn: 'health', status: r.status, ms: r.body.ms }))

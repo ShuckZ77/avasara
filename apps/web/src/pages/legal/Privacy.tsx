@@ -25,6 +25,7 @@ export function Privacy() {
         <li><b>Calendar access (only if you connect Google Calendar)</b>: we check when you are busy so guests only see free times, and we add the meetings guests book (with a video link). We don’t read the titles or details of your other events.</li>
         <li><b>Guest details</b>: name, email, and optionally phone number and notes you choose to share. Used to create the booking, send the invite and let the host contact you about the meeting.</li>
         <li><b>Booking records</b>: who booked which time, so we can prevent double bookings and show the host their schedule.</li>
+        <li><b>Abuse protection</b>: to stop spam bookings we count how often the same internet address, email or booking is used. The counters hold a scrambled code, not the address or email itself, and stop counting within a day. When you fill in the booking form, Cloudflare Turnstile may check that you are a person (see “Cookies and storage”).</li>
         <li><b>Product analytics</b>: anonymous events such as “a time was picked” or “a booking was completed”, with a random visit id that is not linked to you. They never include names, emails, phone numbers, notes or exact times. If your browser sends Do Not Track or Global Privacy Control, we record nothing.</li>
       </ul>
 
@@ -56,15 +57,17 @@ export function Privacy() {
       <h2>Who we share it with</h2>
       <ul>
         <li><b>The host you book</b> sees the details you enter for that booking.</li>
-        <li><b>Service providers</b> that run Avasara for us (database hosting, email delivery, and Google when you connect it), only to provide the service.</li>
+        <li><b>Service providers</b> that run Avasara for us (database hosting, website hosting and bot protection by Cloudflare, email delivery, and Google when you connect it), only to provide the service.</li>
         <li>We don’t sell or rent personal data, and we don’t share it for advertising.</li>
       </ul>
 
       <h2>Cookies and storage</h2>
       <p>
-        We don’t use advertising or tracking cookies, and the site loads no third-party fonts. The only third-party script
-        is Google’s sign-in button, loaded on the sign-in page only (Google’s privacy policy applies to it); booking pages
-        load none. We store a few small
+        We don’t use advertising or tracking cookies, and the site loads no third-party fonts. We use
+        two third-party scripts. Google’s sign-in button loads on the sign-in page and where hosts connect Google (Google’s
+        privacy policy applies to it). Cloudflare Turnstile, our bot check, loads only when you reach the details step of a
+        booking; it receives technical details such as your internet address and browser type to tell people from bots, under
+        its <a href="https://www.cloudflare.com/turnstile-privacy-policy/" target="_blank" rel="noopener noreferrer">privacy terms</a>. We store a few small
         settings in your browser: your theme (light or dark), your chosen time zone, and, for hosts, your signed-in session.
       </p>
 

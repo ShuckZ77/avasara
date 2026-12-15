@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task (15 Dec): real text without JavaScript for home/privacy/terms + robots.txt; 4 guides + per-page titles, sitemap, llms.txt, noindex on private pages; phone-call meetings need a number, no Meet link; privacy policy covers Google's Calendar review points; verification pack written (PM repo)
-- State: 224 unit + 26/8 e2e green; migrations 0001-0007 applied; functions deploy from CI; health check every 6 h
-- Next: owner retries Branding on 16 Dec (24 h after the Search Console tag, 14 Dec 22:55 IST), then publishes it; owner's live test (Calendar, sheet, book, move, cancel); record the demo video and submit Calendar; then bot check + rate limit; speed options A/B; delete-account button
+- Last task (15 Dec): booking limits (migration 0008 + `_shared/guard.ts`) and Turnstile bot check (off until its two keys exist); privacy policy updated
+- State: unit + e2e green; migrations 0001-0007 applied, **0008 waiting for the owner** (limits stay off until then); functions deploy from CI; health shows `limits` / `botCheck`
+- Next: owner pastes 0008; creates the Turnstile widget, sets VITE_TURNSTILE_SITE_KEY (GitHub variable), redeploy, THEN TURNSTILE_SECRET_KEY (Supabase); check live. Branding retry 16 Dec, live test, Calendar video; then speed A/B, delete-account button
 - Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
 - Agent used: Claude Code (Opus 5.5), 2026-12-15
 

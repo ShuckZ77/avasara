@@ -19,10 +19,11 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-3001 | Booking | Slot no longer free | "Someone just took that time. Pick another." | Overlap constraint or Google busy re-check |
 | AVA-3002 | Booking | Calendar event creation failed | "We couldn't create the meeting. The host has been notified." | See logs with requestId; Google 4xx/5xx |
 | AVA-3003 | Booking | Form validation failed | Field-level messages | Check `form` schema |
-| AVA-3004 | Booking | Too many bookings from this guest or IP | "Too many attempts. Try again later." | Rate limit (P1) |
+| AVA-3004 | Booking | Too many attempts from this address, guest email, host page or booking (HTTP 429) | "Too many attempts. Try again later." | Limits in `_shared/guard.ts`; the function log says which (`limited`) |
 | AVA-3005 | Booking | Outside notice window or daily cap | "That time can't be booked anymore." | Event rules |
 | AVA-3006 | Booking | Manage link invalid (wrong id or token) | "This booking link isn't valid. Check the link in your confirmation." | Token hash does not match; never reveal whether the id exists |
 | AVA-3007 | Booking | Booking already cancelled | "This booking was cancelled." | Reschedule attempted after cancel |
+| AVA-3008 | Booking | Bot check failed or missing (HTTP 403) | "We couldn't check that you're human. Try again, or use another browser if it keeps happening." | Turnstile; function log `bot`: no-token / refused + Cloudflare's error codes |
 | AVA-4001 | Google | Google rate limit (429 / 403 usageLimits) | "Busy right now, try again in a minute." | Back-off and retry |
 | AVA-4002 | Google | Google server error | Same as above | Retry with back-off |
 | AVA-5001 | AI | AI reply was not valid JSON for the schema | (none; calendar shows normally) | Fall back to the normal calendar; log the provider and model |
