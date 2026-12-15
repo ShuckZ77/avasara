@@ -26,4 +26,7 @@ if (!window.matchMedia) {
 // jsdom does not implement scrolling.
 window.scrollTo = () => {}
 Element.prototype.scrollIntoView = () => {}
+// jsdom has <dialog> but not its methods. https://developer.mozilla.org/docs/Web/API/HTMLDialogElement/showModal
+HTMLDialogElement.prototype.showModal = function () { this.open = true }
+HTMLDialogElement.prototype.close = function () { this.open = false }
 }

@@ -28,8 +28,8 @@ test('guest reschedules and cancels via the private link; a tampered link is ref
   await expect(page.getByRole('status')).toContainText('Your booking is moved')
 
   // Cancel.
-  page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Cancel booking' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
   await expect(page.getByRole('heading', { name: 'Booking cancelled' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Book a new time with Tony/ })).toBeVisible()
 

@@ -20,8 +20,8 @@ test('clean links: book, open the private link directly, cancel; the token never
   await page.goto('about:blank')
   await page.goto(manageUrl)
   await expect(page.getByRole('heading', { name: 'Your booking' })).toBeVisible()
-  page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Cancel booking' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
   await expect(page.getByRole('heading', { name: 'Booking cancelled' })).toBeVisible()
 
   // A wrong token is refused; analytics keep only the route pattern.

@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import type { HostAccount } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { getStore } from '@/data/store'
+import { Tip } from '@/components/ui/tip'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
 import { BookingItem } from '@/components/host/BookingItem'
@@ -112,11 +113,11 @@ function LinkCard({ host }: { host: HostAccount }) {
             <MessageCircle className="size-4" aria-hidden="true" />Share on WhatsApp
           </a>
         </Button>
-        <Button variant="outline" asChild>
+        <Tip text="See your page the way guests do"><Button variant="outline" asChild>
           <Link to={`/u/${host.profile.handle}`} onClick={() => track('link_shared', { via: 'open' })} className="text-ink no-underline">
             <ExternalLink className="size-4" aria-hidden="true" />Open
           </Link>
-        </Button>
+        </Button></Tip>
       </div>
       <ShareKit url={url} name={host.profile.name} handle={host.profile.handle} />
       {local && (

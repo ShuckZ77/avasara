@@ -4,6 +4,8 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { AvasaraError } from '@core/model.ts'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/hooks/useConfirm'
+import { Tip } from '@/components/ui/tip'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { LogoMark } from '@/components/brand/Logo'
@@ -30,6 +32,8 @@ export function ManageBooking() {
   const [state, setState] = useState<{ booking: GuestBooking } | { error: string } | null>(null)
   const [mode, setMode] = useState<'view' | 'reschedule'>('view')
   const [notice, setNotice] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [ask, question] = useConfirm()
   const [tz] = useState(guestZone)
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -63,14 +67,16 @@ export function ManageBooking() {
   const cancelled = b.status === 'cancelled'
 
   async function cancel() {
-    if (!window.confirm(`Cancel your ${b.eventTitle} with ${b.hostName}?`)) return
+    if (!await ask({ title: 'Cancel your booking?', body: `${b.eventTitle} with ${b.hostName}, ${fmt.format(b.start)}, ${time.format(b.start)}. Someone else can then take this time.`, yes: 'Cancel booking', no: 'Keep booking', danger: true })) return
+    setNotice(null)
+    setProblem(null)
     try {
       await store.guestCancel(id, token)
       track('guest_cancelled')
       setState({ booking: { ...b, status: 'cancelled' } })
       setNotice('Your booking is cancelled. The time is free for others again.')
     } catch (e) {
-      setNotice(e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.')
+      setProblem(`${e instanceof AvasaraError ? e.message : 'Something went wrong.'} Your booking has not been cancelled.`)
     }
   }
 
@@ -101,6 +107,8 @@ export function ManageBooking() {
   return (
     <Shell>
       <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">{cancelled ? 'Booking cancelled' : 'Your booking'}</h1>
+      {question}
+      {problem && <p role="alert" className="mt-3 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{problem}</p>}
       {notice && <p role="status" className="mt-3 rounded-xl border border-success/30 bg-success-tint px-3 py-2.5 text-[14px] text-success">{notice}</p>}
       <dl className="mt-5 grid gap-2 rounded-2xl border border-line bg-surface p-5 text-[14.5px]">
         <dt className="sr-only">With</dt>
@@ -187,8 +195,8 @@ function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking;
   return (
     <div className="mt-5 rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <div className="mb-3 flex justify-end gap-1">
-        <Button variant="outline" size="icon" aria-label="Previous week" disabled={week === 0} onClick={() => { setWeek(week - 1); setDayIdx(null); setPick(null) }}><ChevronLeft className="size-4" /></Button>
-        <Button variant="outline" size="icon" aria-label="Next week" disabled={week >= 7} onClick={() => { setWeek(week + 1); setDayIdx(null); setPick(null) }}><ChevronRight className="size-4" /></Button>
+        <Tip text="Previous week"><Button variant="outline" size="icon" aria-label="Previous week" disabled={week === 0} onClick={() => { setWeek(week - 1); setDayIdx(null); setPick(null) }}><ChevronLeft className="size-4" /></Button></Tip>
+        <Tip text="Next week"><Button variant="outline" size="icon" aria-label="Next week" disabled={week >= 7} onClick={() => { setWeek(week + 1); setDayIdx(null); setPick(null) }}><ChevronRight className="size-4" /></Button></Tip>
       </div>
       {error && <p role="alert" className="mb-3 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2 text-[14px] text-danger">{error}</p>}
       {loadError ? (

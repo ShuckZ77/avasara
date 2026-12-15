@@ -62,7 +62,7 @@ function Kit({ url, name, handle }: { url: string; name: string; handle: string 
       </div>
       <ul className="grid min-w-0 content-start gap-3">
         {shareTexts(name, url).map((t) => (
-          <li key={t.where} className="rounded-xl border border-line p-3">
+          <li key={t.where} className="min-w-0 rounded-xl border border-line p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="min-w-0 text-[14px] font-semibold">{t.where}</p>
               <Button variant="ghost" className="-my-1.5 shrink-0" onClick={() => copy(t.where, t.text)} aria-label={`Copy text for ${t.where}`}>

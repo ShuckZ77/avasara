@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import { AvasaraError, hostCalls, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
+import { Tip } from '@/components/ui/tip'
 import { Input } from '@/components/ui/input'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
@@ -386,8 +387,8 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Pick a time</h1>
                 <div className="flex items-center gap-1">
                   <span className="mr-1 hidden text-[13.5px] text-muted-foreground sm:inline">{fmtMonth.format(noonOf(weekStart, tz))}</span>
-                  <Button variant="outline" size="icon" aria-label="Previous week" disabled={week === 0} onClick={() => changeWeek(-1)}><ChevronLeft className="size-4" /></Button>
-                  <Button variant="outline" size="icon" aria-label="Next week" disabled={week >= MAX_WEEKS - 1} onClick={() => changeWeek(1)}><ChevronRight className="size-4" /></Button>
+                  <Tip text="Previous week"><Button variant="outline" size="icon" aria-label="Previous week" disabled={week === 0} onClick={() => changeWeek(-1)}><ChevronLeft className="size-4" /></Button></Tip>
+                  <Tip text="Next week"><Button variant="outline" size="icon" aria-label="Next week" disabled={week >= MAX_WEEKS - 1} onClick={() => changeWeek(1)}><ChevronRight className="size-4" /></Button></Tip>
                 </div>
               </div>
 

@@ -4,11 +4,13 @@ import { defineConfig, devices } from '@playwright/test'
 // Two link styles (apps/web/src/lib/routing.ts). Default run: # links under /avasara/ like GitHub Pages.
 // E2E_ROUTER=path: clean links at / like Cloudflare, running only e2e/clean-links.spec.ts.
 const CLEAN = process.env.E2E_ROUTER === 'path'
+/** `pnpm tour`: iPhone (Safari's engine) + Android walk-through with pictures, instead of the normal tests. */
+const TOUR = process.env.TOUR === '1'
 const PORT = CLEAN ? 4174 : 4173
 const SITE = CLEAN ? '/' : '/avasara/'
 export default defineConfig({
   testDir: 'e2e',
-  ...(CLEAN ? { testMatch: 'clean-links.spec.ts' } : { testIgnore: 'clean-links.spec.ts' }),
+  ...(TOUR ? { testMatch: 'phone-tour.spec.ts' } : CLEAN ? { testMatch: 'clean-links.spec.ts' } : { testIgnore: ['clean-links.spec.ts', 'phone-tour.spec.ts'] }),
   outputDir: 'test-results',
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
@@ -16,13 +18,16 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${PORT}${SITE}`,
     // Installed Google Chrome (present locally and on GitHub's ubuntu runners), so no browser download.
-    channel: 'chrome',
+    ...(TOUR ? {} : { channel: 'chrome' }),
     // Same zone locally and on CI (GitHub runners are UTC); the clock is pinned in e2e/fixtures.ts.
     timezoneId: 'Asia/Kolkata',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [
+  projects: TOUR ? [
+    { name: 'iphone', use: { ...devices['iPhone 13'] } },
+    { name: 'android', use: { ...devices['Galaxy S9+'], channel: 'chrome', colorScheme: 'dark' } },
+  ] : [
     { name: 'phone', use: { ...devices['Pixel 7'], channel: 'chrome' } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
   ],

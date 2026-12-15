@@ -13,8 +13,8 @@ test('the demo page books, and its private link stays under /demo', async ({ pag
   await expect(page.getByRole('heading', { name: "You're booked" })).toBeVisible()
   await page.getByRole('link', { name: 'Manage booking' }).click()
   await expect(page).toHaveURL(/#\/demo\/b\/[0-9a-f-]{36}\/[0-9a-f]{32}$/)
-  page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Cancel booking' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
   await page.getByRole('link', { name: /Book a new time with Tony/ }).click()
   await expect(page).toHaveURL(/#\/demo$/)
   // Analytics keep the route pattern, never the private token.

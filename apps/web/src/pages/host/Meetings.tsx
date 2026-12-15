@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
 import { getStore, type EventTypeInput } from '@/data/store'
+import { useConfirm } from '@/hooks/useConfirm'
+import { Tip } from '@/components/ui/tip'
 import { useHostArea } from '@/hooks/useHostArea'
 import { cn } from '@/lib/utils'
 import { PLACEHOLDER } from '@/lib/personas'
@@ -23,19 +25,20 @@ export function Meetings() {
   const { host, setHost } = useHostArea()
   const [editing, setEditing] = useState<EventTypeInput | null>(null)
   const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
+  const [ask, question] = useConfirm()
 
   // One change at a time: each check ("keep one active") runs against the result of the previous change.
   const busy = useRef(false)
-  async function run(op: () => Promise<typeof host>) {
+  async function run(op: () => Promise<typeof host>, done?: string, undo?: () => void) {
     if (busy.current) return false
     busy.current = true
     setStatus({ kind: 'saving' })
     try {
       setHost(await op())
-      setStatus({ kind: 'saved' })
+      setStatus({ kind: 'saved', message: done, undo })
       return true
     } catch (e) {
-      setStatus({ kind: 'error', message: e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.' })
+      setStatus({ kind: 'error', message: e instanceof AvasaraError ? e.message : 'Something went wrong. Nothing was changed.', retry: () => void run(op, done, undo) })
       return false
     } finally {
       busy.current = false
@@ -43,9 +46,15 @@ export function Meetings() {
   }
 
   async function remove(e: EventType) {
-    if (!window.confirm(`Delete "${e.title}"? If people have booked it, it will be paused instead so their bookings stay.`)) return
-    await run(() => getStore().deleteEventType(e.id))
+    if (!await ask({ title: `Delete ${e.title}?`, body: 'It disappears from your page. If people have already booked it, we pause it instead, so their bookings stay.', yes: 'Delete', no: 'Keep it', danger: true })) return
+    await run(() => getStore().deleteEventType(e.id), `${e.title} is gone from your page.`)
   }
+
+  /** Pausing hides a meeting; nothing is lost, so it offers Undo instead of asking first. */
+  function setActive(e: EventType, active: boolean) {
+    void run(() => getStore().saveEventType({ ...e, active }), active ? `${e.title} is back on your page.` : `${e.title} is paused. Guests can't see it; existing bookings stay.`, () => setActive(e, !active))
+  }
+  const activeCount = host.eventTypes.filter((e) => e.active).length
 
   return (
     <div className="enter">
@@ -53,7 +62,7 @@ export function Meetings() {
         <h1 className="text-3xl">Meetings</h1>
         {!editing && <Button variant="action" onClick={() => { setEditing(blank()); setStatus({ kind: 'idle' }) }}><Plus className="size-4" aria-hidden="true" />New meeting type</Button>}
       </div>
-      <p className="mt-1 text-[14.5px] text-muted-foreground">What people can book with you. Paused ones are hidden from your page.</p>
+      <p className="mt-1 text-[14.5px] text-muted-foreground">What people can book with you. Pause one to hide it from your page for a while.</p>
 
       {editing && (
         <Editor
@@ -79,16 +88,22 @@ export function Meetings() {
                 {e.durationMin} min · {e.meeting} · notice {NOTICE.find(([m]) => m === (e.minNoticeMin ?? 0))?.[1] ?? `${e.minNoticeMin} min`} · up to {e.windowDays ?? 60} days ahead
               </p>
             </div>
-            <div className="flex gap-1">
-              <Button variant="ghost" onClick={() => { setEditing({ ...e }); setStatus({ kind: 'idle' }) }} aria-label={`Edit ${e.title}`}><Pencil className="size-4" aria-hidden="true" /></Button>
-              <Button variant="ghost" disabled={status.kind === 'saving'} onClick={() => run(() => getStore().saveEventType({ ...e, active: !e.active }))} aria-label={`${e.active ? 'Pause' : 'Resume'} ${e.title}`}>
-                {e.active ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
-              </Button>
-              <Button variant="ghost" disabled={status.kind === 'saving'} onClick={() => remove(e)} aria-label={`Delete ${e.title}`}><Trash2 className="size-4 text-danger" aria-hidden="true" /></Button>
+            <div className="-ml-2 flex flex-wrap gap-1 max-sm:w-full">
+              <Tip text="Change the name, length, place or message"><Button variant="ghost" className="px-2.5" onClick={() => { setEditing({ ...e }); setStatus({ kind: 'idle' }) }} aria-label={`Edit ${e.title}`}><Pencil className="size-4" aria-hidden="true" />Edit</Button></Tip>
+              <Tip text={!e.active ? 'Show it on your page again' : activeCount === 1 ? 'Keep at least one meeting on your page' : 'Hide it from your page. Existing bookings stay.'}>
+                <Button variant="ghost" className="px-2.5" disabled={status.kind === 'saving' || (e.active && activeCount === 1)} onClick={() => setActive(e, !e.active)} aria-label={`${e.active ? 'Pause' : 'Resume'} ${e.title}`}>
+                  {e.active ? <><Pause className="size-4" aria-hidden="true" />Pause</> : <><Play className="size-4" aria-hidden="true" />Resume</>}
+                </Button>
+              </Tip>
+              <Tip text={e.active && activeCount === 1 ? 'Keep at least one meeting on your page' : 'Remove it. We ask first.'}>
+                <Button variant="ghost" className="px-2.5 text-danger" disabled={status.kind === 'saving' || (e.active && activeCount === 1)} onClick={() => remove(e)} aria-label={`Delete ${e.title}`}><Trash2 className="size-4" aria-hidden="true" />Delete</Button>
+              </Tip>
             </div>
           </li>
         ))}
       </ul>
+      {host.eventTypes.length > 0 && activeCount === 1 && <p className="mt-3 text-[13px] text-muted-foreground">Your page needs at least one meeting. Add another to pause or delete this one.</p>}
+      {question}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
 import { getStore } from '@/data/store'
+import { useConfirm } from '@/hooks/useConfirm'
 import { useHostArea } from '@/hooks/useHostArea'
 import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
@@ -27,6 +28,7 @@ export function Profile() {
   const [checked, setChecked] = useState<{ handle: string; free: boolean; error?: string } | null>(null)
   const [tries, setTries] = useState(0)
   const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
+  const [ask, question] = useConfirm()
 
   const handleChanged = handle !== p.handle
   const problem = handleProblem(handle)
@@ -48,7 +50,7 @@ export function Profile() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    if (handleChanged && !window.confirm(`Change your link to …/u/${handle}? Your old link (…/u/${p.handle}) will stop working.`)) return
+    if (handleChanged && !await ask({ title: 'Change your link?', body: `Your new link ends in /u/${handle}. The old one, /u/${p.handle}, stops working at once.`, yes: 'Change link', no: 'Keep old link' })) return
     setStatus({ kind: 'saving' })
     try {
       setHost(await getStore().saveProfile({ name, headline, place, timeZone: tz, handle }))
@@ -108,6 +110,7 @@ export function Profile() {
           <SaveStatus state={status} />
         </div>
       </div>
+      {question}
       {tzOpen && (
         <Suspense fallback={null}>
           <TimeZonePicker open={tzOpen} onOpenChange={setTzOpen} value={tz} onChange={setTz} />

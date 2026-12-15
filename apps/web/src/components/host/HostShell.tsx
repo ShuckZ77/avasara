@@ -7,6 +7,8 @@ import { getStore } from '@/data/store'
 import { useHost } from '@/hooks/useHost'
 import { HostAreaContext } from '@/hooks/useHostArea'
 import { cn } from '@/lib/utils'
+import { LoadError } from '@/components/layout/LoadError'
+import { Tip } from '@/components/ui/tip'
 import { PageLoading } from '@/components/layout/PageLoading'
 
 const NAV = [
@@ -20,9 +22,10 @@ const NAV = [
 
 /** Layout + guard for every host page: signed in and set up, with the host menu. */
 export function HostShell() {
-  const { host, setHost } = useHost()
+  const { host, setHost, error, retry } = useHost()
   const navigate = useNavigate()
   if (host === undefined) return <PageLoading label="Opening your dashboard…" />
+  if (error) return <div className="mx-auto max-w-lg px-5 py-16"><h1 className="mb-4 text-2xl">Can't open your dashboard</h1><LoadError message={error} onRetry={retry} /></div>
   if (host === null) return <Navigate to="/login" replace />
   if (!host.setupComplete) return <Navigate to="/setup" replace />
 
@@ -37,17 +40,17 @@ export function HostShell() {
   return (
     <div className="min-h-svh">
       <SiteHeader>
-        <Button variant="ghost" onClick={signOut}><LogOut className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">Sign out</span></Button>
+        <Tip text="Sign out on this device. Your booking link keeps working."><Button variant="ghost" onClick={signOut}><LogOut className="size-4 max-sm:hidden" aria-hidden="true" />Sign out</Button></Tip>
       </SiteHeader>
       <div className="mx-auto grid max-w-5xl gap-6 px-[clamp(16px,4vw,40px)] py-6 md:grid-cols-[190px_1fr] md:py-10">
-        <nav aria-label="Host menu" className="flex justify-between md:flex-col md:justify-start md:gap-1">
+        <nav aria-label="Host menu" className="-mx-2 flex justify-between md:mx-0 md:flex-col md:justify-start md:gap-1">
           {NAV.map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
               className={({ isActive }) => cn(
-                'flex flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 py-1.5 text-[14px] text-ink no-underline transition-colors md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2',
+                'flex flex-col items-center justify-center gap-0.5 rounded-[10px] px-0.5 py-1.5 min-[360px]:px-1 text-[14px] text-ink no-underline transition-colors md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2',
                 isActive ? 'bg-action-tint font-semibold' : 'text-muted-foreground hover:bg-muted hover:text-ink',
               )}
             >

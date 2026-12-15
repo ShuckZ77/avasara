@@ -25,6 +25,7 @@ e2e/                          Playwright tests (pnpm e2e; installed Chrome)
 
 ## Commands
 - `pnpm install` · `pnpm dev` (web on localhost:5173) · `pnpm test` (Vitest) · `pnpm e2e` (Playwright) · `pnpm build`
+- `pnpm tour`: every key screen on iPhone (Safari's engine) and Android, with pictures in `test-results/tour`; run after major changes (first time: `pnpm exec playwright install webkit`)
 - `E2E_ROUTER=path pnpm e2e` (clean-link e2e) · `node scripts/check-bundle.mjs` (size budget)
 - Functions: deployed by CI on every push to main once the `SUPABASE_ACCESS_TOKEN` secret exists (then a health check). Manual fallback: `npx supabase functions deploy <name> --remote=<ref> --no-verify-jwt --use-api`. Migrations: paste into the SQL editor for now (CI later).
 

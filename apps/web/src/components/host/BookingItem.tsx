@@ -1,6 +1,7 @@
 import { BellRing, Mail, MessageCircle, StickyNote, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { HostBooking } from '@/data/store'
+import { Tip } from '@/components/ui/tip'
 import { timeFormatter } from '@/lib/format'
 import { emailTo, reminderText, whatsAppTo } from '@/lib/host-messages'
 import { cn } from '@/lib/utils'
@@ -33,18 +34,18 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, compact = false }
               <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" aria-hidden="true" />{b.guestPhone}</a>
             )}
             {reminder && (
-              <a href={digits.length >= 8 ? whatsAppTo(digits, reminder) : emailTo(b.guestEmail, `Reminder: ${b.eventTitle}`, reminder)} target="_blank" rel="noopener noreferrer" aria-label={`Send ${b.guestName} a reminder ${digits.length >= 8 ? 'on WhatsApp' : 'by email'}`} className="inline-flex items-center gap-1 font-medium">
+              <Tip text={`Opens ${digits.length >= 8 ? 'WhatsApp' : 'your email app'} with a message ready. You press Send.`}><a href={digits.length >= 8 ? whatsAppTo(digits, reminder) : emailTo(b.guestEmail, `Reminder: ${b.eventTitle}`, reminder)} target="_blank" rel="noopener noreferrer" aria-label={`Send ${b.guestName} a reminder ${digits.length >= 8 ? 'on WhatsApp' : 'by email'}`} className="inline-flex items-center gap-1 font-medium">
                 <BellRing className="size-3.5" aria-hidden="true" />Remind{digits.length >= 8 ? ' on WhatsApp' : ' by email'}
-              </a>
+              </a></Tip>
             )}
           </div>
         )}
         {!compact && b.notes && <p className="mt-1.5 flex items-start gap-1.5 text-[13.5px]"><StickyNote className="mt-0.5 size-3.5 shrink-0 text-gold-ink" aria-hidden="true" />{b.notes}</p>}
       </div>
       {onCancel && !cancelled && (
-        <Button variant="ghost" onClick={() => onCancel(b)} aria-label={`Cancel booking with ${b.guestName}`} className="order-2 -my-1.5 text-danger sm:order-3">
+        <Tip text="Free this time again. We ask first." className="order-2 -my-1.5 sm:order-3"><Button variant="ghost" onClick={() => onCancel(b)} aria-label={`Cancel booking with ${b.guestName}`} className="text-danger">
           <X className="size-4" aria-hidden="true" />Cancel
-        </Button>
+        </Button></Tip>
       )}
     </li>
   )

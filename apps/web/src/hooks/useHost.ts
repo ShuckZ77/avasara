@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { HostAccount } from '@core/model.ts'
+import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
 
-/** The signed-in host. `undefined` while loading, `null` when signed out. */
+/** The signed-in host. `undefined` while loading, `null` when signed out. `error`: we couldn't check (offline, server
+ *  trouble), which is not the same as signed out; host is null then too. */
 export function useHost() {
   const [host, setHost] = useState<HostAccount | null | undefined>(undefined)
-  const reload = useCallback(async () => {
-    const h = await getStore().currentHost()
-    setHost(h)
-    return h
-  }, [])
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => { setHost(undefined); setError(''); setAttempt((n) => n + 1) }, [])
   useEffect(() => {
     let alive = true
-    // A failed check (e.g. offline) shows the signed-out state instead of loading forever.
-    getStore().currentHost().catch(() => null).then((h) => { if (alive) setHost(h) })
+    getStore().currentHost().then(
+      (h) => { if (alive) setHost(h) },
+      (e) => { if (alive) { setError(messageOf(e)); setHost(null) } },
+    )
     return () => { alive = false }
-  }, [])
-  return { host, setHost, reload }
+  }, [attempt])
+  return { host, setHost, error, retry }
 }

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { PageLoading } from '@/components/layout/PageLoading'
+import { PageBoundary } from '@/components/layout/PageBoundary'
 import { track } from '@/lib/analytics'
 import { nextPages, pages, preloadWhenIdle } from '@/lib/preload'
 import { applySeo, GUIDES } from '@/lib/seo'
@@ -71,6 +72,7 @@ function Preload() {
 }
 
 export function App() {
+  const { pathname } = useLocation()
   return (
     <>
       <ScrollToTop />
@@ -78,6 +80,7 @@ export function App() {
       <Seo />
       <Preload />
       {/* While a page chunk loads: nothing for 200 ms (most loads finish first), then a calm loading screen. */}
+      <PageBoundary at={pathname}>
       <Suspense fallback={<PageLoading label="Loading…" />}>
       <Routes>
         <Route path="/" element={<Landing />} />
@@ -110,6 +113,7 @@ export function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
+      </PageBoundary>
     </>
   )
 }

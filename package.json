@@ -13,6 +13,7 @@
     "lint": "pnpm --filter web lint",
     "preview": "pnpm --filter web preview",
     "e2e": "playwright test",
+    "tour": "node -e \"require('child_process').execSync('playwright test',{stdio:'inherit',env:{...process.env,TOUR:'1'}})\"",
     "check:bundle": "node scripts/check-bundle.mjs"
   },
   "devDependencies": {

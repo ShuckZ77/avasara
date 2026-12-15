@@ -109,7 +109,7 @@ export function SlotPicker({ slots, timeZone, picked, onPick, dir = 1, maxVisibl
                 track('part_of_day_switched', { part: p })
               }}
               className={cn(
-                'relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 pointer-coarse:py-2.5 text-[13px] font-semibold transition-[border-color,color,transform] duration-200 active:scale-[0.96]',
+                'relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 pointer-coarse:py-2.5 text-[13px] font-semibold max-[359px]:px-0.5 max-[359px]:text-[12px] transition-[border-color,color,transform] duration-200 active:scale-[0.96]',
                 on ? 'border-transparent text-ink' : 'border-line-strong text-muted-foreground hover:border-gold hover:text-ink',
                 n === 0 && 'cursor-not-allowed opacity-40',
               )}

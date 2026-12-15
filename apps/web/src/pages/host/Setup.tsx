@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { HoursEditor } from '@/components/host/HoursEditor'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { getStore } from '@/data/store'
+import { LoadError } from '@/components/layout/LoadError'
 import { useHost } from '@/hooks/useHost'
 import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
@@ -28,7 +29,8 @@ const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0
 
 /** Three steps from sign-in to a working booking link: link name -> hours -> first meeting. */
 export function Setup() {
-  const { host } = useHost()
+  const { host, error, retry } = useHost()
+  if (error) return <div className="mx-auto max-w-lg px-5 py-16"><LoadError message={error} onRetry={retry} /></div>
   if (host === undefined) return <div className="min-h-svh" aria-busy="true" />
   if (host === null) return <Navigate to="/login" replace />
   if (host.setupComplete) return <Navigate to="/app" replace />

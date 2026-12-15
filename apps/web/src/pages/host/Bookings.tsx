@@ -5,6 +5,7 @@ import { BookingItem } from '@/components/host/BookingItem'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { getStore, type HostBooking } from '@/data/store'
+import { useConfirm } from '@/hooks/useConfirm'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
 import { cn } from '@/lib/utils'
@@ -19,6 +20,7 @@ export function Bookings() {
   const [tab, setTab] = useState<Tab>('upcoming')
   const emptyUpcoming = useFunLine(EMPTY_UPCOMING), emptyPast = useFunLine(EMPTY_PAST), emptyCancelled = useFunLine(EMPTY_CANCELLED)
   const [cancelling, setCancelling] = useState<string | null>(null)
+  const [ask, question] = useConfirm()
   const [cancelError, setCancelError] = useState('')
   const [now] = useState(() => Date.now())
   const tz = host.profile.timeZone
@@ -38,8 +40,8 @@ export function Bookings() {
 
   async function cancel(b: HostBooking) {
     if (cancelling) return // one at a time: no double clicks
-    const note = getStore().kind === 'local' ? ' Let them know: in this local demo no email is sent.' : ''
-    if (!window.confirm(`Cancel ${b.eventTitle} with ${b.guestName}? The time becomes free again.${note}`)) return
+    const note = getStore().kind === 'local' ? ' Let them know: in this local demo no email is sent.' : ' If it is in your Google Calendar, Google tells them.'
+    if (!await ask({ title: 'Cancel this booking?', body: `${b.eventTitle} with ${b.guestName}. The time becomes free again.${note}`, yes: 'Cancel booking', no: 'Keep booking', danger: true })) return
     setCancelling(b.id)
     setCancelError('')
     try {
@@ -55,6 +57,7 @@ export function Bookings() {
   return (
     <div className="enter">
       <h1 className="text-3xl">Bookings</h1>
+      {question}
       <div role="tablist" aria-label="Bookings" className="mt-4 flex gap-1.5">
         {(['upcoming', 'past', 'cancelled'] as Tab[]).map((t) => (
           <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => setTab(t)}

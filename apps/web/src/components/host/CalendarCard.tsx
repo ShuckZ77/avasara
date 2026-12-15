@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CalendarCheck2, CalendarX2, ExternalLink, Sheet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/hooks/useConfirm'
+import { Tip } from '@/components/ui/tip'
 import { GoogleG } from '@/components/brand/GoogleG'
 import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
@@ -17,6 +19,7 @@ export function CalendarCard() {
   const [status, setStatus] = useState<CalendarStatus | null>(null)
   const [busy, setBusy] = useState<'' | 'calendar' | 'sheet' | 'off'>('')
   const [error, setError] = useState('')
+  const [ask, question] = useConfirm()
 
   useEffect(() => {
     if (!cloud) return
@@ -88,8 +91,8 @@ export function CalendarCard() {
                   <a href={`https://docs.google.com/spreadsheets/d/${status!.sheetId}`} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center gap-1.5 text-[14px] font-medium">
                     <ExternalLink className="size-4" aria-hidden="true" />Open sheet
                   </a>
-                  <button type="button" disabled={!!busy} className="tap text-[14px] font-medium text-muted-foreground hover:text-ink"
-                    onClick={() => void run('off', () => (store as SupabaseStore).sheetOff(), { ...status!, sheetId: undefined })}>Stop updating</button>
+                  <Tip text="New bookings won't be added. The sheet stays in your Drive."><button type="button" disabled={!!busy} className="tap text-[14px] font-medium text-muted-foreground hover:text-ink"
+                    onClick={() => void run('off', () => (store as SupabaseStore).sheetOff(), { ...status!, sheetId: undefined })}>Stop updating</button></Tip>
                 </div>
               </>
             ) : (
@@ -105,8 +108,8 @@ export function CalendarCard() {
           {/* For the whole connection, so it shows whichever feature is on (the privacy policy promises it). */}
           {status?.connected && (
             <div className="border-t border-line pt-2">
-              <Button variant="ghost" className="-ml-3" disabled={!!busy} onClick={() => {
-                if (window.confirm('Disconnect Google? Bookings will stop checking your calendar, adding events and updating your sheet.'))
+              <Button variant="ghost" className="-ml-3" disabled={!!busy} onClick={async () => {
+                if (await ask({ title: 'Disconnect Google?', body: 'New bookings will stop checking your calendar, adding events, sending invites and updating your sheet. Events already there stay.', yes: 'Disconnect', no: 'Stay connected', danger: true }))
                   void run('off', () => (store as SupabaseStore).disconnectCalendar(), { connected: false, healthy: false, calendar: false })
               }}>Disconnect Google</Button>
             </div>
@@ -114,6 +117,7 @@ export function CalendarCard() {
         </div>
       )}
       {error && <p role="alert" className="mt-3 text-[14px] text-danger">{error}</p>}
+      {question}
     </section>
   )
 }

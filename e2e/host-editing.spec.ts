@@ -41,8 +41,8 @@ test('host edits meetings, hours, days off and profile; changes show on the book
   await page.getByLabel('Headline').fill('Maths tutor · Pune')
   await page.getByLabel('Link name').fill('anita-maths')
   await expect(page.getByText(/old link .*will stop working/)).toBeVisible()
-  page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Save profile' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Change link' }).click()
   await expect(page.getByText('Saved')).toBeVisible()
 
   // The booking page reflects it all: new link, headline, only the active meeting.

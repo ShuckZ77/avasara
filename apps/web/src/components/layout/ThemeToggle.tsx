@@ -1,4 +1,5 @@
 import { Monitor, Moon, Sun } from 'lucide-react'
+import { Tip } from '@/components/ui/tip'
 import { cn } from '@/lib/utils'
 import { setThemePref, useTheme, type ThemePref } from '@/lib/theme'
 import { track } from '@/lib/analytics'
@@ -8,10 +9,10 @@ function choose(theme: ThemePref) {
   track('theme_changed', { theme })
 }
 
-const options: { value: ThemePref; label: string; Icon: typeof Sun }[] = [
-  { value: 'light', label: 'Light', Icon: Sun },
-  { value: 'dark', label: 'Dark', Icon: Moon },
-  { value: 'system', label: 'System', Icon: Monitor },
+const options: { value: ThemePref; label: string; tip: string; Icon: typeof Sun }[] = [
+  { value: 'light', label: 'Light', tip: 'Light theme', Icon: Sun },
+  { value: 'dark', label: 'Dark', tip: 'Dark theme', Icon: Moon },
+  { value: 'system', label: 'System', tip: 'Same as your device', Icon: Monitor },
 ]
 
 /** Light / Dark / System switch. Remembers the choice on this device. */
@@ -32,15 +33,14 @@ export function ThemeToggle({ className }: { className?: string }) {
         <current.Icon className="size-4" strokeWidth={1.5} />
       </button>
       <div role="group" aria-label="Colour theme" className={cn('hidden rounded-[10px] border border-line-strong p-0.5 sm:inline-flex', className)}>
-        {options.map(({ value, label, Icon }) => {
+        {options.map(({ value, label, tip, Icon }) => {
           const on = pref === value
           return (
+            <Tip key={value} text={tip}>
             <button
-              key={value}
               type="button"
               aria-pressed={on}
               aria-label={label}
-              title={label}
               onClick={() => choose(value)}
               className={cn(
                 'grid size-8 pointer-coarse:size-10 place-items-center rounded-[8px] text-muted-foreground transition-colors duration-150',
@@ -49,6 +49,7 @@ export function ThemeToggle({ className }: { className?: string }) {
             >
               <Icon className="size-4" strokeWidth={1.5} />
             </button>
+            </Tip>
           )
         })}
       </div>
