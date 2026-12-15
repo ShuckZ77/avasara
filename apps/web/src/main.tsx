@@ -3,11 +3,18 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, HashRouter } from 'react-router-dom'
 import './index.css'
 import { App } from './App.tsx'
+import { localSink, setSinks } from './lib/analytics.ts'
+import { remoteSink } from './lib/analytics-remote.ts'
+import { currentSource } from './lib/source.ts'
+import { cloudConfig } from './data/config.ts'
 import { finishAuthRedirect } from './lib/auth-redirect.ts'
 import { startThemeSync } from './lib/theme.ts'
 import { BASENAME, PATH_ROUTES } from './lib/routing.ts'
 
 startThemeSync()
+currentSource() // remember ?src= before the visitor moves around
+const cloud = cloudConfig()
+if (cloud) setSinks([localSink, remoteSink(cloud)])
 
 // After a deploy, an old open tab may ask for page files that no longer exist (new file names). Vite reports that as
 // 'vite:preloadError'; reload once to pick up the new version (guarded so a real outage can't cause a reload loop).

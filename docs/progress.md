@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task (15 Dec): booking page speed. Free times on a simulated slow phone: ~4 s -> ~1.2 s live (one early call, functions pinned to Tokyo, no preflight, Google token reused). Details: modules/booking-engine.md "Speed"
-- State: 249 unit + 26/8 e2e green; migrations 0001-0008 applied; limits and bot check on, re-tested on the new route
-- Next: owner makes one real booking on a phone (bot check, Calendar, invite, sheet), retries Branding on 16 Dec, records the Calendar video; then reminders, delete-account button
+- Last task (15 Dec): wave 1 of platform-scope.md (PM repo): WhatsApp call + own link, meeting templates, invite message with preview, change/cancel link in the invite, one-tap reminders, QR + share texts with ?src= tags, `track` function, Insights page
+- State: 270 unit + e2e green; migrations 0001-0008 applied, **0009 waiting for the owner**: until then saving an own link or invite message fails, and visits aren't counted; everything else works
+- Next: owner pastes 0009, then live check (save a link, book, read the invite, Insights). Branding retry 16 Dec, Calendar video. Then wave 3 (embed, API, webhooks, docs); email from our own address waits for a domain (~10K users)
 - Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
 - Agent used: Claude Code (Opus 5.5), 2026-12-15
 

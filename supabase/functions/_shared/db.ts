@@ -4,6 +4,7 @@
 // Embedded filters: https://supabase.com/docs/reference/javascript/using-filters
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import type { BookingRecord, Calendars, Db, Sheets } from './booking-api.ts'
+import type { CleanEvent } from './track-api.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
@@ -60,6 +61,11 @@ export const db: Db = {
     if (error) throw error
     return data as BookingRecord | null
   },
+  async meetingDetails(eventTypeId) {
+    const { data, error } = await sb.from('meeting_details').select('join_link,invite_note').eq('event_type_id', eventTypeId).maybeSingle()
+    if (error) throw error
+    return data
+  },
   async insertBooking(row) {
     const { error } = await sb.from('bookings').insert(row)
     if (error) throw error // { code: '23P01' } on overlap
@@ -86,6 +92,12 @@ export const guardFor = (req: Request, log: (line: Record<string, unknown>) => v
   fetch: (...a) => fetch(...a),
   log,
 })
+
+/** Anonymous product events (track-api.ts). */
+export async function saveEvents(session: string, width: string, events: CleanEvent[]): Promise<void> {
+  const { error } = await sb.rpc('add_events', { p_session: session, p_width: width, p_events: events })
+  if (error) throw error
+}
 
 /** For the health check: is each protection switched on? (No counters are written.) */
 export const protection = async () => ({

@@ -111,7 +111,7 @@ export function ManageBooking() {
           <span className="block text-[13px] text-muted-foreground">Times in {zoneLongName(tz, b.start)}{differentZone && <> · {hostTime.format(b.start)} for {b.hostName.split(' ')[0]}</>}</span>
         </dd>
         <dt className="sr-only">Where</dt>
-        <dd className="flex items-center gap-2 text-muted-foreground"><Video className="size-4" aria-hidden="true" />{b.meeting}</dd>
+        <dd className="flex items-center gap-2 text-muted-foreground"><Video className="size-4" aria-hidden="true" />{b.meeting}{!cancelled && (b.joinUrl ?? b.meetUrl) && <> · <a href={b.joinUrl ?? b.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join</a></>}</dd>
       </dl>
 
       {cancelled ? (

@@ -21,12 +21,12 @@ export function Privacy() {
 
       <h2>What we collect and why</h2>
       <ul>
-        <li><b>Host account</b>: name, email address and profile photo from your sign-in, your link name, headline, place, time zone, working hours and meeting types. Used to run your booking page.</li>
+        <li><b>Host account</b>: name, email address and profile photo from your sign-in, your link name, headline, place, time zone, working hours, meeting types, and any meeting link or invite message you add. Used to run your booking page.</li>
         <li><b>Calendar access (only if you connect Google Calendar)</b>: we check when you are busy so guests only see free times, and we add the meetings guests book (with a video link). We don’t read the titles or details of your other events.</li>
         <li><b>Guest details</b>: name, email, and optionally phone number and notes you choose to share. Used to create the booking, send the invite and let the host contact you about the meeting.</li>
         <li><b>Booking records</b>: who booked which time, so we can prevent double bookings and show the host their schedule.</li>
         <li><b>Abuse protection</b>: to stop spam bookings we count how often the same internet address, email or booking is used. The counters hold a scrambled code, not the address or email itself, and stop counting within a day. When you fill in the booking form, Cloudflare Turnstile may check that you are a person (see “Cookies and storage”).</li>
-        <li><b>Product analytics</b>: anonymous events such as “a time was picked” or “a booking was completed”, with a random visit id that is not linked to you. They never include names, emails, phone numbers, notes or exact times. If your browser sends Do Not Track or Global Privacy Control, we record nothing.</li>
+        <li><b>Product analytics</b>: anonymous events such as “a time was picked” or “a booking was completed”, with a random visit id that is not linked to you. They never include names, emails, phone numbers, notes or exact times. They are sent to our own server, never to an analytics company, and hosts see only totals for their own page. If your browser sends Do Not Track or Global Privacy Control, we record nothing.</li>
       </ul>
 
       <h2>Google user data</h2>
@@ -74,7 +74,7 @@ export function Privacy() {
       <h2>How long we keep it</h2>
       <p>
         Bookings are kept while the host’s account is active so they can see their history. Hosts can ask us to delete
-        their account (see contact below); we then delete their profile, meeting types, bookings and Google connection. Anonymous analytics are kept in aggregate.
+        their account (see contact below); we then delete their profile, meeting types, bookings and Google connection. Anonymous analytics are deleted after about 13 months.
       </p>
 
       <h2>Your rights</h2>

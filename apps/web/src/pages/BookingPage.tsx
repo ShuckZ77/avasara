@@ -23,6 +23,7 @@ import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { PLACEHOLDER } from '@/lib/personas'
 import { BOOKED_LINES, useFunLine } from '@/lib/fun'
+import { currentSource } from '@/lib/source'
 import { botCheckKey, useBotCheck } from '@/lib/turnstile'
 
 const WEEK = 7
@@ -71,7 +72,8 @@ export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date;
       setState({ handle, host: h ? toView(h) : null })
       if (!opened.current) {
         opened.current = true
-        track('booking_page_opened', { host_known: !!h })
+        const src = currentSource()
+        track('booking_page_opened', { host_known: !!h, ...(src ? { src } : {}) })
       }
     }, (err) => {
       // Offline or server trouble: say so and offer a retry, never a blank or endless skeleton.
@@ -226,7 +228,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     try {
       // The store re-checks the time "server side". A short minimum keeps the progress line readable.
       const [r] = await Promise.all([
-        store.createBooking({ handle: host.handle, eventSlug: event!.slug, start: pick!, guest: { name: details.name, email: details.email, phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined, notes: details.notes }, botToken: human.token }),
+        store.createBooking({ handle: host.handle, eventSlug: event!.slug, start: pick!, guest: { name: details.name, email: details.email, phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined, notes: details.notes }, botToken: human.token, source: currentSource() }),
         wait(500),
       ])
       if (!alive.current) return
@@ -265,7 +267,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
         start: pick,
         end: receipt?.end ?? new Date(pick.getTime() + event.durationMin * 60_000),
         title: `${event.title} with ${host.name}`,
-        description: [event.description, store.kind === 'local' ? 'Booked with Avasara (demo).' : 'Booked with Avasara.'].filter(Boolean).join('\n'),
+        description: [receipt?.joinUrl ? `Join: ${receipt.joinUrl}` : '', event.description, store.kind === 'local' ? 'Booked with Avasara (demo).' : 'Booked with Avasara.'].filter(Boolean).join('\n'),
       }
     : null
 
@@ -479,6 +481,8 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               <p className="mx-auto mt-4 max-w-sm text-[13.5px] text-muted-foreground">
                 {store.kind === 'local'
                   ? <>In the real app, a calendar invite{wantsMeet(event.meeting) ? ' with a Meet link' : ''} goes to {details.email.trim()}. This demo doesn't send emails.</>
+                  : receipt?.joinUrl
+                    ? <>{receipt.invited ? `A Google Calendar invite is on its way to ${details.email.trim()}. ` : 'Save this link for the meeting: '}<a href={receipt.joinUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join on {new URL(receipt.joinUrl).hostname.replace(/^www\./, '')}</a></>
                   : receipt?.meetUrl
                     ? <>A Google Calendar invite with the Meet link is on its way to {details.email.trim()}. <a href={receipt.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join with Google Meet</a></>
                     : receipt?.invited

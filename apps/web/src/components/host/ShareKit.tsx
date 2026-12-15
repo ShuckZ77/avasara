@@ -3,6 +3,7 @@ import { Check, ChevronDown, Copy, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { shareTexts } from '@/lib/host-messages'
 import { qrMatrix, qrPath } from '@/lib/qr'
+import { tagged } from '@/lib/source'
 import { track } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 
@@ -21,7 +22,7 @@ export function ShareKit({ url, name, handle }: { url: string; name: string; han
 
 function Kit({ url, name, handle }: { url: string; name: string; handle: string }) {
   const [copied, setCopied] = useState<string | null>(null)
-  const { d, size } = useMemo(() => qrPath(qrMatrix(url)), [url])
+  const { d, size } = useMemo(() => qrPath(qrMatrix(tagged(url, 'qr'))), [url])
 
   async function copy(where: string, text: string) {
     try {

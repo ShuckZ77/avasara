@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { ChevronDown, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
-import { AvasaraError, hostCalls, MEETING_PLACES as MEETINGS, WHATSAPP_CALL, type EventType } from '@core/model.ts'
+import { AvasaraError, GOOGLE_MEET, hostCalls, MEETING_PLACES as MEETINGS, ONLINE_LINK, WHATSAPP_CALL, type EventType } from '@core/model.ts'
+import { fillNote, goodJoinLink, INVITE_NOTE_MAX } from '@core/invite.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
@@ -57,6 +58,7 @@ export function Meetings() {
       {editing && (
         <Editor
           value={editing}
+          hostName={host.profile.name}
           onCancel={() => setEditing(null)}
           onSave={async (v) => { if (await run(() => getStore().saveEventType(v))) setEditing(null) }}
           saving={status.kind === 'saving'}
@@ -91,9 +93,26 @@ export function Meetings() {
   )
 }
 
-function Editor({ value, onSave, onCancel, saving }: { value: EventTypeInput; onSave: (v: EventTypeInput) => void; onCancel: () => void; saving: boolean }) {
+/** What the guest gets: Google sends it, Avasara writes the words. */
+function InvitePreview({ v, hostName }: { v: EventTypeInput; hostName: string }) {
+  const meeting = v.title.trim() || 'Your meeting'
+  const note = fillNote(v.inviteNote ?? '', { guest: 'Rahul Verma', host: hostName, meeting })
+  return (
+    <div className="mt-2 rounded-xl border border-line bg-paper p-3 text-[13.5px]">
+      <p className="text-[12.5px] text-muted-foreground">Preview. Google emails this if your calendar is connected.</p>
+      <p className="mt-1.5 font-semibold break-words">{meeting}: Rahul Verma</p>
+      {note && <p className="mt-1.5 break-words whitespace-pre-line">{note}</p>}
+      {v.meeting === ONLINE_LINK && v.joinLink && <p className="mt-1.5 break-all">Join: {v.joinLink}</p>}
+      <p className="mt-1.5">Change or cancel: <span className="text-accent-ink underline">private link</span></p>
+      <p className="mt-1.5 text-muted-foreground">Google adds the date, {v.meeting === GOOGLE_MEET ? 'the Meet link, ' : ''}and Yes, No and Maybe buttons.</p>
+    </div>
+  )
+}
+
+function Editor({ value, hostName, onSave, onCancel, saving }: { value: EventTypeInput; hostName: string; onSave: (v: EventTypeInput) => void; onCancel: () => void; saving: boolean }) {
   const [v, setV] = useState(value)
   const [more, setMore] = useState(false)
+  const badLink = v.meeting === ONLINE_LINK && !goodJoinLink((v.joinLink ?? '').trim())
   const set = (patch: Partial<EventTypeInput>) => setV((x) => ({ ...x, ...patch }))
   const chip = (on: boolean) => cn('rounded-full border px-3.5 py-1.5 text-[14px] transition-colors', on ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')
   const select = 'h-10 rounded-lg border border-input bg-surface px-2 text-[14px]'
@@ -101,11 +120,11 @@ function Editor({ value, onSave, onCancel, saving }: { value: EventTypeInput; on
   return (
     <form
       className="enter mt-5 grid gap-5 rounded-2xl border-2 border-gold bg-surface p-5"
-      onSubmit={(e) => { e.preventDefault(); onSave({ ...v, title: v.title.trim() }) }}
+      onSubmit={(e) => { e.preventDefault(); onSave({ ...v, title: v.title.trim(), joinLink: v.joinLink?.trim() }) }}
       aria-label={v.id ? 'Edit meeting type' : 'New meeting type'}
     >
       <h2 className="text-xl">{v.id ? 'Edit meeting type' : 'New meeting type'}</h2>
-      {!v.id && <TemplateChips onPick={(t) => setV({ ...blank(), ...t })} />}
+      {!v.id && <TemplateChips onPick={(t) => setV((x) => ({ ...blank(), inviteNote: x.inviteNote, ...t }))} />}
       <div>
         <label htmlFor="m-title" className="mb-1.5 block text-[14px] font-medium">Name</label>
         <Input id="m-title" required maxLength={80} value={v.title} onChange={(e) => set({ title: e.target.value })} placeholder={PLACEHOLDER.meetingTitle} />
@@ -127,10 +146,26 @@ function Editor({ value, onSave, onCancel, saving }: { value: EventTypeInput; on
           {MEETINGS.map((m) => <button key={m} type="button" aria-pressed={v.meeting === m} onClick={() => set({ meeting: m })} className={chip(v.meeting === m)}>{m}</button>)}
         </div>
         {hostCalls(v.meeting) && <p className="mt-2 text-[13.5px] text-muted-foreground">You call the guest{v.meeting === WHATSAPP_CALL ? ' on WhatsApp' : ''}. They must leave a phone number when they book.</p>}
+        {v.meeting === ONLINE_LINK && (
+          <div className="mt-3">
+            <label htmlFor="m-link" className="mb-1.5 block text-[14px] font-medium">Your meeting link</label>
+            <Input id="m-link" type="url" inputMode="url" maxLength={500} placeholder="https://" value={v.joinLink ?? ''} onChange={(e) => set({ joinLink: e.target.value })} aria-describedby="m-link-hint" aria-invalid={!!v.joinLink && badLink} />
+            <p id="m-link-hint" className={cn('mt-1.5 text-[13px]', v.joinLink && badLink ? 'text-danger' : 'text-muted-foreground')}>
+              {v.joinLink && badLink ? 'Use a full link that starts with https://' : 'Zoom, Teams, Discord, Telegram or any other. Only people who book see it. Everyone gets the same link, so turn on a waiting room.'}
+            </p>
+          </div>
+        )}
       </fieldset>
       <div>
         <label htmlFor="m-desc" className="mb-1.5 block text-[14px] font-medium">Description <span className="font-normal text-muted-foreground">(optional, shown to guests)</span></label>
         <textarea id="m-desc" rows={2} maxLength={500} value={v.description ?? ''} onChange={(e) => set({ description: e.target.value || undefined })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base" />
+      </div>
+
+      <div>
+        <label htmlFor="m-note" className="mb-1.5 block text-[14px] font-medium">Message in the invite <span className="font-normal text-muted-foreground">(optional)</span></label>
+        <textarea id="m-note" rows={3} maxLength={INVITE_NOTE_MAX} placeholder="Hi {guest}, looking forward to our {meeting}. Please bring your questions." value={v.inviteNote ?? ''} onChange={(e) => set({ inviteNote: e.target.value || undefined })} aria-describedby="m-note-hint" className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base" />
+        <p id="m-note-hint" className="mt-1 text-[13px] text-muted-foreground">{'{guest}, {host} and {meeting} are filled in for you.'}</p>
+        <InvitePreview v={v} hostName={hostName} />
       </div>
 
       <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} className="flex items-center gap-1 justify-self-start text-[14px] font-medium text-accent-ink">
@@ -165,7 +200,7 @@ function Editor({ value, onSave, onCancel, saving }: { value: EventTypeInput; on
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="action" disabled={saving || !v.title.trim()}>{v.id ? 'Save changes' : 'Add meeting type'}</Button>
+        <Button type="submit" variant="action" disabled={saving || !v.title.trim() || badLink}>{v.id ? 'Save changes' : 'Add meeting type'}</Button>
         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>
     </form>

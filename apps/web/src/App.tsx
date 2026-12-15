@@ -18,6 +18,7 @@ const Bookings = lazy(() => pages.bookings().then((m) => ({ default: m.Bookings 
 const Meetings = lazy(() => pages.meetings().then((m) => ({ default: m.Meetings })))
 const Hours = lazy(() => pages.hours().then((m) => ({ default: m.Hours })))
 const Profile = lazy(() => pages.profile().then((m) => ({ default: m.Profile })))
+const Insights = lazy(() => pages.insights().then((m) => ({ default: m.Insights })))
 const Setup = lazy(() => pages.setup().then((m) => ({ default: m.Setup })))
 const Database = lazy(() => pages.database().then((m) => ({ default: m.Database })))
 const ManageBooking = lazy(() => pages.manage().then((m) => ({ default: m.ManageBooking })))
@@ -86,6 +87,7 @@ export function App() {
           <Route path="bookings" element={<Bookings />} />
           <Route path="meetings" element={<Meetings />} />
           <Route path="hours" element={<Hours />} />
+          <Route path="insights" element={<Insights />} />
           <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="/setup" element={<Setup />} />

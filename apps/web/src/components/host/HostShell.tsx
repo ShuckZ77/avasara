@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { CalendarDays, Clock, Home, LogOut, UserRound, Video } from 'lucide-react'
+import { CalendarDays, ChartColumn, Clock, Home, LogOut, UserRound, Video } from 'lucide-react'
 import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { SiteHeader } from '@/components/layout/SiteHeader'
@@ -14,6 +14,7 @@ const NAV = [
   { to: '/app/bookings', label: 'Bookings', Icon: CalendarDays },
   { to: '/app/meetings', label: 'Meetings', Icon: Video },
   { to: '/app/hours', label: 'Hours', Icon: Clock },
+  { to: '/app/insights', label: 'Insights', Icon: ChartColumn },
   { to: '/app/profile', label: 'Profile', Icon: UserRound },
 ]
 
@@ -39,7 +40,7 @@ export function HostShell() {
         <Button variant="ghost" onClick={signOut}><LogOut className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">Sign out</span></Button>
       </SiteHeader>
       <div className="mx-auto grid max-w-5xl gap-6 px-[clamp(16px,4vw,40px)] py-6 md:grid-cols-[190px_1fr] md:py-10">
-        <nav aria-label="Host menu" className="grid grid-cols-5 gap-1 md:flex md:flex-col">
+        <nav aria-label="Host menu" className="flex justify-between md:flex-col md:justify-start md:gap-1">
           {NAV.map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}

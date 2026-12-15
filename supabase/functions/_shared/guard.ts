@@ -8,7 +8,7 @@ import { originAllowed } from './http.ts'
 
 export interface Guard {
   /** Before any real work: limits per visitor address; for `book` also the bot check. */
-  visitor(kind: 'slots' | 'book' | 'manage', botToken?: string): Promise<void>
+  visitor(kind: 'slots' | 'book' | 'manage' | 'track', botToken?: string): Promise<void>
   /** Just before saving a booking: limits per guest email and per host. */
   booking(hostId: string, email: string): Promise<void>
   /** Before a guest moves a booking (each move emails people). */
@@ -25,6 +25,7 @@ export const LIMITS = {
   slots: [[300, 10 * MIN]],
   book: [[30, HOUR], [100, DAY]],
   manage: [[120, 10 * MIN]],
+  track: [[120, 10 * MIN]],
   email: [[8, HOUR], [15, DAY]],
   host: [[60, HOUR], [200, DAY]],
   move: [[6, DAY]],

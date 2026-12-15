@@ -35,6 +35,7 @@ Shared types: `core/model.ts` (Profile, EventType, Availability, Booking, Public
 | `availability_weekly` / `availability_overrides` | Hours and days off | No | Own: read/write via functions (caps 50/400) | Read |
 | `bookings` | Guest details, UTC times, status, hash of the guest's link token | No | Own: read (no token hash), cancel only | Insert, move, cancel (no delete) |
 | `events` | Privacy-first analytics | No | No | Insert only |
+| `meeting_details` | Own meeting link and invite words (0009). Separate because `event_types` is public | No | Own: read/write | Read |
 | `rate_limits` | Attempt counters with hashed keys (0008) | No | No | Only through `take_limits()` |
 
 RLS is on for every table; policies use `(select auth.uid())`. Exact rights per role: migrations 0002, 0004, 0005, tested under both old and new Supabase default grants (`schema.test.ts`). Planned: an encrypted `google_tokens` table (service role only) with the Calendar connector.

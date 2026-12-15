@@ -254,6 +254,21 @@ describe('with the host\'s Google Calendar', () => {
     const [, id, token] = /Change or cancel: https:\/\/example\.org\/b\/([0-9a-f-]+)#([0-9a-f]{32})/.exec(sent[0].description)!
     expect((await manage({ action: 'cancel', id, token }, db, clock)).status).toBe('cancelled')
   })
+  it('own link: in the invite with the host\'s words, on the receipt and private page, never on the public page', async () => {
+    const m = memoryDb({ meeting: 'Online link' })
+    const db: Db = { ...m.db, meetingDetails: async () => ({ join_link: 'https://zoom.us/j/1', invite_note: 'Hi {guest}, {host} here. Bring {meeting} notes {x}.' }) }
+    const sent: Parameters<HostCalendar['create']>[0][] = []
+    const calendars: Calendars = { forHost: async () => ({ busy: async () => [], create: async (e) => { sent.push(e); return { id: 'evt1', meetUrl: null } }, move: async () => {}, cancel: async () => {} }) }
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, calendars)
+    expect(r.joinUrl).toBe('https://zoom.us/j/1')
+    expect(sent[0]).toMatchObject({ meet: false, location: 'https://zoom.us/j/1' })
+    expect(sent[0].description.startsWith('Hi Rahul, Anita here. Bring Intro call notes {x}.\n\nJoin: https://zoom.us/j/1')).toBe(true)
+    expect((await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).joinUrl).toBe('https://zoom.us/j/1')
+    expect((await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock)).joinUrl).toBeUndefined()
+    expect(JSON.stringify(await page({ handle: 'anita', from: week.from, to: week.to }, db, clock))).not.toContain('zoom')
+    const broken: Db = { ...memoryDb().db, meetingDetails: async () => { throw new Error('no table') } }
+    expect((await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, broken, clock)).id).toBeTruthy()
+  })
   it('a time that became busy in Google is refused', async () => {
     const { db } = memoryDb()
     const { calendars } = fakeCalendar({ busy: [{ start: '2027-01-04T04:30:00Z', end: '2027-01-04T05:00:00Z' }] })

@@ -27,8 +27,8 @@ function fakeNetwork(handler: Handler, opts: { offline?: boolean } = {}) {
       method: init?.method ?? 'GET', path: url.pathname.replace(/^\/(rest|functions)\/v1\//, ''), query: url.searchParams,
       body: init?.body ? JSON.parse(String(init.body)) : undefined, headers,
     }
-    calls.push(call)
-    const r = handler(call)
+    const r = handler(call) ?? (call.path === 'meeting_details' && call.method === 'GET' ? { body: [] } : undefined)
+    if (call.path !== 'meeting_details' || call.method !== 'GET') calls.push(call)
     if (!r) throw new Error(`unexpected request ${call.method} ${url.pathname}?${url.searchParams}`)
     let body = r.body ?? null
     // .maybeSingle() may ask PostgREST for one object instead of an array.
@@ -319,5 +319,34 @@ describe('SupabaseStore (host side)', () => {
     expect(got[0]).toEqual({ provider: 'google', token: 'google-id-token', nonce: 'raw-nonce' })
     refuse = true
     expect(await code(store.signInWithGoogleIdToken('x', 'y'))).toBe('AVA-1005')
+  })
+})
+
+describe('SupabaseStore: own meeting link and invite words', () => {
+  const D = { event_type_id: 'e1', join_link: 'https://zoom.us/j/1', invite_note: 'Hi {guest}' }
+  const input = { title: 'Call', durationMin: 30, meeting: 'Online link', active: true, joinLink: 'https://zoom.us/j/1' }
+  it('loads them for the host only, and still opens the dashboard if they cannot be read', async () => {
+    const ok = storeWith((c) => (c.path === 'meeting_details' ? { body: [D] } : { body: [accountRow()] }), { signedIn: true })
+    expect((await ok.store.currentHost())?.eventTypes[0]).toMatchObject({ joinLink: D.join_link, inviteNote: D.invite_note })
+    const missing = storeWith((c) => (c.path === 'meeting_details' ? { status: 404, body: { code: 'PGRST205', message: 'no table' } } : { body: [accountRow()] }), { signedIn: true })
+    expect((await missing.store.currentHost())?.eventTypes[0].joinLink).toBeUndefined()
+  })
+  it('saves them in their own table, never in public event_types; a failure leaves no half-made meeting', async () => {
+    let fail = false
+    const { store, calls } = storeWith((c) => {
+      if (c.path === 'profiles') return { body: [accountRow()] }
+      if (c.path === 'meeting_details') return c.method === 'GET' ? { body: [] } : fail ? pgError(400, '23514') : { status: 201, body: null }
+      return { status: 201, body: null }
+    }, { signedIn: true })
+    await store.saveEventType(input)
+    expect(JSON.stringify(calls.find((c) => c.path === 'event_types')!.body)).not.toMatch(/zoom|join_link|invite_note/)
+    expect(calls.find((c) => c.path === 'meeting_details')!.body).toMatchObject({ join_link: 'https://zoom.us/j/1', invite_note: null })
+    fail = true
+    expect(await code(store.saveEventType(input))).toBe('AVA-2005')
+    expect(calls.at(-1)).toMatchObject({ path: 'event_types', method: 'DELETE' })
+  })
+  it('refuses an unsafe link before any request', async () => {
+    const { store } = storeWith(() => ({ body: [accountRow()] }), { signedIn: true })
+    for (const joinLink of ['', 'http://zoom.us/j/1', 'javascript:alert(1)', 'https://zoom.us@evil.io/', 'https://a b.io']) expect(await code(store.saveEventType({ ...input, joinLink })), joinLink).toBe('AVA-2005')
   })
 })

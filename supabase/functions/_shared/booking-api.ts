@@ -3,10 +3,11 @@
 // The database sits behind the `Db` interface; _shared/db.ts implements it with the service role.
 // Rules: validate everything from the browser, re-check every time with the SAME scheduling code as the app
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
-import { AvasaraError, hostCalls, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
+import { AvasaraError, hostCalls, ONLINE_LINK, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
 import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
+import { fillNote } from './core/invite.ts'
 import { noGuard, type Guard } from './guard.ts'
 import type { SheetBooking } from './sheet-row.ts'
 
@@ -16,7 +17,7 @@ export type BookingRecord = BookingRow & { meet_url: string | null }
 /** The host's Google Calendar, when connected and healthy (see calendar-access in db.ts). */
 export interface HostCalendar {
   busy(from: Date, to: Date): Promise<TimeRange[]>
-  create(e: { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; meet: boolean }): Promise<{ id: string; meetUrl: string | null }>
+  create(e: { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; meet: boolean; location?: string }): Promise<{ id: string; meetUrl: string | null }>
   move(eventId: string, start: Date, end: Date): Promise<void>
   cancel(eventId: string): Promise<void>
 }
@@ -41,10 +42,14 @@ export interface Db {
   hostByHandle(handle: string, since: Date): Promise<HostData | null>
   hostById(id: string, since: Date): Promise<HostData | null>
   bookingById(id: string): Promise<BookingRecord | null>
+  /** The host's own link and invite words for one meeting type; null when they set neither. */
+  meetingDetails?(eventTypeId: string): Promise<MeetingDetails | null>
   /** Throws { code: '23P01' } when the time overlaps (the database's double-booking guard). */
   insertBooking(row: Omit<BookingRecord, 'created_at' | 'google_event_id' | 'meet_url'>): Promise<void>
   updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url'>>): Promise<void>
 }
+
+export interface MeetingDetails { join_link: string | null; invite_note: string | null }
 
 export interface Clock {
   now(): Date
@@ -58,6 +63,8 @@ export interface GuestView {
   eventSlug: string; eventTitle: string; durationMin: number; meeting: string
   start: string; end: string; status: 'pending' | 'confirmed' | 'cancelled'
   meetUrl?: string
+  /** The host's own meeting link, for people who booked. */
+  joinUrl?: string
 }
 
 const MESSAGES: Record<string, string> = {
@@ -168,7 +175,7 @@ export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log
   ((input as Body | null)?.action === 'page' ? page(input, ...rest) : slots(input, ...rest))
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
-export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; invited: boolean }> {
+export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; invited: boolean }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -188,7 +195,11 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const ctx = schedulingContext(host, eventSlug)
   const byPhone = hostCalls(ctx.eventType.meeting)
   if (byPhone && !phone) fail('AVA-2005') // the host calls the guest, so a number is needed
-  const cal = await soft('connect', log, () => calendars.forHost(ctx.profile.id), null)
+  const [cal, details] = await Promise.all([
+    soft('connect', log, () => calendars.forHost(ctx.profile.id), null),
+    soft('details', log, async () => (await db.meetingDetails?.(ctx.eventType.id)) ?? null, null),
+  ])
+  const joinUrl = ctx.eventType.meeting === ONLINE_LINK ? details?.join_link ?? null : null
   const DAY_MS = 86_400_000
   const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []
   const check = recheck(ctx, start, now, busy)
@@ -214,7 +225,10 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   if (cal) {
     const created = await soft('create', log, () => cal.create({
       requestId: id, summary: `${ctx.eventType.title}: ${name}`, start, end: check.end, guestEmail: email, guestName: name, meet: wantsMeet(ctx.eventType.meeting),
+      ...(joinUrl ? { location: joinUrl } : {}),
       description: [
+        details?.invite_note ? fillNote(details.invite_note, { guest: name, host: ctx.profile.name, meeting: ctx.eventType.title }) : '',
+        joinUrl ? `Join: ${joinUrl}` : '',
         byPhone ? `${ctx.profile.name} will call ${name} ${ctx.eventType.meeting === WHATSAPP_CALL ? 'on WhatsApp, ' : 'on '}${phone}.` : '',
         notes ? `Notes from ${name}: ${notes}` : '', phone && !byPhone ? `Phone: ${phone}` : '',
         // The guest's private link (token after the '#'), so the invite email itself lets them move or cancel.
@@ -233,11 +247,11 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   if (sheet) {
     await soft('sheet', log, () => sheet.upsert({
       id, status: 'confirmed', start: start.toISOString(), end: check.end.toISOString(), timeZone: ctx.profile.timeZone, meeting: ctx.eventType.title,
-      guestName: name, guestEmail: email, guestPhone: phone ?? null, notes: notes || null, meetUrl, source: source ?? null,
+      guestName: name, guestEmail: email, guestPhone: phone ?? null, notes: notes || null, meetUrl: meetUrl ?? joinUrl, source: source ?? null,
       createdAt: now.toISOString(), updatedAt: now.toISOString(),
     }), undefined)
   }
-  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, invited }
+  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, joinUrl, invited }
 }
 
 /** POST manage { action: get | cancel | reschedule, id, token, start? } -> the guest's view of the booking. */
@@ -292,10 +306,11 @@ export async function manage(input: unknown, db: Db, clock: Clock, calendars: Ca
     }), undefined)
   }
 
+  const own = erow.meeting === ONLINE_LINK && row.status !== 'cancelled' ? await soft('details', log, async () => (await db.meetingDetails?.(erow.id)) ?? null, null) : null
   return {
     id, hostName: host.profile.name, hostHandle: host.profile.handle ?? '', hostTimeZone: host.profile.time_zone,
     hostPlace: host.profile.place ?? undefined, eventSlug: erow.slug, eventTitle: erow.title, durationMin: erow.duration_min,
     meeting: erow.meeting, start: row.start_utc, end: row.end_utc, status: row.status === 'failed' ? 'cancelled' : row.status,
-    meetUrl: row.meet_url ?? undefined,
+    meetUrl: row.meet_url ?? undefined, joinUrl: own?.join_link ?? undefined,
   }
 }

@@ -12,6 +12,7 @@ export const pages = {
   bookings: () => import('@/pages/host/Bookings'),
   meetings: () => import('@/pages/host/Meetings'),
   hours: () => import('@/pages/host/Hours'),
+  insights: () => import('@/pages/host/Insights'),
   profile: () => import('@/pages/host/Profile'),
   setup: () => import('@/pages/host/Setup'),
   database: () => import('@/pages/Database'),
@@ -43,6 +44,6 @@ export function preloadWhenIdle(names: PageName[]): () => void {
 export function nextPages(pathname: string, signedIn: boolean): PageName[] {
   if (pathname === '/' || pathname === '/login') return signedIn ? ['hostShell', 'dashboard'] : ['login', 'demo']
   if (pathname === '/setup') return ['hostShell', 'dashboard']
-  if (pathname === '/app' || pathname.startsWith('/app/')) return ['dashboard', 'bookings', 'meetings', 'hours', 'profile']
+  if (pathname === '/app' || pathname.startsWith('/app/')) return ['dashboard', 'bookings', 'meetings', 'hours', 'profile', 'insights']
   return []
 }

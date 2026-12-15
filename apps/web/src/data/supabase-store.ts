@@ -7,7 +7,7 @@
 //   network loss; a booking is never retried automatically (it could otherwise be made twice).
 // Docs: https://supabase.com/docs/reference/javascript/introduction
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AvasaraError, handleProblem, type HostAccount, type PublicHost } from '@core/model.ts'
+import { AvasaraError, handleProblem, ONLINE_LINK, type EventType, type HostAccount, type PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import type { CloudConfig } from './config'
 import { avaError, fail, MESSAGES } from './errors'
@@ -16,7 +16,7 @@ import {
   type EventTypeRow, type OverrideRow, type ProfileRow, type WeeklyRow,
 } from './rows'
 import { badDaysOff, badEventType, badHours, badProfile, badSetup, slugFor } from './rules'
-import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, ProfileInput, SetupInput } from './store'
+import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, PageViews, ProfileInput, SetupInput } from './store'
 
 const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,interval_min,buffer_before_min,buffer_after_min,min_notice_min,window_days,daily_cap,active,created_at'
 /** One request for the whole host account (embedded via the foreign keys to profiles). */
@@ -133,8 +133,31 @@ export class SupabaseStore implements DataStore {
 
   private async loadAccount(id: string): Promise<HostAccount | null> {
     const c = await this.client()
-    const row = await this.run(c.from('profiles').select(ACCOUNT_QUERY).eq('id', id).maybeSingle())
-    return row ? accountFromRow(row as unknown as AccountRow) : null
+    // The host's own links and invite words are kept apart from public meeting data; trouble there must not lock them out.
+    const [row, details] = await Promise.all([
+      this.run(c.from('profiles').select(ACCOUNT_QUERY).eq('id', id).maybeSingle()),
+      this.details(c).catch(() => []),
+    ])
+    if (!row) return null
+    const account = accountFromRow(row as unknown as AccountRow)
+    for (const d of details ?? []) {
+      const e = account.eventTypes.find((x) => x.id === d.event_type_id)
+      if (e) Object.assign(e, d.join_link ? { joinLink: d.join_link } : {}, d.invite_note ? { inviteNote: d.invite_note } : {})
+    }
+    return account
+  }
+
+  private details(c: SupabaseClient) {
+    return this.run(c.from('meeting_details').select('event_type_id,join_link,invite_note')) as Promise<{ event_type_id: string; join_link: string | null; invite_note: string | null }[]>
+  }
+
+  /** Saves the link and invite words, or clears them. Doesn't touch the table when there is nothing to change. */
+  private async saveDetails(eventTypeId: string, input: EventTypeInput, before?: EventType) {
+    const join_link = input.meeting === ONLINE_LINK ? input.joinLink!.trim() : null
+    const invite_note = input.inviteNote?.trim() || null
+    if (join_link === (before?.joinLink ?? null) && invite_note === (before?.inviteNote ?? null)) return
+    const t = (await this.client()).from('meeting_details')
+    await this.run(join_link || invite_note ? t.upsert({ event_type_id: eventTypeId, join_link, invite_note }, { onConflict: 'event_type_id' }) : t.delete().eq('event_type_id', eventTypeId))
   }
 
   private async account(id: string): Promise<HostAccount> {
@@ -173,15 +196,16 @@ export class SupabaseStore implements DataStore {
   }
 
   /** The server re-checks the time and saves it; never retried automatically (no double bookings). */
-  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string }): Promise<BookingReceipt> {
+  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string; source?: string }): Promise<BookingReceipt> {
     this.firstView = null // whatever happens next, show fresh times afterwards
     const { name, email, phone, notes } = input.guest
-    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; invited?: boolean }>('book', {
+    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; joinUrl?: string | null; invited?: boolean }>('book', {
       handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
       guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}) },
       ...(input.botToken ? { botToken: input.botToken } : {}),
+      ...(input.source ? { source: input.source } : {}),
     }, false)
-    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, invited: r.invited ?? !!r.meetUrl }
+    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, ...(r.joinUrl ? { joinUrl: r.joinUrl } : {}), invited: r.invited ?? !!r.meetUrl }
   }
 
   /** Guest manage link: a malformed id or token is answered locally, like a wrong one (AVA-3006). */
@@ -332,13 +356,20 @@ export class SupabaseStore implements DataStore {
     if (!input.active && !others.some((e) => e.active)) return fail('AVA-2006')
     const title = input.title.trim()
     const slug = existing?.slug ?? slugFor(title, others.map((e) => e.slug))
-    const { created_at: _c, ...row } = eventTypeToRow({ ...input, title, id: existing?.id ?? crypto.randomUUID(), hostId: id, slug })
+    const { created_at: _c, join_link: _j, invite_note: _n, ...row } = eventTypeToRow({ ...input, title, id: existing?.id ?? crypto.randomUUID(), hostId: id, slug })
     const c = await this.client()
     if (existing) {
       const { id: rowId, host_id: _h, ...changes } = row
+      await this.saveDetails(rowId, input, existing) // first: a link meeting must never go public without its link
       await this.run(c.from('event_types').update(changes).eq('id', rowId))
     } else {
       await this.run(c.from('event_types').insert(row))
+      try {
+        await this.saveDetails(row.id, input)
+      } catch (e) {
+        await c.from('event_types').delete().eq('id', row.id) // all or nothing
+        throw e
+      }
     }
     return this.account(id)
   }
@@ -377,9 +408,14 @@ export class SupabaseStore implements DataStore {
     const c = await this.client()
     // RLS returns only this host's bookings; the meeting details come in the same request.
     const rows = await this.run(c.from('bookings')
-      .select('id,guest_name,guest_email,guest_phone,notes,meet_url,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)')
+      .select('id,guest_name,guest_email,guest_phone,notes,meet_url,source,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)')
       .neq('status', 'failed').order('start_utc', { ascending: false }))
     return (rows as unknown as BookingJoin[]).map(hostBookingFromJoin)
+  }
+
+  async myPageViews(): Promise<PageViews[]> {
+    await this.requireUser()
+    return ((await this.run((await this.client()).rpc('my_page_views'))) ?? []) as PageViews[]
   }
 
   /** Through the server, so the Google Calendar event is removed too (and Google tells the guest). */
@@ -390,7 +426,7 @@ export class SupabaseStore implements DataStore {
 }
 
 interface BookingJoin {
-  id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; meet_url?: string | null
+  id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; meet_url?: string | null; source?: string | null
   start_utc: string; end_utc: string; status: HostBooking['status']; created_at: string
   event_types: { title: string; duration_min: number; meeting: string } | null
 }
@@ -399,5 +435,5 @@ interface BookingJoin {
 export const hostBookingFromJoin = (b: BookingJoin): HostBooking => ({
   id: b.id, eventTitle: b.event_types?.title ?? 'Meeting', durationMin: b.event_types?.duration_min ?? 0, meeting: b.event_types?.meeting ?? '',
   guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined, meetUrl: b.meet_url ?? undefined,
-  start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status, createdAt: new Date(b.created_at),
+  start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status, createdAt: new Date(b.created_at), source: b.source ?? undefined,
 })

@@ -22,7 +22,7 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 | `page_viewed` | Any route change | `path` (route pattern, e.g. `/u/:handle`) |
 | `cta_clicked` | Landing buttons | `cta`: `get_link` · `see_booking_page` · `how_it_works` |
 | `demo_booked` | Landing demo card booked | (none) |
-| `booking_page_opened` | Guest opens a booking page | `host_known`: boolean |
+| `booking_page_opened` | Guest opens a booking page | `host_known`: boolean · `src`: the link's `?src=` tag (`whatsapp`, `qr`, `bio`, `email`) |
 | `event_type_selected` | Guest picks a meeting | `duration_min` |
 | `time_picked` | Guest picks a time | `part`: Morning/Afternoon/Evening · `days_ahead` |
 | `details_started` | Guest presses Continue | (none) |
@@ -40,8 +40,9 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 Every event also carries: `ts` (ISO time), `session` (random id), `width` (`phone` < 640 ≤ `tablet` < 1024 ≤ `desktop`).
 
 ## Where events go
-- **Now:** a ring buffer of the last 500 events in this browser's `localStorage` (`avasara-events`); `#/stats` reads it. In development, each event is also printed to the console.
-- **After Supabase (Day 2+):** an `events` table (insert-only for the anon key, row-level security on, no reads from the browser). The sink in `analytics.ts` swaps; call sites stay the same.
+- **This browser:** the last 500 events in `localStorage` (`avasara-events`); `/stats` reads them. In development they are also printed to the console.
+- **Our server (cloud builds):** `lib/analytics-remote.ts` sends one batch when the page is left (`sendBeacon`) to the `track` function (`_shared/track-api.ts`), which checks names and properties again (`core/events.ts`, shared list), applies a per-address limit and saves through `add_events()`. Server time, host from the link name. Deleted after 13 months. A signed-in host's own visits to booking pages are not sent.
+- **Host's Insights page** (`/app/insights`, `lib/insights.ts`): visits from `my_page_views()` (counts only), everything else from the host's own bookings. Shows "Counting since" and no conversion rate until a full week is counted.
 
 ## What can go wrong
 | Risk | Guard |

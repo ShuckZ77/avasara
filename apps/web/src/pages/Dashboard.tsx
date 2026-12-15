@@ -11,6 +11,7 @@ import { toZoned } from '@core/tz.ts'
 import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
+import { tagged } from '@/lib/source'
 import { LoadError } from '@/components/layout/LoadError'
 import { CalendarCard } from '@/components/host/CalendarCard'
 import { ShareKit } from '@/components/host/ShareKit'
@@ -82,7 +83,7 @@ function LinkCard({ host }: { host: HostAccount }) {
   const url = linkFor(host.profile.handle)
   const local = getStore().kind === 'local'
   // WhatsApp click-to-chat with prefilled text: https://faq.whatsapp.com/5913398998672934
-  const wa = `https://wa.me/?text=${encodeURIComponent(`Book a time with me here: ${url}`)}`
+  const wa = `https://wa.me/?text=${encodeURIComponent(`Book a time with me here: ${tagged(url, 'whatsapp')}`)}`
 
   async function copy() {
     try {

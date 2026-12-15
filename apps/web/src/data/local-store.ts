@@ -1,7 +1,7 @@
 // Local mode: the whole data model in this browser (IndexedDB via Dexie; localStorage fallback).
 // Same contract as the Supabase adapter, including the server-style re-check before saving a booking.
 // Tables mirror supabase/migrations/0001_init.sql exactly (see rows.ts). Not shared between devices.
-import { handleProblem, type HostAccount, type PublicHost } from '@core/model.ts'
+import { handleProblem, ONLINE_LINK, type HostAccount, type PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from '@core/scheduling.ts'
 import { fail } from './errors'
@@ -11,7 +11,7 @@ import {
   availabilityFromRows, bookingFromRow, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, weeklyToRows,
   type BookingRow, type Tables,
 } from './rows'
-import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, ProfileInput, SetupInput } from './store'
+import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, PageViews, ProfileInput, SetupInput } from './store'
 import { SEED_HOST_ID, seedBusy, seedPriya } from './seed'
 import { PRIYA } from '@/lib/sample-host'
 
@@ -130,7 +130,7 @@ export class LocalStore implements DataStore {
     const t = await this.tables()
     const prow = t.profiles.find((p) => p.handle === handle.toLowerCase())
     if (!prow) return null
-    return { profile: profileFromRow(prow), eventTypes: t.event_types.filter((e) => e.host_id === prow.id && e.active).map(eventTypeFromRow) }
+    return { profile: profileFromRow(prow), eventTypes: t.event_types.filter((e) => e.host_id === prow.id && e.active).map((e) => eventTypeFromRow({ ...e, join_link: null, invite_note: null })) }
   }
 
   async getFreeSlots(q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]> {
@@ -138,7 +138,7 @@ export class LocalStore implements DataStore {
     return freeStarts(ctx, q.from, q.to, this.now(), busyFor(q.from, q.to))
   }
 
-  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails }): Promise<BookingReceipt> {
+  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; source?: string }): Promise<BookingReceipt> {
     await this.init()
     const token = random()
     const tokenHash = await sha256(token)
@@ -152,10 +152,11 @@ export class LocalStore implements DataStore {
         id: uuid(), host_id: ctx.profile.id, event_type_id: ctx.eventType.id,
         guest_name: input.guest.name.trim(), guest_email: input.guest.email.trim(), guest_phone: input.guest.phone?.trim() || null,
         notes: input.guest.notes?.trim() || null, start_utc: input.start.toISOString(), end_utc: check.end.toISOString(),
-        status: 'confirmed', source: null, google_event_id: null, manage_token_hash: tokenHash, created_at: this.now().toISOString(),
+        status: 'confirmed', source: input.source ?? null, google_event_id: null, manage_token_hash: tokenHash, created_at: this.now().toISOString(),
       }
       t.bookings.push(row)
-      return { id: row.id, start: input.start, end: check.end, cancelToken: token }
+      const joinUrl = ctx.eventType.meeting === ONLINE_LINK ? ctx.eventType.joinLink : undefined
+      return { id: row.id, start: input.start, end: check.end, cancelToken: token, ...(joinUrl ? { joinUrl } : {}) }
     })
   }
 
@@ -263,6 +264,7 @@ export class LocalStore implements DataStore {
       if (!input.active && !others.some((e) => e.active)) return fail('AVA-2006')
       const slug = existing?.slug ?? slugFor(title, others.map((e) => e.slug))
       const row = eventTypeToRow({ ...input, title, id: existing?.id ?? uuid(), hostId: id, slug }, existing?.created_at)
+      Object.assign(row, { join_link: input.meeting === ONLINE_LINK ? input.joinLink!.trim() : null, invite_note: input.inviteNote?.trim() || null })
       t.event_types = [...t.event_types.filter((e) => e.id !== row.id), row]
     })
   }
@@ -306,11 +308,14 @@ export class LocalStore implements DataStore {
         return {
           id: b.id, eventTitle: e?.title ?? 'Meeting', durationMin: e?.duration_min ?? 0, meeting: e?.meeting ?? '',
           guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined,
-          start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at),
+          start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at), source: b.source ?? undefined,
         }
       })
       .sort((a, b) => b.start.getTime() - a.start.getTime())
   }
+
+  /** Visits are counted by the server; a browser on its own has none. */
+  async myPageViews(): Promise<PageViews[]> { return [] }
 
   async cancelBooking(bookingId: string): Promise<void> {
     await this.mutate((t, id) => {
@@ -335,6 +340,7 @@ export class LocalStore implements DataStore {
       id: b.id, hostName: p.name, hostHandle: p.handle ?? '', hostTimeZone: p.time_zone, hostPlace: p.place ?? undefined,
       eventSlug: e.slug, eventTitle: e.title, durationMin: e.duration_min, meeting: e.meeting,
       start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status === 'failed' ? 'cancelled' : b.status,
+      ...(e.meeting === ONLINE_LINK && e.join_link && b.status !== 'cancelled' ? { joinUrl: e.join_link } : {}),
     }
   }
 

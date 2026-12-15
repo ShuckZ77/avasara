@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -76,8 +76,35 @@ describe.each([
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     )
-    expect(r.rows.map((x) => x.relname)).toEqual(['availability_overrides', 'availability_weekly', 'bookings', 'event_types', 'events', 'google_tokens', 'profiles', 'rate_limits'])
+    expect(r.rows.map((x) => x.relname)).toEqual(['availability_overrides', 'availability_weekly', 'bookings', 'event_types', 'events', 'google_tokens', 'meeting_details', 'profiles', 'rate_limits'])
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true)
+  })
+
+  it('meeting links: only their host reads or writes them, guests never; https only', async () => {
+    const mine = '10000000-0000-0000-0000-000000000001', theirs = '10000000-0000-0000-0000-000000000002'
+    const save = (uid: string, id: string, link: string) => as('authenticated', uid, 'insert into public.meeting_details (event_type_id, join_link) values ($1, $2)', [id, link])
+    await save(A, mine, 'https://zoom.us/j/1')
+    await expect(save(A, theirs, 'https://zoom.us/j/2')).rejects.toThrow(/foreign key/)
+    await expect(as('authenticated', A, `insert into public.meeting_details (event_type_id, host_id) values ('${theirs}', '${B}')`)).rejects.toThrow(/row-level security/)
+    await expect(save(B, theirs, 'http://zoom.us')).rejects.toThrow(/check/)
+    await expect(save(B, theirs, 'javascript:alert(1)')).rejects.toThrow(/check/)
+    expect((await as('authenticated', A, 'select * from public.meeting_details')).rows).toHaveLength(1)
+    expect((await as('authenticated', B, 'select * from public.meeting_details')).rows).toHaveLength(0)
+    await expect(as('anon', null, 'select * from public.meeting_details')).rejects.toThrow(/permission denied/)
+    expect((await as('service_role', null, 'select join_link from public.meeting_details')).rows).toEqual([{ join_link: 'https://zoom.us/j/1' }])
+  })
+
+  it('visits: the server saves events, a host sees only their own totals per visit, and old events go', async () => {
+    const add = (session: string, events: object[]) => as('service_role', null, 'select public.add_events($1, $2, $3)', [session, 'phone', JSON.stringify(events)])
+    const open = (handle: string, src?: string) => ({ name: 'booking_page_opened', props: { host_known: true, ...(src ? { src } : {}) }, handle })
+    await db.exec(`insert into public.events (name, session, ts) values ('demo_booked', 'old1', now() - interval '2 years')`)
+    await add('aaaa1111', [open('anita', 'whatsapp'), open('anita', 'whatsapp'), { name: 'page_viewed', props: {}, handle: 'anita' }])
+    await add('bbbb2222', [open('anita', 'whatsapp'), open('priya'), open('nobody-here')])
+    expect((await as('authenticated', A, 'select src, views from public.my_page_views()')).rows).toEqual([{ src: 'whatsapp', views: 2 }])
+    expect((await as('authenticated', B, 'select src, views from public.my_page_views()')).rows).toEqual([{ src: '', views: 1 }])
+    expect((await db.query(`select 1 from public.events where session = 'old1'`)).rows).toHaveLength(0)
+    for (const role of ['anon', 'authenticated'] as const) await expect(as(role, A, `select public.add_events('x', 'phone', '[]')`)).rejects.toThrow(/permission denied/)
+    await expect(as('anon', null, 'select * from public.my_page_views()')).rejects.toThrow(/permission denied/)
   })
 
   it('limits: counts per key, names the limit reached, starts again after the window, clears old counters', async () => {

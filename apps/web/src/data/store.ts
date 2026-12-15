@@ -20,6 +20,8 @@ export interface BookingReceipt {
   cancelToken: string
   /** Set when the host's Google Calendar created the event (Google also emails the guest the invite). */
   meetUrl?: string
+  /** The host's own meeting link (Zoom, Teams...). */
+  joinUrl?: string
   /** Google is emailing the guest a calendar invite. */
   invited?: boolean
 }
@@ -39,7 +41,7 @@ export interface DataStore {
   /** Free start times in [from, to) for one meeting type. Guests never see bookings themselves. */
   getFreeSlots(q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]>
   /** Re-checks the time on the "server" side; throws AvasaraError AVA-3001/3005 if it is no longer bookable. */
-  createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string }): Promise<BookingReceipt>
+  createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string; source?: string }): Promise<BookingReceipt>
 
   // ---- Host side (signed in) ----
   /** The signed-in host, or null. */
@@ -68,6 +70,8 @@ export interface DataStore {
   listMyBookings(): Promise<HostBooking[]>
   /** Host cancels a booking (status -> cancelled; the time becomes free again). */
   cancelBooking(id: string): Promise<void>
+  /** Visits to the host's page for 8 weeks: counts per day and source. */
+  myPageViews(): Promise<PageViews[]>
 
   // ---- Guest "Manage booking" (no account; the secret token from the confirmation link) ----
   /** The guest's booking, if the token matches (AVA-3006 otherwise). */
@@ -76,6 +80,9 @@ export interface DataStore {
   /** Moves the booking to a new free start (re-checked like a new booking). */
   guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking>
 }
+
+/** `day`: the host's local date. `src`: the link's ?src= tag, or ''. */
+export interface PageViews { day: string; src: string; views: number }
 
 export interface GuestBooking {
   id: string
@@ -90,6 +97,8 @@ export interface GuestBooking {
   start: Date
   end: Date
   status: 'pending' | 'confirmed' | 'cancelled'
+  meetUrl?: string
+  joinUrl?: string
 }
 
 export interface HostBooking {
@@ -106,6 +115,8 @@ export interface HostBooking {
   end: Date
   status: 'pending' | 'confirmed' | 'cancelled'
   createdAt: Date
+  /** The link's ?src= tag, e.g. whatsapp. */
+  source?: string
 }
 
 export interface ProfileInput { name: string; headline?: string; place?: string; timeZone: string; handle: string }

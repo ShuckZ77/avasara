@@ -1,4 +1,5 @@
 // Product analytics: own, privacy-first, no cookies, no personal data. Tracking plan: docs/modules/analytics.md
+import { ALLOWED_EVENTS } from '@core/events.ts'
 import type { DayPart } from '@/lib/format'
 
 /** Every event and the only properties it may carry. Never add names, emails, phones, notes or exact times. */
@@ -6,7 +7,7 @@ export interface EventMap {
   page_viewed: { path: string }
   cta_clicked: { cta: 'get_link' | 'see_booking_page' | 'how_it_works' }
   demo_booked: Record<string, never>
-  booking_page_opened: { host_known: boolean }
+  booking_page_opened: { host_known: boolean; src?: string }
   event_type_selected: { duration_min: number }
   time_picked: { part: DayPart; days_ahead: number }
   details_started: Record<string, never>
@@ -23,26 +24,9 @@ export interface EventMap {
 }
 export type EventName = keyof EventMap
 
-/** Allowed property keys per event (runtime guard against accidental personal data). */
-const ALLOWED: { [E in EventName]: (keyof EventMap[E])[] } = {
-  page_viewed: ['path'],
-  cta_clicked: ['cta'],
-  demo_booked: [],
-  booking_page_opened: ['host_known'],
-  event_type_selected: ['duration_min'],
-  time_picked: ['part', 'days_ahead'],
-  details_started: [],
-  details_invalid: ['fields'],
-  booking_completed: ['duration_min', 'days_ahead', 'tz_differs'],
-  timezone_changed: [],
-  part_of_day_switched: ['part'],
-  theme_changed: ['theme'],
-  host_signed_in: ['new_host'],
-  setup_completed: ['days_per_week', 'duration_min'],
-  link_shared: ['via'],
-  guest_rescheduled: ['days_moved'],
-  guest_cancelled: [],
-}
+/** Fails the type check if an event is added here but not to the shared allow-list, or the other way round. */
+const sameEvents: Record<EventName, readonly string[]> = ALLOWED_EVENTS
+void sameEvents
 
 export interface TrackedEvent {
   name: EventName
@@ -55,10 +39,10 @@ export interface TrackedEvent {
 export const STORAGE_KEY = 'avasara-events'
 const MAX_EVENTS = 500
 
-/** Where events go. Now: this browser. After Supabase: an insert-only `events` table (same call sites). */
+/** Where events go: this browser (the /stats page) and, in cloud builds, our own `track` function (analytics-remote.ts). */
 export type Sink = (e: TrackedEvent) => void
 
-const localSink: Sink = (e) => {
+export const localSink: Sink = (e) => {
   try {
     const list = readEvents()
     list.push(e)
@@ -99,7 +83,7 @@ export function track<E extends EventName>(name: E, ...args: Args<E>): void {
   if (optedOut()) return
   const raw = (args[0] ?? {}) as Record<string, unknown>
   const props: Record<string, unknown> = {}
-  for (const k of ALLOWED[name] as string[]) if (k in raw) props[k] = raw[k]
+  for (const k of ALLOWED_EVENTS[name] as readonly string[]) if (k in raw) props[k] = raw[k]
   const event: TrackedEvent = { name, props, ts: new Date().toISOString(), session: sessionId(), width: widthBucket() }
   if (import.meta.env.DEV) console.debug('[track]', name, props)
   for (const s of sinks) s(event)

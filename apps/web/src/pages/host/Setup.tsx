@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { HostAccount } from '@core/model.ts'
 import { ArrowLeft, ArrowRight, Check, Globe, Loader2 } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { AvasaraError, handleProblem, MEETING_PLACES } from '@core/model.ts'
+import { AvasaraError, handleProblem, MEETING_PLACES, ONLINE_LINK } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,7 +22,7 @@ const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').
 
 const STEPS = ['Your link', 'Your hours', 'First meeting'] as const
 const DURATIONS = [15, 30, 45, 60, 90]
-const MEETINGS = MEETING_PLACES
+const MEETINGS = MEETING_PLACES.filter((m) => m !== ONLINE_LINK) // needs a link: added later, on the Meetings page
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30)
 
