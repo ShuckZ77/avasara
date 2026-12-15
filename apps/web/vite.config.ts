@@ -84,9 +84,10 @@ function csp(): Plugin {
         '/embed/*',
         '  ! X-Frame-Options',
         '  ! Content-Security-Policy',
+        '  X-Robots-Tag: noindex', // in the same block: a second '/embed/*' rule would replace this one
         // Personal and signed-in pages stay out of search results.
         // https://developers.google.com/search/docs/crawling-indexing/block-indexing
-        ...['/u/*', '/embed/*', '/b/*', '/demo/b/*', '/app', '/app/*', '/setup', '/login', '/stats'].flatMap((p) => [p, '  X-Robots-Tag: noindex']),
+        ...['/u/*', '/b/*', '/demo/b/*', '/app', '/app/*', '/setup', '/login', '/stats'].flatMap((p) => [p, '  X-Robots-Tag: noindex']),
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
         '',
