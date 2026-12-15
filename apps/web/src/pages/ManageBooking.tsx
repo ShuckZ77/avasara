@@ -11,7 +11,7 @@ import { SlotPicker } from '@/components/booking/SlotPicker'
 import { LogoMark } from '@/components/brand/Logo'
 import type { GuestBooking } from '@/data/store'
 import { track } from '@/lib/analytics'
-import { detectTimeZone, noonOf, timeFormatter, zoneLongName } from '@/lib/format'
+import { detectTimeZone, noonOf, timeFormatter, weeksToShow, zoneLongName } from '@/lib/format'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { guestPaths, useGuestStore } from '@/data/guest-store'
@@ -196,7 +196,7 @@ function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking;
     <div className="mt-5 rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <div className="mb-3 flex justify-end gap-1">
         <Tip text="Previous week"><Button variant="outline" size="icon" aria-label="Previous week" disabled={week === 0} onClick={() => { setWeek(week - 1); setDayIdx(null); setPick(null) }}><ChevronLeft className="size-4" /></Button></Tip>
-        <Tip text="Next week"><Button variant="outline" size="icon" aria-label="Next week" disabled={week >= 7} onClick={() => { setWeek(week + 1); setDayIdx(null); setPick(null) }}><ChevronRight className="size-4" /></Button></Tip>
+        <Tip text="Next week"><Button variant="outline" size="icon" aria-label="Next week" disabled={week >= weeksToShow(90) - 1} onClick={() => { setWeek(week + 1); setDayIdx(null); setPick(null) }}><ChevronRight className="size-4" /></Button></Tip>
       </div>
       {error && <p role="alert" className="mb-3 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2 text-[14px] text-danger">{error}</p>}
       {loadError ? (

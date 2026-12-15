@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { toZoned } from '@core/tz.ts'
 import { BookingItem } from '@/components/host/BookingItem'
 import { LoadError } from '@/components/layout/LoadError'
@@ -64,6 +65,7 @@ export function Bookings() {
   return (
     <div className="enter">
       <h1 className="text-3xl">Bookings</h1>
+      <p className="mt-1 text-[14.5px] text-muted-foreground">People who booked you. To change what they can choose, go to <Link to="/app/meetings">Meetings</Link>.</p>
       {question}
       <div role="tablist" aria-label="Bookings" className="mt-4 flex gap-1.5">
         {(['upcoming', 'past', 'cancelled'] as Tab[]).map((t) => (

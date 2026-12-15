@@ -1,5 +1,6 @@
 // Host actions that also touch Google: cancelling a booking removes its calendar event, and Google tells the guest.
 // Called with the host's own Supabase session token; the booking must belong to that host.
+import { NOTE_MAX } from './core/limits.ts'
 import { AvasaraError } from './core/model.ts'
 import type { BookingRecord, Calendars, Sheets } from './booking-api.ts'
 
@@ -16,8 +17,6 @@ export interface HostDeps {
 
 const fail = (code: string, message: string): never => { throw new AvasaraError(code, message) }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-
-export const NOTE_MAX = 2000
 
 /** POST host-actions { action: 'cancel', id } | { action: 'note', id, note } */
 export async function hostActions(input: unknown, authHeader: string | null, deps: HostDeps): Promise<{ ok: true }> {

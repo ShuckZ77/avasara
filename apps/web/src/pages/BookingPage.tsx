@@ -13,7 +13,7 @@ const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').
 import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { googleCalendarUrl, icsFile, type CalendarEvent } from '@/lib/ics'
-import { detectTimeZone, noonOf, timeFormatter, zoneCity, zoneLongName } from '@/lib/format'
+import { detectTimeZone, noonOf, timeFormatter, weeksToShow, zoneCity, zoneLongName } from '@/lib/format'
 import type { BookingReceipt } from '@/data/store'
 import { manageLinkFor } from '@/lib/links'
 import { guestPaths, useGuestStore } from '@/data/guest-store'
@@ -29,7 +29,6 @@ import { currentSource } from '@/lib/source'
 import { botCheckKey, useBotCheck } from '@/lib/turnstile'
 
 const WEEK = 7
-const MAX_WEEKS = 8
 const TZ_KEY = 'avasara-guest-tz'
 
 type Step = 'type' | 'time' | 'details' | 'booking' | 'done'
@@ -395,7 +394,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 <div className="flex items-center gap-1">
                   <span className="mr-1 hidden text-[13.5px] text-muted-foreground sm:inline">{fmtMonth.format(noonOf(weekStart, tz))}</span>
                   <Tip text="Previous week"><Button variant="outline" size="icon" aria-label="Previous week" disabled={week === 0} onClick={() => changeWeek(-1)}><ChevronLeft className="size-4" /></Button></Tip>
-                  <Tip text="Next week"><Button variant="outline" size="icon" aria-label="Next week" disabled={week >= MAX_WEEKS - 1} onClick={() => changeWeek(1)}><ChevronRight className="size-4" /></Button></Tip>
+                  <Tip text="Next week"><Button variant="outline" size="icon" aria-label="Next week" disabled={week >= weeksToShow(event.windowDays) - 1} onClick={() => changeWeek(1)}><ChevronRight className="size-4" /></Button></Tip>
                 </div>
               </div>
 

@@ -95,6 +95,14 @@ describe.each([
     expect((await as('service_role', null, 'select join_link from public.meeting_details')).rows).toEqual([{ join_link: 'https://zoom.us/j/1' }])
   })
 
+  it('the owner\'s numbers (docs/owner-numbers.sql) run on the real schema and only read', async () => {
+    const sql = readFileSync(join(__dirname, '../../docs/owner-numbers.sql'), 'utf8')
+    expect(sql).not.toMatch(/\b(insert|update|delete|drop|alter|create|grant)\b/i)
+    const r = await db.query<Record<string, unknown>>(sql)
+    expect(r.rows).toHaveLength(12)
+    expect(Number(r.rows[0].new_hosts)).toBe(2)
+  })
+
   it('private notes: only their host reads them, only the server writes them, gone with the booking', async () => {
     const id = (await book(A, '10000000-0000-0000-0000-000000000001', '2028-01-04T04:30:00Z', '2028-01-04T05:00:00Z'), (await db.query<{ id: string }>(`select id from public.bookings where start_utc = '2028-01-04T04:30:00Z'`)).rows[0].id)
     await as('service_role', null, 'insert into public.booking_notes (booking_id, host_id, body) values ($1, $2, $3)', [id, A, 'Bring the report'])

@@ -15,7 +15,7 @@ export function Connect() {
   const code = embedCode(window.location.origin, host.profile.handle)[kind]
   return (
     <div className="enter">
-      <Link to="/app" className="tap inline-flex items-center gap-1 text-[13.5px]"><ArrowLeft className="size-4" aria-hidden="true" />Home</Link>
+      <Link to="/app" className="tap inline-flex items-center gap-1 text-[13.5px]"><ArrowLeft className="size-4" aria-hidden="true" />My link</Link>
       <h1 className="mt-2 text-3xl">Website and API</h1>
       <p className="mt-1 text-[14.5px] text-muted-foreground">Let people book you without leaving your website, or connect your own programs.</p>
 

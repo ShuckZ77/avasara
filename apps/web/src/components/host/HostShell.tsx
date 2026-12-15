@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { CalendarDays, ChartColumn, Clock, Home, LogOut, UserRound, Video } from 'lucide-react'
+import { CalendarDays, ChartColumn, Clock, Link2, LogOut, UserRound, Video } from 'lucide-react'
 import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { SiteHeader } from '@/components/layout/SiteHeader'
@@ -12,7 +12,7 @@ import { Tip } from '@/components/ui/tip'
 import { PageLoading } from '@/components/layout/PageLoading'
 
 const NAV = [
-  { to: '/app', label: 'Home', Icon: Home, end: true },
+  { to: '/app', label: 'My link', Icon: Link2, end: true },
   { to: '/app/bookings', label: 'Bookings', Icon: CalendarDays },
   { to: '/app/meetings', label: 'Meetings', Icon: Video },
   { to: '/app/hours', label: 'Hours', Icon: Clock },

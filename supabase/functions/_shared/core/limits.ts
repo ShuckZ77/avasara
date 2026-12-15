@@ -21,6 +21,9 @@ export type LimitKind = keyof typeof LIMITS
 /** Meeting types per host (SQL: enforce_row_cap in 0004). */
 export const MAX_MEETING_TYPES = 50
 
+/** Longest private note: about 150 words plus a few links. The database allows up to 2000, so this can grow without SQL. */
+export const NOTE_MAX = 1000
+
 /** What a person reads when they reach a limit: what happened, how long to wait, what they can do instead. */
 export function limitMessage(kind: LimitKind, seconds: number): string {
   const wait = seconds >= DAY ? 'Try again tomorrow' : seconds >= HOUR ? 'Try again in about an hour' : seconds > MIN ? 'Try again in about 10 minutes' : 'Try again in a minute'

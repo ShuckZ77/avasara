@@ -123,7 +123,7 @@ function LinkCard({ host }: { host: HostAccount }) {
         </Button>
         <Tip text="See your page the way guests do"><Button variant="outline" asChild>
           <Link to={`/u/${host.profile.handle}`} onClick={() => track('link_shared', { via: 'open' })} className="text-ink no-underline">
-            <ExternalLink className="size-4" aria-hidden="true" />Open
+            <ExternalLink className="size-4" aria-hidden="true" />See my page
           </Link>
         </Button></Tip>
       </div>

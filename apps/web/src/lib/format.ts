@@ -19,6 +19,9 @@ export function zoneLongName(tz: string, at: Date = new Date()): string {
   }
 }
 
+/** How many weeks a guest may page through: enough to reach the last bookable day ("How far ahead"), and no empty ones. */
+export const weeksToShow = (windowDays = 60) => Math.floor(windowDays / 7) + 1
+
 /** "Kolkata", "New York", "Port of Spain" */
 export function zoneCity(tz: string): string {
   const city = tz.split('/').pop()!.replace(/_/g, ' ')

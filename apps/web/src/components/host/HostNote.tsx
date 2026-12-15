@@ -3,7 +3,9 @@ import { NotebookPen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tip'
 import { messageOf } from '@/data/errors'
-import { getStore, NOTE_MAX, type HostBooking } from '@/data/store'
+import { NOTE_MAX } from '@core/limits.ts'
+import { getStore, type HostBooking } from '@/data/store'
+import { cn } from '@/lib/utils'
 
 /** Text with its https links clickable. Nothing else is interpreted. */
 export function WithLinks({ text }: { text: string }) {
@@ -33,6 +35,7 @@ export function HostNote({ b, lastTime }: { b: HostBooking; lastTime?: { day: st
       setError(`${messageOf(e)} Your text is still here.`)
     }
   }
+  const left = NOTE_MAX - (draft?.length ?? 0)
   const edit = () => { setDraft(note); setError(''); requestAnimationFrame(() => box.current?.querySelector('textarea')?.focus()) }
 
   return (
@@ -49,12 +52,13 @@ export function HostNote({ b, lastTime }: { b: HostBooking; lastTime?: { day: st
           <p className="text-[13px] text-muted-foreground">Only you see this. Paste links to files too. Please don’t keep medical records here.</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" variant="action" disabled={state === 'saving' || draft.trim() === note}>{state === 'saving' ? 'Saving…' : 'Save note'}</Button>
-            <Button type="button" variant="ghost" onClick={() => { setDraft(null); setError('') }}>Cancel</Button>
+            <Button type="button" variant="ghost" onClick={() => { setDraft(null); setError('') }}>Don’t save</Button>
+            <span className={cn('tabular ml-auto text-[13px]', left <= 50 ? 'font-medium text-danger' : 'text-muted-foreground')}>{left} left</span>
           </div>
         </form>
       ) : note ? (
         <div className="rounded-lg bg-action-tint/60 px-3 py-2">
-          <p className="break-words whitespace-pre-line"><WithLinks text={note} /></p>
+          <p className="break-words whitespace-pre-line"><span className="text-muted-foreground">Your private note: </span><WithLinks text={note} /></p>
           <button type="button" onClick={edit} aria-label={`Edit note for ${b.guestName}`} className="tap mt-1 text-[13px] font-medium text-accent-ink">Edit note</button>
         </div>
       ) : (

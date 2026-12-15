@@ -122,8 +122,6 @@ export interface HostBooking {
   /** Private: only the host sees it. */
   hostNote?: string
 }
-/** Longest private note (also in the database and host-api.ts). */
-export const NOTE_MAX = 2000
 
 export interface ProfileInput { name: string; headline?: string; place?: string; timeZone: string; handle: string }
 export type EventTypeInput = Omit<EventType, 'id' | 'hostId' | 'slug'> & { id?: string; slug?: string }

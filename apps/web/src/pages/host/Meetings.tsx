@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronDown, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { AvasaraError, GOOGLE_MEET, hostCalls, MEETING_PLACES as MEETINGS, ONLINE_LINK, WHATSAPP_CALL, type EventType } from '@core/model.ts'
 import { fillNote, goodJoinLink, INVITE_NOTE_MAX } from '@core/invite.ts'
@@ -59,10 +60,10 @@ export function Meetings() {
   return (
     <div className="enter">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl">Meetings</h1>
+        <h1 className="text-3xl">Meetings you offer</h1>
         {!editing && <Button variant="action" onClick={() => { setEditing(blank()); setStatus({ kind: 'idle' }) }}><Plus className="size-4" aria-hidden="true" />New meeting type</Button>}
       </div>
-      <p className="mt-1 text-[14.5px] text-muted-foreground">What people can book with you. Pause one to hide it from your page for a while.</p>
+      <p className="mt-1 text-[14.5px] text-muted-foreground">The choices on your booking page. The people who booked are under <Link to="/app/bookings">Bookings</Link>.</p>
 
       {editing && (
         <Editor
@@ -216,7 +217,7 @@ function Editor({ value, hostName, onSave, onCancel, saving }: { value: EventTyp
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="action" disabled={saving || !v.title.trim() || badLink}>{v.id ? 'Save changes' : 'Add meeting type'}</Button>
-        <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>Don’t save</Button>
       </div>
     </form>
   )

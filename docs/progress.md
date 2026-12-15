@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task (15 Dec): private notes on bookings (with "Last time" for returning guests), sheet written in the background with retries + "Update now" + host_notes column, own meeting link no longer lost from the sheet on move/cancel, website card on Home, button sheen
-- State: 300 unit, 26 + 14 e2e, phone tour green; migrations 0001-0010 applied, **0011 waiting for the owner**: until then saving a note shows an error; everything else works
-- Next: owner runs 0011, presses "Update now" on the sheet once, makes one real booking; Branding retry 16 Dec; Calendar video. Then AI step 1 (assistants find times, guest confirms by link), see plans/platform-scope.md section 7 (PM repo)
+- Last task (15 Dec): clear words ("My link", "Meetings you offer", one meaning for Cancel), private note limit 1,000 with counter, guests can reach the last bookable day, owner-numbers.sql, product audit
+- State: 304 unit, 26 + 14 e2e, phone tour green; migrations 0001-0011 applied; tagged v0.9.0
+- Next: owner makes one real booking; Branding retry 16 Dec; Calendar video. Then, from plans/product-audit-2026-12-15.md (PM repo): two time ranges a day, changes made inside Google, AI step 1
 - Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
 - Agent used: Claude Code (Opus 5.5), 2026-12-15
 

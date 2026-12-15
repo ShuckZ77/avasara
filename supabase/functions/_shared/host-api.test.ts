@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BookingRecord } from './booking-api.ts'
+import { NOTE_MAX } from './core/limits.ts'
 import { hostActions, type HostDeps } from './host-api.ts'
 
 const ID = '11111111-2222-4333-8444-555555555555'
@@ -33,11 +34,11 @@ describe('host cancels a booking', () => {
     expect(await hostActions({ action: 'cancel', id: ID }, 'Bearer good', deps)).toEqual({ ok: true })
     expect(calls).toEqual([])
   })
-  it('private note: saved and copied to the sheet, also on a cancelled booking; only for the host\'s own, up to 2000 characters', async () => {
+  it('private note: saved and copied to the sheet, also on a cancelled booking; only for the host\'s own, up to the limit', async () => {
     const { deps, calls } = setup({ status: 'cancelled' })
     await hostActions({ action: 'note', id: ID, note: ' Bring the report ' }, 'Bearer good', deps)
     expect(calls).toEqual([`note host-1 ${ID} Bring the report`, 'sheet note Bring the report'])
-    expect(await code(hostActions({ action: 'note', id: ID, note: 'x'.repeat(2001) }, 'Bearer good', deps))).toBe('AVA-2005')
+    expect(await code(hostActions({ action: 'note', id: ID, note: 'x'.repeat(NOTE_MAX + 1) }, 'Bearer good', deps))).toBe('AVA-2005')
     expect(await code(hostActions({ action: 'note', id: ID }, 'Bearer good', deps))).toBe('AVA-2005')
     expect(await code(hostActions({ action: 'note', id: ID, note: 'x' }, 'Bearer good', setup({ host_id: 'someone-else' }).deps))).toBe('AVA-2007')
   })

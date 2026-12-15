@@ -401,7 +401,7 @@
       "key": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Make a key on your dashboard: Home, then Put it on your website."
+        "description": "Make a key in your dashboard: My link, then Put it on your website."
       }
     },
     "responses": {

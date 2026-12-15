@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, Gauge } from 'lucide-react'
-import { LIMITS, MAX_MEETING_TYPES } from '@core/limits.ts'
+import { LIMITS, MAX_MEETING_TYPES, NOTE_MAX } from '@core/limits.ts'
 import type { HostBooking } from '@/data/store'
 import { HOST_DAY, roomLine } from '@/lib/room'
 import { cn } from '@/lib/utils'
@@ -27,6 +27,7 @@ export function RoomCard({ bookings, meetingTypes }: { bookings: HostBooking[] |
         <ul className="enter mt-2 grid list-disc gap-1.5 pl-5 text-[14px]">
           <li>One guest can book {PER_HOUR} times an hour and {PER_DAY} a day. That stops pranks, not regulars.</li>
           <li>A booking can be moved {MOVES} times a day. Cancelling always works.</li>
+          <li>A private note on a booking holds {NOTE_MAX.toLocaleString('en')} characters, about 150 words.</li>
           <li>Reminders don’t send themselves yet. Use Remind on any upcoming booking.</li>
           <li>Google sends the invites, so guests get an email only while Google Calendar is connected.</li>
         </ul>

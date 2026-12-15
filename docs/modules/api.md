@@ -5,7 +5,7 @@ User guide: `/developers` (page `apps/web/src/pages/Developers.tsx`). Machine-re
 ## How it works
 - **Embed:** `apps/web/public/embed.js` puts `/embed/<name>` (`pages/Embed.tsx`) in an iframe, inline or in a pop-up. The page tells the website around it only its height and, after a booking, the meeting and time.
 - **API:** function `api` -> `_shared/public-api.ts`. The host's key is hashed and looked up by `use_api_key()`; every answer is limited to that host. Bookings go through `book()` and `changeBooking()`, the same code as the booking page.
-- **Keys:** made on Home -> Put it on your website (`ApiKeys.tsx`) by `create_api_key()` (migration 0010): shown once, only the SHA-256 is stored, at most 5, read-only or full access, removable at once.
+- **Keys:** made in the dashboard: My link -> Put it on your website (`ApiKeys.tsx`) by `create_api_key()` (migration 0010): shown once, only the SHA-256 is stored, at most 5, read-only or full access, removable at once.
 
 ## What can go wrong
 | Risk | Guard |

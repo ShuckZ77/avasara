@@ -37,7 +37,7 @@ test('a host signs in, sets up their link, and a guest can book it', async ({ pa
   await expect(page.getByText('Maths tuition')).toBeVisible()
 
   // The link works: a guest books it.
-  await page.getByRole('link', { name: 'Open' }).click()
+  await page.getByRole('link', { name: 'See my page' }).click()
   await expect(page.getByText('Anita Rao')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Pick a time' })).toBeVisible() // one meeting type: straight to times
   await page.getByRole('group', { name: /times$/ }).getByRole('button').first().click()
