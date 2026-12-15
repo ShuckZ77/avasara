@@ -14,6 +14,7 @@ import { linkFor } from '@/lib/links'
 import { tagged } from '@/lib/source'
 import { LoadError } from '@/components/layout/LoadError'
 import { CalendarCard } from '@/components/host/CalendarCard'
+import { RoomCard } from '@/components/host/RoomCard'
 import { ShareKit } from '@/components/host/ShareKit'
 import { EMPTY_UPCOMING, useFunLine } from '@/lib/fun'
 
@@ -27,6 +28,7 @@ const fmt = (t: string) => {
 export function Dashboard() {
   const { host } = useHostArea()
   const location = useLocation()
+  const bookings = useMyBookings()
   const welcome = (location.state as { welcome?: boolean } | null)?.welcome
 
   return (
@@ -73,7 +75,8 @@ export function Dashboard() {
           </section>
         </div>
 
-        <UpcomingPreview />
+        <UpcomingPreview {...bookings} />
+        <RoomCard bookings={bookings.items} meetingTypes={host.eventTypes.length} />
     </div>
   )
 }
@@ -127,9 +130,8 @@ function LinkCard({ host }: { host: HostAccount }) {
 }
 
 /** Next three bookings, with a link to the full list. */
-function UpcomingPreview() {
+function UpcomingPreview({ items, error, reload }: ReturnType<typeof useMyBookings>) {
   const { host } = useHostArea()
-  const { items, error, reload } = useMyBookings()
   const emptyLine = useFunLine(EMPTY_UPCOMING)
   const [now] = useState(() => Date.now())
   const tz = host.profile.timeZone

@@ -1,17 +1,17 @@
 # Architecture
 
-## Showcase (MVP to P7)
+## Today
 ```
-Guest phone / Host browser
+Guest phone / host browser
         |
-React app on GitHub Pages  (static; holds only Supabase URL + anon key)
+React app on Cloudflare Pages (static; holds only public keys). GitHub Pages forwards old links.
+        |                                   \
+Server functions (Supabase, Deno, Tokyo)     Supabase Auth (Google sign-in) + Postgres with row-level security
+  guests: slots, book, manage, track           hosts read and edit their own rows directly
+  hosts:  google-calendar, host-actions
+  health
         |
-Supabase
-  - Auth: Google sign-in (sessions)
-  - Postgres + RLS: profiles, event_types, availability, bookings, google_tokens (private)
-  - Edge functions (Deno): save-google-token, slots, book   <- only these hold the Google token
-        |
-Google Calendar API (free/busy, create event + Meet, invite guest)
+Google Calendar + Sheets (only the functions hold the host's Google access)
 ```
 
 ## Identity, connectors and setup (decided 13 Dec 2026)
@@ -32,13 +32,12 @@ Google Calendar API (free/busy, create event + Meet, invite guest)
 Only layers 4 and 5 change between hosting modes.
 
 ## Request flows
-- **Sign-in:** web → `supabase.auth.signInWithOAuth` (Google, scopes, offline) → Google consent → Supabase session → web calls `save-google-token` with the provider refresh token → encrypted into `google_tokens`.
-- **Show slots:** guest page → `slots?host=&event=&from=&to=&tz=` → loads availability + event rules → refreshes Google access token → `freeBusy` → core `computeSlots()` → list of UTC starts (+ reasons in debug mode).
-- **Book:** guest submits → `book` → validate form → re-run `computeSlots` for that one slot → insert booking (overlap constraint blocks doubles) → Calendar `events.insert` with Meet + guest attendee + `sendUpdates=all` → return confirmation. If Google fails after insert, mark booking `failed` and return AVA-3002.
+- **Sign-in:** Google's own button gives the page an ID token -> `supabase.auth.signInWithIdToken` (redirect sign-in as fallback). No calendar access yet.
+- **Connect Google:** popup returns a one-time code -> `google-calendar` function exchanges it, encrypts the refresh token, saves it in `google_tokens`.
+- **First view of a booking page:** `index.html` itself calls `slots` with `action: page` -> profile, meetings and 8 days of free times in one answer. See "Speed" in `modules/booking-engine.md`.
+- **Book:** limits + bot check -> re-check the time (hours, rules, fresh Google busy times) -> insert (the database refuses overlaps) -> Google event + invite with the guest's private link -> sheet row. Google trouble never blocks a booking.
+- **Move or cancel:** the guest's private link -> `manage`; the host's Cancel -> `host-actions`. Both update Google and the sheet.
+- **Visits:** one small batch when a page is left -> `track` -> `events` -> totals on the host's Insights page.
 
-## Key tables (summary; full SQL in migrations)
-- `profiles(id = auth.uid, username unique, name, time_zone, bio, accent)`
-- `event_types(id, host_id, slug, title, minutes, location, buffer_before, buffer_after, min_notice_min, max_per_day, form jsonb, active)`
-- `availability(host_id, weekday, start_minute, end_minute)` + `date_overrides`
-- `bookings(id, host_id, event_type_id, start_utc, end_utc, guest_name, guest_email, guest_phone, answers jsonb, status, source, google_event_id, manage_token_hash)` with an exclusion constraint so no two active bookings of one host overlap: `EXCLUDE USING gist (host_id WITH =, tstzrange(start_utc, end_utc) WITH &&) WHERE (status IN ('confirmed','pending'))` (needs the `btree_gist` extension, available on Supabase)
-- `google_tokens(host_id, refresh_token_enc, scopes, status)` — no RLS select policy for anyone; service role only.
+## Tables
+See `modules/data.md` (who may do what) and `database-changes.md` (what each SQL file did).

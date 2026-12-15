@@ -3,6 +3,7 @@
 // Two rules:
 //  - A guest over a limit, or one who fails the bot check, is refused (AVA-3004 / AVA-3008).
 //  - OUR trouble (counter table missing, Cloudflare down, wrong secret) never blocks a real booking: we log it and go on.
+import { limitMessage, LIMITS, type LimitKind } from './core/limits.ts'
 import { AvasaraError } from './core/model.ts'
 import { originAllowed } from './http.ts'
 
@@ -15,22 +16,6 @@ export interface Guard {
   move(bookingId: string): Promise<void>
 }
 export const noGuard: Guard = { visitor: async () => {}, booking: async () => {}, move: async () => {} }
-
-const MIN = 60
-const HOUR = 3600
-const DAY = 86_400
-/** [most attempts, seconds]. Address limits are generous on purpose: Indian mobile networks put many
- *  people behind one address. Guest and host limits do the precise work. */
-export const LIMITS = {
-  slots: [[300, 10 * MIN]],
-  book: [[30, HOUR], [100, DAY]],
-  manage: [[120, 10 * MIN]],
-  track: [[120, 10 * MIN]],
-  email: [[8, HOUR], [15, DAY]],
-  host: [[60, HOUR], [200, DAY]],
-  move: [[6, DAY]],
-} as const satisfies Record<string, readonly (readonly [number, number])[]>
-type Kind = keyof typeof LIMITS
 
 /** The visitor's address, or null. Only `cf-connecting-ip` is used: Cloudflare (in front of Supabase) sets it and refuses
  *  requests that try to send their own (checked 15 Dec 2026: 403), while `x-forwarded-for` can be faked by anyone.
@@ -73,11 +58,10 @@ export interface GuardDeps {
   log(line: Record<string, unknown>): void
 }
 
-const tooMany = () => new AvasaraError('AVA-3004', 'Too many attempts. Try again later.')
 const notHuman = () => new AvasaraError('AVA-3008', "We couldn't check that you're human. Please try again.")
 
 export function makeGuard(d: GuardDeps): Guard {
-  async function count(subjects: [Kind, string][]) {
+  async function count(subjects: [LimitKind, string][]) {
     let reached = 0
     const rules = subjects.flatMap(([kind, who]) => LIMITS[kind].map(([most, secs]) => ({ kind, who, most, secs })))
     try {
@@ -87,7 +71,8 @@ export function makeGuard(d: GuardDeps): Guard {
       d.log({ limits: 'unavailable', dbCode: (e as { code?: string })?.code })
       return
     }
-    if (reached) { d.log({ limited: rules[reached - 1]?.kind }); throw tooMany() }
+    const hit = reached ? rules[reached - 1] : undefined
+    if (hit) { d.log({ limited: hit.kind }); throw new AvasaraError('AVA-3004', limitMessage(hit.kind, hit.secs)) }
   }
 
   /** https://developers.cloudflare.com/turnstile/get-started/server-side-validation/ */

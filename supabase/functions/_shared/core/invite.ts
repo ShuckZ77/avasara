@@ -1,5 +1,4 @@
 // The host's own words in the calendar invite, with a few fill-in words. Plain text only.
-export const INVITE_WORDS = ['{guest}', '{host}', '{meeting}'] as const
 export const INVITE_NOTE_MAX = 500
 
 const first = (name: string) => name.trim().split(/\s+/)[0]

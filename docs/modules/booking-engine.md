@@ -47,7 +47,7 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
 - **Server-side re-check** in `book`: never trust the slot the browser sends; rebuild it from the rules and a fresh `freeBusy`.
 - **Store UTC only** (`timestamptz`); convert at the edges. Time zone math only in `tz.ts`.
 - **Half-done booking**: insert as `pending`, create the Google event, then set `confirmed` with the event id. If Google fails, set `failed`, log AVA-3002, and tell the guest. A cleanup query lists `pending` rows older than 10 minutes.
-- **Spam** (`_shared/guard.ts`, numbers in `LIMITS`):
+- **Spam** (`_shared/guard.ts`; numbers and the words people read in `core/limits.ts`; hosts see them in the "Room to grow" card on Home):
 
   | Counted per | Limit | Why this size |
   |---|---|---|

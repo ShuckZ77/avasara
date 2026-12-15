@@ -92,7 +92,9 @@ export class SupabaseStore implements DataStore {
       } catch { /* network loss: maybe retry below */ }
       if (res?.ok) return (await res.json()) as T
       if (res && res.status < 500) {
-        const body = await res.json().catch(() => null) as { error?: { code?: string }; code?: string } | null
+        const body = await res.json().catch(() => null) as { error?: { code?: string; message?: string }; code?: string } | null
+        // A limit: the server's words say how long to wait.
+        if (body?.error?.code === 'AVA-3004' && typeof body.error.message === 'string') throw new AvasaraError('AVA-3004', body.error.message)
         throw body?.error?.code ? avaError(body.error.code) : toAvaError({ code: body?.code, status: res.status })
       }
       if (i + 1 >= attempts) throw avaError(res ? 'AVA-9001' : 'AVA-9003')

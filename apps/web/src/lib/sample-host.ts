@@ -42,8 +42,6 @@ export const PRIYA: SampleHost = {
   ],
 }
 
-export const SAMPLE_HOSTS: Record<string, SampleHost> = { priya: PRIYA }
-
 /** Deterministic "already busy" blocks so the sample calendar looks lived-in. */
 export function sampleBusy(host: SampleHost, fromDate: string, days: number): TimeRange[] {
   const busy: TimeRange[] = []

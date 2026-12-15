@@ -2,7 +2,7 @@
 
 > Status (15 Dec 2026): Calendar (busy times, events with Meet, move, cancel) and the bookings sheet are live in `_shared/google.ts`. If a scope or what we store changes, update the privacy policy ("Google user data") in the same change: Google checks that they match.
 
-All Google calls live in `supabase/functions/_shared/google.ts`. In tests, `GOOGLE_FAKE=1` swaps in `google.fake.ts`, which returns fixed busy blocks and fake event ids.
+All Google calls live in `supabase/functions/_shared/google.ts`. Tests pass in a fake `fetch` or a fake calendar; they never reach Google.
 
 ## How it works
 
@@ -30,15 +30,14 @@ Meet links: set `conferenceData.createRequest.requestId` to the booking id and `
 
 ## Guard
 
-- Cache freeBusy per host for 60 seconds; re-check only on booking.
-- Retry 429/5xx with backoff up to 3 times; then AVA-4001 (rate limit) or AVA-4002 (server error).
+- Busy times are asked for on every page view and again when booking (not cached, so a time the host just filled disappears at once).
+- Google trouble never blocks a booking: it is logged and the booking goes on without the calendar. (No automatic retry yet.)
 - Host picks which calendars count as busy (P1); MVP uses `primary`.
 - Use the booking id as the event's idempotency key (`requestId`) and save `google_event_id` before retrying.
 - Spam guard from the booking engine doc applies before any invite is sent.
-- Sheet writes go through a queue (P2) and can lag; the database never waits on Sheets.
+- A failed sheet write is logged and doesn't affect the booking; the row is written again on the next change.
 
 ## How to test
 
-- Unit: `google.fake.ts` drives the slot and booking tests.
-- E2E: Playwright runs with `GOOGLE_FAKE=1`.
+- Unit: `google.test.ts`, `booking-api.test.ts`, `connect-api.test.ts`. End-to-end tests use local mode (no Google).
 - Manual: book on a real test account; check the event, Meet link, and invite email arrive; cancel and check the event is removed.

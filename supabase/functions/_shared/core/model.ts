@@ -1,6 +1,6 @@
 // Data model shared by every store (local, Supabase, SQLite). Mirrors docs/modules/data.md tables.
 // Pure types: no Deno, Node or browser APIs. All instants are UTC Dates.
-import type { DateOverride, EventRules, TimeRange, WeeklyHours } from './types.ts'
+import type { DateOverride, EventRules, WeeklyHours } from './types.ts'
 
 /** `profiles`: public fields of a host. */
 export interface Profile {
@@ -52,20 +52,6 @@ export interface Availability {
 }
 
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled'
-
-/** `bookings`: owner-only. Guests never read this table. */
-export interface Booking extends TimeRange {
-  id: string
-  hostId: string
-  eventTypeId: string
-  guestName: string
-  guestEmail: string
-  guestPhone?: string
-  notes?: string
-  status: BookingStatus
-  cancelToken: string
-  createdAt: Date
-}
 
 /** Everything a signed-in host can edit. */
 export interface HostAccount {

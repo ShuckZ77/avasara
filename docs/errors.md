@@ -19,7 +19,7 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-3001 | Booking | Slot no longer free | "Someone just took that time. Pick another." | Overlap constraint or Google busy re-check |
 | AVA-3002 | Booking | Calendar event creation failed | "We couldn't create the meeting. The host has been notified." | See logs with requestId; Google 4xx/5xx |
 | AVA-3003 | Booking | Form validation failed | Field-level messages | Check `form` schema |
-| AVA-3004 | Booking | Too many attempts from this address, guest email, host page or booking (HTTP 429) | "Too many attempts. Try again later." | Limits in `_shared/guard.ts`; the function log says which (`limited`) |
+| AVA-3004 | Booking | Too many attempts from this address, guest email, host page or booking (HTTP 429) | What happened, how long to wait and what to do instead (`limitMessage`) | Limits in `core/limits.ts`; the function log says which (`limited`) |
 | AVA-3005 | Booking | Outside notice window or daily cap | "That time can't be booked anymore." | Event rules |
 | AVA-3006 | Booking | Manage link invalid (wrong id or token) | "This booking link isn't valid. Check the link in your confirmation." | Token hash does not match; never reveal whether the id exists |
 | AVA-3007 | Booking | Booking already cancelled | "This booking was cancelled." | Reschedule attempted after cancel |

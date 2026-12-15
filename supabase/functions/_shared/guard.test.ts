@@ -1,7 +1,8 @@
 // Limits and bot check: who gets refused, and that our own trouble never blocks a guest.
 import { describe, expect, it } from 'vitest'
 import { book, manage, slots, type BookingRecord, type Db } from './booking-api.ts'
-import { inbox, keyedHash, LIMITS, makeGuard, visitorAddress, type Guard, type GuardDeps } from './guard.ts'
+import { LIMITS } from './core/limits.ts'
+import { inbox, keyedHash, makeGuard, visitorAddress, type Guard, type GuardDeps } from './guard.ts'
 import { jsonEndpoint } from './http.ts'
 
 const codeOf = async (p: Promise<unknown>) => { try { await p } catch (e) { return (e as { code?: string }).code ?? String(e) } return 'ok' }
@@ -56,6 +57,13 @@ describe('limits', () => {
     expect(await codeOf(guard.visitor('manage'))).toBe('ok') // each action has its own count
     expect(JSON.stringify([...hits.keys(), logs])).not.toMatch(/asha|203\.0\.113/i)
     expect(logs).toContainEqual({ limited: 'email' })
+  })
+  it('says what happened and how long to wait, hour or day', async () => {
+    const at = async (n: number) => setup({ take: async () => n }).guard.booking('h', 'a@b.io').catch((e: Error) => e.message)
+    expect(await at(1)).toBe('This email has made a lot of bookings. Try again in about an hour, or message the host directly.')
+    expect(await at(2)).toContain('Try again tomorrow')
+    expect(await at(3)).toContain('This page is very busy right now. Try again in about an hour')
+    expect(await setup({ take: async () => 1 }).guard.move('b').catch((e: Error) => e.message)).toContain('moved 6 times today')
   })
   it('a missing counter table never blocks a guest, but is logged', async () => {
     const { guard, logs } = setup({ take: async () => { throw { code: 'PGRST202' } } })

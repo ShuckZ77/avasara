@@ -71,6 +71,7 @@ export function CalendarCard() {
             ) : (
               <>
                 <p className="mt-1 text-sm text-muted-foreground">Guests only see times you are free; each booking lands in your calendar with a Meet link and an invite to the guest. Avasara sees only when you are busy, never titles or details.</p>
+                <p className="mt-2 text-sm"><span className="font-medium">Until you connect, nobody gets an email, not even you.</span> <span className="text-muted-foreground">New bookings still show here under Upcoming.</span></p>
                 <button type="button" onClick={() => connect('calendar')} disabled={!!busy} className={`mt-3 ${googleBtn}`}>
                   <GoogleG className="size-5" />{busy === 'calendar' ? 'Connecting…' : needsReconnect ? 'Reconnect Google Calendar' : 'Connect Google Calendar'}
                 </button>

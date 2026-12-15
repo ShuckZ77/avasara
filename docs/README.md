@@ -15,6 +15,7 @@ Keep every doc short. Agents read only what their task links.
 | `modules/<module>.md` | Before changing that module (index: `modules/README.md`, incl. analytics) |
 | `design.md` | Any UI work |
 | `design-board.html` | Visual reference from the kit (tokens v1.1; colours and fonts now superseded by `design.md` v1.2) |
+| `database-changes.md` | Before running or writing a migration: how SQL changes work, in plain words |
 | `errors.md` | Adding or handling an error |
 | `debugging.md` | Something is broken |
 | `testing.md` | Writing or running tests |

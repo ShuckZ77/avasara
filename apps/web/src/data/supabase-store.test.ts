@@ -193,6 +193,8 @@ describe('SupabaseStore (guest side)', () => {
     expect(calls[1].body).toMatchObject({ botToken: 'pass' })
     reply = { status: 429, body: { error: { code: 'AVA-3004' } } }
     expect(await code(store.createBooking(input))).toBe('AVA-3004')
+    reply = { status: 429, body: { error: { code: 'AVA-3004', message: 'Try again tomorrow.' } } }
+    await expect(store.createBooking(input)).rejects.toThrow('Try again tomorrow.')
     reply = { status: 409, body: { error: { code: 'AVA-3001', message: 'taken' } } }
     expect(await code(store.createBooking(input))).toBe('AVA-3001')
     reply = { status: 500, body: { error: { code: 'AVA-9001' } } }

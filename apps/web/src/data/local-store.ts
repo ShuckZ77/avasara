@@ -8,7 +8,7 @@ import { fail } from './errors'
 import { badDaysOff, badEventType, badHours, badProfile, badSetup, slugFor } from './rules'
 import { defaultBackend, JsonBackend, JSON_KEY, type Backend } from './backend'
 import {
-  availabilityFromRows, bookingFromRow, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, weeklyToRows,
+  availabilityFromRows, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, weeklyToRows,
   type BookingRow, type Tables,
 } from './rows'
 import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, PageViews, ProfileInput, SetupInput } from './store'
@@ -394,6 +394,3 @@ export class LocalStore implements DataStore {
     await this.init()
   }
 }
-
-/** Rows of bookings as the app's model (for host pages later). */
-export const bookingsOf = (t: Tables, hostId: string) => t.bookings.filter((b) => b.host_id === hostId).map(bookingFromRow)

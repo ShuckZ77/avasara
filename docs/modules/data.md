@@ -24,7 +24,7 @@ No two-way sync: bookings need one shared source of truth to prevent double book
 
 Host side of the contract: `currentHost`, `signIn` (local: a test host in this browser; Supabase: Google), `signOut`, `isHandleAvailable`, `completeSetup` (link name + hours + first meeting in one step), then editing: `saveProfile` (incl. link-name change), `saveEventType` (create/update/pause), `deleteEventType` (pauses instead if bookings exist), `saveHours`, `setDaysOff`; bookings: `listMyBookings` (own only), `cancelBooking` (status -> cancelled; the time is free again). Guest side (no account): `getGuestBooking`, `guestCancel`, `guestReschedule` with the secret token from the manage link `#/b/<id>/<token>`; only its SHA-256 hash is stored; reschedules are re-checked like new bookings. Link-name rules live in `core/model.ts` (`handleProblem`, reserved words).
 
-Shared types: `core/model.ts` (Profile, EventType, Availability, Booking, PublicHost, AvasaraError).
+Shared types: `core/model.ts` (Profile, EventType, Availability, PublicHost, AvasaraError).
 
 ## How it works
 

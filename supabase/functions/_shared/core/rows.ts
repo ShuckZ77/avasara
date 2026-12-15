@@ -1,7 +1,7 @@
 // Row shapes identical to the SQL tables in supabase/migrations/0001_init.sql (snake_case, ISO times),
 // plus converters to the app's model. Shared by the browser (local + cloud stores) and the server functions.
 // Core rule: pure TypeScript, no dependencies, explicit .ts imports.
-import type { Availability, Booking, BookingStatus, EventType, Profile } from './model.ts'
+import type { Availability, BookingStatus, EventType, Profile } from './model.ts'
 import type { DateOverride, WeeklyHours } from './types.ts'
 
 export interface ProfileRow { id: string; handle: string | null; name: string; headline: string | null; time_zone: string; place: string | null; role: 'host' | 'admin'; created_at: string }
@@ -66,8 +66,3 @@ export function weeklyToRows(hostId: string, weekly: WeeklyHours[]): WeeklyRow[]
   return weekly.map((w) => ({ host_id: hostId, weekday: w.weekday, start_min: toMin(w.start), end_min: toMin(w.end) }))
 }
 
-export const bookingFromRow = (r: BookingRow): Booking => ({
-  id: r.id, hostId: r.host_id, eventTypeId: r.event_type_id, guestName: r.guest_name, guestEmail: r.guest_email,
-  guestPhone: r.guest_phone ?? undefined, notes: r.notes ?? undefined, start: new Date(r.start_utc), end: new Date(r.end_utc),
-  status: r.status === 'failed' ? 'cancelled' : r.status, cancelToken: '', createdAt: new Date(r.created_at),
-})
