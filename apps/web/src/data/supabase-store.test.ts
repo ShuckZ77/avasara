@@ -149,7 +149,7 @@ describe('SupabaseStore (guest side)', () => {
     let reply: Reply = { body: { id: 'b1', start: '2027-01-04T04:30:00.000Z', end: '2027-01-04T05:00:00.000Z', token: 'a'.repeat(32) } }
     const { store, calls } = storeWith((c) => (c.path === 'book' ? reply : undefined))
     const input = { handle: 'anita', eventSlug: 'intro', start: new Date('2027-01-04T04:30:00Z'), guest: { name: ' Rahul ', email: 'r@x.io', phone: ' ' } }
-    expect(await store.createBooking(input)).toEqual({ id: 'b1', start: new Date('2027-01-04T04:30:00Z'), end: new Date('2027-01-04T05:00:00Z'), cancelToken: 'a'.repeat(32) })
+    expect(await store.createBooking(input)).toEqual({ id: 'b1', start: new Date('2027-01-04T04:30:00Z'), end: new Date('2027-01-04T05:00:00Z'), cancelToken: 'a'.repeat(32), invited: false })
     expect(calls[0].body).toMatchObject({ guest: { name: 'Rahul', email: 'r@x.io' } })
     expect((calls[0].body as { guest: object }).guest).not.toHaveProperty('phone')
     reply = { status: 409, body: { error: { code: 'AVA-3001', message: 'taken' } } }
