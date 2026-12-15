@@ -35,7 +35,7 @@ describe('Google client', () => {
     const { g, calls } = fakeGoogle((url, init) => (init.method === 'POST'
       ? { body: { id: 'evt1', conferenceData: { entryPoints: [{ entryPointType: 'video', uri: 'https://meet.google.com/abc-defg-hij' }] } } }
       : init.method === 'DELETE' ? { status: 410 } : { body: {} }))
-    const e = await createEvent(g, 'at', { requestId: 'b1', summary: 'Intro call', description: 'd', start: new Date('2027-01-04T05:00:00Z'), end: new Date('2027-01-04T05:30:00Z'), guestEmail: 'r@x.io', guestName: 'Rahul' })
+    const e = await createEvent(g, 'at', { requestId: 'b1', summary: 'Intro call', description: 'd', start: new Date('2027-01-04T05:00:00Z'), end: new Date('2027-01-04T05:30:00Z'), guestEmail: 'r@x.io', guestName: 'Rahul', meet: true })
     expect(e).toEqual({ id: 'evt1', meetUrl: 'https://meet.google.com/abc-defg-hij' })
     expect(calls[0].url.searchParams.get('conferenceDataVersion')).toBe('1')
     expect(calls[0].url.searchParams.get('sendUpdates')).toBe('all')
@@ -44,5 +44,11 @@ describe('Google client', () => {
     expect(calls[1]).toMatchObject({ method: 'PATCH' })
     await cancelEvent(g, 'at', 'evt1') // already gone (410) counts as done
     expect(calls[2].url.searchParams.get('sendUpdates')).toBe('all')
+  })
+  it('a phone call or in-person meeting gets no Meet link', async () => {
+    const { g, calls } = fakeGoogle(() => ({ body: { id: 'evt2' } }))
+    const e = await createEvent(g, 'at', { requestId: 'b2', summary: 'Call', description: '', start: new Date('2027-01-04T05:00:00Z'), end: new Date('2027-01-04T05:30:00Z'), guestEmail: 'r@x.io', guestName: 'Rahul', meet: false })
+    expect(e).toEqual({ id: 'evt2', meetUrl: null })
+    expect(JSON.parse(calls[0].body)).not.toHaveProperty('conferenceData')
   })
 })

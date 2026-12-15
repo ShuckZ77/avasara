@@ -3,7 +3,7 @@
 // The database sits behind the `Db` interface; _shared/db.ts implements it with the service role.
 // Rules: validate everything from the browser, re-check every time with the SAME scheduling code as the app
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
-import { AvasaraError } from './core/model.ts'
+import { AvasaraError, PHONE_CALL, wantsMeet } from './core/model.ts'
 import type { BookingRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
@@ -15,7 +15,7 @@ export type BookingRecord = BookingRow & { meet_url: string | null }
 /** The host's Google Calendar, when connected and healthy (see calendar-access in db.ts). */
 export interface HostCalendar {
   busy(from: Date, to: Date): Promise<TimeRange[]>
-  create(e: { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string }): Promise<{ id: string; meetUrl: string | null }>
+  create(e: { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; meet: boolean }): Promise<{ id: string; meetUrl: string | null }>
   move(eventId: string, start: Date, end: Date): Promise<void>
   cancel(eventId: string): Promise<void>
 }
@@ -128,7 +128,7 @@ export async function slots(input: unknown, db: Db, clock: Clock, calendars: Cal
 }
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source? } -> receipt with the private token. */
-export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null }> {
+export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; invited: boolean }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -144,6 +144,8 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const now = clock.now()
   const host = (await db.hostByHandle(handle, sinceFor(now))) ?? fail('AVA-2001')
   const ctx = schedulingContext(host, eventSlug)
+  const byPhone = ctx.eventType.meeting === PHONE_CALL
+  if (byPhone && !phone) fail('AVA-2005') // the host calls the guest, so a number is needed
   const cal = await soft('connect', log, () => calendars.forHost(ctx.profile.id), null)
   const DAY_MS = 86_400_000
   const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []
@@ -164,13 +166,15 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   }
   // The event in the host's calendar, with a Meet link; Google emails the guest the invite.
   let meetUrl: string | null = null
+  let invited = false // Google accepted the event, so it emails the guest
   if (cal) {
     const created = await soft('create', log, () => cal.create({
-      requestId: id, summary: `${ctx.eventType.title}: ${name}`, start, end: check.end, guestEmail: email, guestName: name,
-      description: [notes ? `Notes from ${name}: ${notes}` : '', phone ? `Phone: ${phone}` : '', 'Booked with Avasara.'].filter(Boolean).join('\n\n'),
+      requestId: id, summary: `${ctx.eventType.title}: ${name}`, start, end: check.end, guestEmail: email, guestName: name, meet: wantsMeet(ctx.eventType.meeting),
+      description: [byPhone ? `${ctx.profile.name} will call ${name} on ${phone}.` : '', notes ? `Notes from ${name}: ${notes}` : '', phone && !byPhone ? `Phone: ${phone}` : '', 'Booked with Avasara.'].filter(Boolean).join('\n\n'),
     }), null)
     if (created) {
       meetUrl = created.meetUrl
+      invited = true
       await soft('save-event', log, () => db.updateBooking(id, { google_event_id: created.id, meet_url: created.meetUrl }), undefined)
     }
   }
@@ -183,7 +187,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
       createdAt: now.toISOString(), updatedAt: now.toISOString(),
     }), undefined)
   }
-  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl }
+  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, invited }
 }
 
 /** POST manage { action: get | cancel | reschedule, id, token, start? } -> the guest's view of the booking. */

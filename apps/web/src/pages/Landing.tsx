@@ -135,7 +135,7 @@ export function Landing() {
             <div className="reveal mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-gold bg-surface p-5">
               <span className="font-heading text-2xl text-accent-ink">Both</span>
               <p className="text-[15px]">
-                get the meeting in their calendar, with a Google Meet link and a reminder. No messages back and forth.
+                get the meeting in their calendar, with a Google Meet link. No messages back and forth.
               </p>
             </div>
           </div>

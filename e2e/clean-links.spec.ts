@@ -55,7 +55,31 @@ test('clean links: home, privacy and terms have real text without JavaScript (cr
   await expect(page.getByText(/Limited Use requirements/)).toBeVisible()
   await page.getByRole('link', { name: 'Terms of Use' }).click()
   await expect(page.getByRole('heading', { name: 'Terms of Use', level: 1 })).toBeVisible()
-  const robots = await page.request.get('/robots.txt')
-  expect(await robots.text()).toContain('User-agent: *')
+  const text = async (p: string) => (await page.request.get(p)).text()
+  expect(await text('/robots.txt')).toMatch(/^User-agent: \*\nAllow: \/\n\nSitemap: https:\/\/.+\/sitemap\.xml/)
+  expect(await text('/llms.txt')).toMatch(/^# Avasara/)
+  // Every address in the sitemap is a real page with its own title and its own canonical address.
+  const urls = [...(await text('/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
+  expect(urls).toHaveLength(7)
+  const titles = new Set<string>()
+  for (const url of urls) {
+    await page.goto(new URL(url).pathname)
+    titles.add(await page.title())
+    expect(await page.locator('link[rel=canonical]').getAttribute('href')).toBe(url)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  }
+  expect(titles.size).toBe(7)
   await context.close()
+})
+
+test('clean links: the app takes over a ready-made page without leaving a second copy', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  await page.goto('guides/calendly-alternative')
+  await expect(page.locator('#root h1')).toBeVisible()
+  await expect(page.locator('#static')).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+  await page.getByRole('navigation', { name: 'More guides' }).getByRole('link', { name: 'For tutors and coaches' }).click()
+  await expect(page).toHaveTitle(/tutors and coaches/)
+  expect(errors).toEqual([])
 })

@@ -52,9 +52,9 @@ export async function busy(g: GoogleDeps, token: string, from: Date, to: Date): 
   return (cal?.busy ?? []).map((b: { start: string; end: string }) => ({ start: new Date(b.start), end: new Date(b.end) }))
 }
 
-export interface NewEvent { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string }
+export interface NewEvent { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; /** false: phone call or in person, so no Meet link. */ meet: boolean }
 
-/** Event with a Google Meet link; Google emails the guest the invite (sendUpdates=all).
+/** Event with a Google Meet link (unless `meet` is false); Google emails the guest the invite (sendUpdates=all).
  *  https://developers.google.com/calendar/api/v3/reference/events/insert  ·  https://developers.google.com/calendar/api/guides/create-events */
 export async function createEvent(g: GoogleDeps, token: string, e: NewEvent): Promise<{ id: string; meetUrl: string | null }> {
   const url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all'
@@ -63,11 +63,11 @@ export async function createEvent(g: GoogleDeps, token: string, e: NewEvent): Pr
       summary: e.summary, description: e.description,
       start: { dateTime: e.start.toISOString() }, end: { dateTime: e.end.toISOString() },
       attendees: [{ email: e.guestEmail, displayName: e.guestName }],
-      conferenceData: { createRequest: { requestId: e.requestId, conferenceSolutionKey: { type: 'hangoutsMeet' } } },
+      ...(e.meet ? { conferenceData: { createRequest: { requestId: e.requestId, conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}),
       reminders: { useDefault: true },
     }),
   }))
-  return { id: String(r.id), meetUrl: meetUrlOf(r) }
+  return { id: String(r.id), meetUrl: e.meet ? meetUrlOf(r) : null }
 }
 
 /** Move an event; Google tells the guest. https://developers.google.com/calendar/api/v3/reference/events/patch */

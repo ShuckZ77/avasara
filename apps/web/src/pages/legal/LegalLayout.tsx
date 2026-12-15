@@ -1,8 +1,10 @@
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { SiteHeader } from '@/components/layout/SiteHeader'
+import { useReplacesStatic } from '@/lib/static-page'
 
 /** Readable long-form page (privacy, terms): narrow column, comfortable line length. */
 export function LegalLayout({ title, updated, children }: { title: string; updated: string; children: React.ReactNode }) {
+  useReplacesStatic()
   return (
     <div className="flex min-h-svh flex-col">
       <SiteHeader />

@@ -72,6 +72,9 @@ function csp(): Plugin {
         '  Referrer-Policy: strict-origin-when-cross-origin',
         '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
         '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
+        // Personal and signed-in pages stay out of search results.
+        // https://developers.google.com/search/docs/crawling-indexing/block-indexing
+        ...['/u/*', '/b/*', '/demo/b/*', '/app', '/app/*', '/setup', '/login', '/stats'].flatMap((p) => [p, '  X-Robots-Tag: noindex']),
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
         '',

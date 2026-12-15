@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { ChevronDown, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
-import { AvasaraError, type EventType } from '@core/model.ts'
+import { AvasaraError, MEETING_PLACES as MEETINGS, PHONE_CALL, type EventType } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils'
 import { PLACEHOLDER } from '@/lib/personas'
 
 const DURATIONS = [15, 30, 45, 60, 90]
-const MEETINGS = ['Google Meet', 'Phone call', 'In person']
 const NOTICE = [[0, 'No notice'], [60, '1 hour'], [120, '2 hours'], [240, '4 hours'], [720, '12 hours'], [1440, '1 day'], [2880, '2 days']] as const
 const WINDOW = [7, 14, 30, 60, 90]
 const BUFFERS = [0, 5, 10, 15, 30]
@@ -125,6 +124,7 @@ function Editor({ value, onSave, onCancel, saving }: { value: EventTypeInput; on
         <div className="flex flex-wrap gap-2">
           {MEETINGS.map((m) => <button key={m} type="button" aria-pressed={v.meeting === m} onClick={() => set({ meeting: m })} className={chip(v.meeting === m)}>{m}</button>)}
         </div>
+        {v.meeting === PHONE_CALL && <p className="mt-2 text-[13.5px] text-muted-foreground">You call the guest. They must leave a phone number when they book.</p>}
       </fieldset>
       <div>
         <label htmlFor="m-desc" className="mb-1.5 block text-[14px] font-medium">Description <span className="font-normal text-muted-foreground">(optional, shown to guests)</span></label>

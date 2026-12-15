@@ -19,6 +19,10 @@ export const pages = {
   privacy: () => import('@/pages/legal/Privacy'),
   terms: () => import('@/pages/legal/Terms'),
   stats: () => import('@/pages/Stats'),
+  guideCalendly: () => import('@/pages/guides/CalendlyAlternative'),
+  guideWhatsApp: () => import('@/pages/guides/WhatsAppBookingLink'),
+  guideTutors: () => import('@/pages/guides/TutorsAndCoaches'),
+  guideDoctors: () => import('@/pages/guides/DoctorsAndClinics'),
 }
 export type PageName = keyof typeof pages
 

@@ -20,6 +20,8 @@ export interface BookingReceipt {
   cancelToken: string
   /** Set when the host's Google Calendar created the event (Google also emails the guest the invite). */
   meetUrl?: string
+  /** Google is emailing the guest a calendar invite. */
+  invited?: boolean
 }
 
 export interface SetupInput {

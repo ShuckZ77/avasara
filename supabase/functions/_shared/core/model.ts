@@ -15,6 +15,14 @@ export interface Profile {
   role?: 'host' | 'admin'
 }
 
+/** Where a meeting happens (`event_types.meeting`), as shown to hosts and guests. */
+export const GOOGLE_MEET = 'Google Meet'
+export const PHONE_CALL = 'Phone call'
+export const IN_PERSON = 'In person'
+export const MEETING_PLACES = [GOOGLE_MEET, PHONE_CALL, IN_PERSON]
+/** A Meet link is made unless the host chose a phone call or meeting in person. */
+export const wantsMeet = (meeting: string) => meeting !== PHONE_CALL && meeting !== IN_PERSON
+
 /** `event_types`: one bookable meeting. */
 export interface EventType extends EventRules {
   id: string

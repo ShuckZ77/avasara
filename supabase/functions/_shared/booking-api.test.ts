@@ -14,10 +14,10 @@ const event = (o: Partial<EventTypeRow> = {}): EventTypeRow => ({
   buffer_before_min: 0, buffer_after_min: 0, min_notice_min: 120, window_days: 60, daily_cap: null, active: true, created_at: '', ...o,
 })
 
-function memoryDb() {
+function memoryDb(intro: Partial<EventTypeRow> = {}) {
   const host: Omit<HostData, 'bookings'> = {
     profile: { id: H, handle: 'anita', name: 'Anita Rao', headline: null, time_zone: 'Asia/Kolkata', place: 'India', role: 'host', created_at: '' },
-    eventTypes: [event(), event({ id: 'e2', slug: 'paused', active: false })],
+    eventTypes: [event(intro), event({ id: 'e2', slug: 'paused', active: false })],
     weekly: [1, 2, 3, 4, 5].map((weekday) => ({ host_id: H, weekday, start_min: 540, end_min: 720 })),
     overrides: [],
   }
@@ -199,6 +199,18 @@ describe('with the host\'s Google Calendar', () => {
     expect(calls).toEqual(['busy', `create ${r.id} rahul@example.com`])
     expect(rows[0]).toMatchObject({ google_event_id: 'evt1', meet_url: 'https://meet.google.com/abc-defg-hij' })
   })
+  it('a phone call needs a number, and gets no Meet link', async () => {
+    const { db } = memoryDb({ meeting: 'Phone call' })
+    const sent: Parameters<HostCalendar['create']>[0][] = []
+    const calendars: Calendars = { forHost: async () => ({ busy: async () => [], create: async (e) => { sent.push(e); return { id: 'evt1', meetUrl: null } }, move: async () => {}, cancel: async () => {} }) }
+    const at = { handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z' }
+    expect(await code(book({ ...at, guest }, db, clock, calendars))).toBe('AVA-2005')
+    const r = await book({ ...at, guest: { ...guest, phone: '+91 98765 43210' } }, db, clock, calendars)
+    expect(r).toMatchObject({ meetUrl: null, invited: true }) // Google still emails the invite
+    expect(sent).toHaveLength(1)
+    expect(sent[0].meet).toBe(false)
+    expect(sent[0].description).toContain('Anita Rao will call Rahul Verma on +91 98765 43210.')
+  })
   it('a time that became busy in Google is refused', async () => {
     const { db } = memoryDb()
     const { calendars } = fakeCalendar({ busy: [{ start: '2027-01-04T04:30:00Z', end: '2027-01-04T05:00:00Z' }] })
@@ -210,7 +222,7 @@ describe('with the host\'s Google Calendar', () => {
     logs.length = 0
     expect((await slots(week, db, clock, calendars, log)).slots.length).toBeGreaterThan(0)
     const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, calendars, log)
-    expect(r.meetUrl).toBeNull()
+    expect(r).toMatchObject({ meetUrl: null, invited: false })
     expect(rows).toHaveLength(1)
     expect(logs.map((l) => l.calendar)).toEqual(['busy', 'busy', 'create'])
     expect(JSON.stringify(logs)).not.toContain('rahul')

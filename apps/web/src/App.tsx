@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { PageLoading } from '@/components/layout/PageLoading'
 import { track } from '@/lib/analytics'
 import { nextPages, pages, preloadWhenIdle } from '@/lib/preload'
+import { applySeo, GUIDES } from '@/lib/seo'
 import { hasSessionHint } from '@/lib/session-hint'
 // Each page is its own chunk: a guest opening a booking link downloads only the booking page.
 const Landing = lazy(() => pages.landing().then((m) => ({ default: m.Landing })))
@@ -23,6 +24,10 @@ const ManageBooking = lazy(() => pages.manage().then((m) => ({ default: m.Manage
 const Privacy = lazy(() => pages.privacy().then((m) => ({ default: m.Privacy })))
 const Terms = lazy(() => pages.terms().then((m) => ({ default: m.Terms })))
 const Stats = lazy(() => pages.stats().then((m) => ({ default: m.Stats })))
+const CalendlyAlternative = lazy(() => pages.guideCalendly().then((m) => ({ default: m.CalendlyAlternative })))
+const WhatsAppBookingLink = lazy(() => pages.guideWhatsApp().then((m) => ({ default: m.WhatsAppBookingLink })))
+const TutorsAndCoaches = lazy(() => pages.guideTutors().then((m) => ({ default: m.TutorsAndCoaches })))
+const DoctorsAndClinics = lazy(() => pages.guideDoctors().then((m) => ({ default: m.DoctorsAndClinics })))
 
 /** Start each new page at the top, unless the link asks to scroll to a section. */
 function ScrollToTop() {
@@ -33,7 +38,7 @@ function ScrollToTop() {
   return null
 }
 
-const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db', '/privacy', '/terms', '/demo']
+const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db', '/privacy', '/terms', '/demo', ...GUIDES]
 /** Route pattern only: never the handle or anything a person typed. */
 // Never record the guest's secret token: /b/<id>/<token> becomes /b/:id.
 const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/') ? p : '404')
@@ -50,6 +55,13 @@ function PageViews() {
   return null
 }
 
+/** Tab title, description and canonical address for the page you are on. */
+function Seo() {
+  const { pathname } = useLocation()
+  useEffect(() => applySeo(pathname), [pathname])
+  return null
+}
+
 /** Fetch the next likely pages while the browser is idle, so clicks open instantly. */
 function Preload() {
   const { pathname } = useLocation()
@@ -62,6 +74,7 @@ export function App() {
     <>
       <ScrollToTop />
       <PageViews />
+      <Seo />
       <Preload />
       {/* While a page chunk loads: nothing for 200 ms (most loads finish first), then a calm loading screen. */}
       <Suspense fallback={<PageLoading label="Loading…" />}>
@@ -86,6 +99,10 @@ export function App() {
         <Route path="/stats" element={<Stats />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
+        <Route path="/guides/calendly-alternative" element={<CalendlyAlternative />} />
+        <Route path="/guides/whatsapp-booking-link" element={<WhatsAppBookingLink />} />
+        <Route path="/guides/tutors-and-coaches" element={<TutorsAndCoaches />} />
+        <Route path="/guides/doctors-and-clinics" element={<DoctorsAndClinics />} />
         {/* Developer tool: shows raw local data (guest details), so never in production builds. */}
         {import.meta.env.DEV && <Route path="/db" element={<Database />} />}
         <Route path="*" element={<NotFound />} />

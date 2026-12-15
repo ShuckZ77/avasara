@@ -1,17 +1,19 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { createServer, type Plugin } from 'vite'
 
 /**
- * Real text for readers that don't run JavaScript (crawlers, link checkers, Google's OAuth brand review).
+ * For search engines, AI crawlers, link previews and Google's OAuth brand review: real HTML for every public page,
+ * plus robots.txt, sitemap.xml and llms.txt. Clean-link builds only (with # links, /privacy isn't a real address).
+ *
+ * Guides and legal pages get their own file with the full page in #static (the app replaces it: lib/static-page.ts).
+ * The home text goes in <noscript> instead: the host serves index.html for EVERY unknown path, so visible home text
+ * would flash on guests' booking pages.
  * Google asks that the home page describes the app and links to the privacy policy:
  * https://support.google.com/cloud/answer/13464321
- *
- * It goes in <noscript>, not in #root: the host serves index.html for EVERY unknown path, so home text in #root
- * would flash on guests' booking pages. Clean-link builds only (with # links, /privacy isn't a real address).
  */
-const HOME = `<main>
+const home = (guides: string) => `<main>
       <h1>Avasara</h1>
       <p>Avasara is a free, open-source booking link that lives in your own Google. Share one link, people pick a time you are free, and the meeting appears in your Google Calendar with a Google Meet link.</p>
       <h2>How Avasara uses Google data</h2>
@@ -20,23 +22,92 @@ const HOME = `<main>
         <li>Google Calendar, only if you connect it: checks when you are busy, so people only see free times, and adds, moves or cancels the meetings people book.</li>
         <li>Google Sheets, only if you turn it on: keeps a copy of your bookings in one sheet that Avasara creates in your Drive.</li>
       </ul>
+      <h2>Guides</h2>
+      <ul>${guides}</ul>
       <p>This site needs JavaScript to book a time or sign in.</p>
-      <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a> · <a href="https://github.com/ShuckZ77/avasara">Source code</a></p>
+      <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a> · <a href="${REPO}">Source code</a></p>
     </main>`
 
-/** The site header and footer need a browser (theme, sign-in state) and are not part of the text: render nothing. */
-const noChrome: Plugin = {
-  name: 'avasara-no-chrome',
-  enforce: 'pre',
-  resolveId: (id) => (/\/layout\/Site(Header|Footer)$/.test(id) ? '\0no-chrome' : undefined),
-  load: (id) => (id === '\0no-chrome' ? 'export const SiteHeader = () => null; export const SiteFooter = () => null' : undefined),
+const ROOT = '<div id="root"></div>'
+const REPO = 'https://github.com/ShuckZ77/avasara'
+const DEFAULT_SITE = 'https://bookavasara.pages.dev'
+
+interface PageInfo { title: string; description: string; updated: string }
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+const short = (p: PageInfo) => p.title.replace(' | Avasara', '')
+
+/** Replace one piece of index.html; fail the build if the page no longer has it. */
+function swap(html: string, find: RegExp, put: string): string {
+  if (!find.test(html)) throw new Error(`static-text: index.html has no ${find}`)
+  return html.replace(find, () => put)
 }
 
-const ROOT = '<div id="root"></div>'
+/** index.html with this page's own title, description, link preview and canonical address. */
+function withHead(html: string, url: string, p: PageInfo): string {
+  const title = esc(p.title)
+  const description = esc(p.description)
+  let h = swap(html, /<title>[^<]*<\/title>/, `<title>${title}</title>\n    <link rel="canonical" href="${url}" />`)
+  h = swap(h, /<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${description}" />`)
+  h = swap(h, /<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${title}" />`)
+  h = swap(h, /<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${description}" />`)
+  return swap(h, /<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${url}" />`)
+}
+
+/** Who and what this site is. Not a SoftwareApplication: Google requires real ratings for that type, and we have none.
+ *  https://developers.google.com/search/docs/appearance/site-names
+ *  https://developers.google.com/search/docs/appearance/structured-data/software-app */
+const siteJson = (site: string, description: string) => JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Organization', '@id': `${site}/#org`, name: 'Avasara', url: `${site}/`, logo: `${site}/brand/avasara-logo-512.png`, sameAs: [REPO] },
+    { '@type': 'WebSite', '@id': `${site}/#site`, name: 'Avasara', url: `${site}/`, description, publisher: { '@id': `${site}/#org` } },
+  ],
+})
+
+/** https://www.sitemaps.org/protocol.html */
+const sitemap = (site: string, pages: [string, PageInfo][]) => [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  ...pages.map(([at, p]) => `  <url><loc>${site}${at}</loc><lastmod>${p.updated}</lastmod></url>`),
+  '</urlset>', '',
+].join('\n')
+
+/** Everyone may crawl, AI assistants included. Private pages are kept out of results by a noindex header
+ *  (vite.config.ts), not here: a crawler must be able to read that header.
+ *  https://developers.google.com/search/docs/crawling-indexing/block-indexing */
+const robots = (site: string) => `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`
+
+/** A short summary for AI tools that look for one (https://llmstxt.org). Google Search ignores it. */
+const llms = (site: string, description: string, guides: [string, PageInfo][]) => `# Avasara
+
+> ${description}
+
+Works with Google Calendar, Google Meet and Google Sheets. Guests need no account. MIT licensed.
+Not available yet: team scheduling, automatic reminders, payments, Outlook, and booking by AI assistants.
+
+## Guides
+
+${guides.map(([at, p]) => `- [${short(p)}](${site}${at}): ${p.description}`).join('\n')}
+
+## More
+
+- [Demo booking page](${site}/demo)
+- [Privacy Policy](${site}/privacy)
+- [Source code](${REPO})
+`
+
+/** The real header and footer need a browser (theme, sign-in state): use simple stand-ins of the same size. */
+const staticChrome = (root: string): Plugin => ({
+  name: 'avasara-static-chrome',
+  enforce: 'pre',
+  resolveId: (id) => (/\/layout\/Site(Header|Footer)(\.tsx)?$/.test(id) ? path.join(root, 'src/static/chrome.tsx').replaceAll('\\', '/') : undefined),
+})
 
 export function staticText(alias: Record<string, string>): Plugin {
   let outDir = ''
   let root = ''
+  let site = DEFAULT_SITE
   let on = false
   return {
     name: 'avasara-static-text',
@@ -44,29 +115,44 @@ export function staticText(alias: Record<string, string>): Plugin {
     configResolved(config) {
       root = config.root
       outDir = path.resolve(config.root, config.build.outDir)
+      site = config.env.VITE_SITE_URL?.trim().replace(/\/+$/, '') || DEFAULT_SITE
       on = config.env.VITE_ROUTER === 'path' && config.base === '/'
     },
     async closeBundle() {
       if (!on) return
-      const index = path.join(outDir, 'index.html')
-      const html = readFileSync(index, 'utf8')
+      const html = readFileSync(path.join(outDir, 'index.html'), 'utf8')
       if (html.split(ROOT).length !== 2) throw new Error('static-text: index.html must contain the empty #root exactly once')
-      const page = (text: string) => html.replace(ROOT, () => `${ROOT}\n    <noscript>${text}</noscript>`)
+      const write = (name: string, text: string) => {
+        const file = path.join(outDir, name)
+        mkdirSync(path.dirname(file), { recursive: true })
+        writeFileSync(file, text)
+      }
 
-      // Render the app's own legal pages, so the text can never drift from what visitors read.
-      // https://vite.dev/guide/ssr
+      // Render the app's own pages, so the text can never drift from what visitors read. https://vite.dev/guide/ssr
       const server = await createServer({
         root, configFile: false, mode: 'production', appType: 'custom', logLevel: 'error',
         server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true },
-        resolve: { alias }, plugins: [noChrome, react()],
+        plugins: [staticChrome(root), react()], resolve: { alias },
       })
       try {
-        const { legalHtml } = await server.ssrLoadModule('/src/pages/legal/static.tsx')
-        for (const name of ['privacy', 'terms'] as const) writeFileSync(path.join(outDir, `${name}.html`), page(legalHtml(name)))
+        const { pageHtml } = await server.ssrLoadModule('/src/static/render.tsx') as { pageHtml(path: string): string }
+        const { PUBLIC_PAGES } = await server.ssrLoadModule('/src/lib/seo.ts') as { PUBLIC_PAGES: Record<string, PageInfo> }
+        const pages = Object.entries(PUBLIC_PAGES)
+        const guides = pages.filter(([at]) => at.startsWith('/guides/'))
+        for (const [at, info] of pages.filter(([p]) => p !== '/')) {
+          write(`${at.slice(1)}.html`, withHead(html, site + at, info).replace(ROOT, () => `<div id="static">${pageHtml(at)}</div>\n    ${ROOT}`))
+        }
+        const info = PUBLIC_PAGES['/']
+        const links = guides.map(([at, p]) => `<li><a href="${at}">${esc(short(p))}</a></li>`).join('')
+        write('index.html', withHead(html, `${site}/`, info)
+          .replace('</head>', () => `  <script type="application/ld+json">${siteJson(site, info.description)}</script>\n  </head>`)
+          .replace(ROOT, () => `${ROOT}\n    <noscript>${home(links)}</noscript>`))
+        write('sitemap.xml', sitemap(site, pages))
+        write('robots.txt', robots(site))
+        write('llms.txt', llms(site, info.description, guides))
       } finally {
         await server.close()
       }
-      writeFileSync(index, page(HOME))
     },
   }
 }

@@ -10,7 +10,7 @@ export function SiteFooter() {
   const linkCls = 'text-muted-foreground no-underline transition-colors hover:text-accent-ink'
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto grid max-w-6xl gap-8 px-[clamp(16px,4vw,40px)] pt-10 pb-12 text-sm sm:grid-cols-[1.4fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-6xl gap-8 px-[clamp(16px,4vw,40px)] pt-10 pb-12 text-sm sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Link to="/" className="text-ink no-underline" aria-label="Avasara home">
             <Logo />
@@ -28,6 +28,15 @@ export function SiteFooter() {
           </ul>
         </div>
         <div>
+          <h2 className="mb-3 font-sans text-[13px] font-semibold tracking-[0.1em] text-ink uppercase">Guides</h2>
+          <ul className="grid gap-2">
+            <li><Link to="/guides/calendly-alternative" className={linkCls}>Calendly alternative</Link></li>
+            <li><Link to="/guides/whatsapp-booking-link" className={linkCls}>WhatsApp booking link</Link></li>
+            <li><Link to="/guides/tutors-and-coaches" className={linkCls}>Tutors and coaches</Link></li>
+            <li><Link to="/guides/doctors-and-clinics" className={linkCls}>Doctors and clinics</Link></li>
+          </ul>
+        </div>
+        <div>
           <h2 className="mb-3 font-sans text-[13px] font-semibold tracking-[0.1em] text-ink uppercase">Resources</h2>
           <ul className="grid gap-2">
             <li><a href={`${REPO}/tree/main/docs`} className={linkCls}>Docs</a></li>
@@ -36,7 +45,7 @@ export function SiteFooter() {
             <li><a href={`${REPO}/blob/main/LICENSE`} className={linkCls}>MIT License</a></li>
           </ul>
         </div>
-        <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-5 text-muted-foreground sm:col-span-3">
+        <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-5 text-muted-foreground sm:col-span-2 lg:col-span-4">
           <span>
             © 2026 Avasara · Built by{' '}
             <a href="https://github.com/ShuckZ77" className="font-medium text-accent-ink no-underline hover:underline">Rishish S</a>
