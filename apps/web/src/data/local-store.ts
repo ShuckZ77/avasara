@@ -349,6 +349,7 @@ export class LocalStore implements DataStore {
       eventSlug: e.slug, eventTitle: e.title, durationMin: e.duration_min, meeting: e.meeting,
       start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status === 'failed' ? 'cancelled' : b.status,
       ...(e.meeting === ONLINE_LINK && e.join_link && b.status !== 'cancelled' ? { joinUrl: e.join_link } : {}),
+      description: e.description ?? undefined,
     }
   }
 

@@ -16,6 +16,10 @@ test('guest reschedules and cancels via the private link; a tampered link is ref
   await page.getByRole('link', { name: 'Manage booking' }).click()
   await expect(page.getByRole('heading', { name: 'Your booking' })).toBeVisible()
   await expect(page.getByText('Intro call with Tony Stark')).toBeVisible()
+  await expect(page.getByText('A free first chat to see if we are a good fit.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Add to Google Calendar' })).toHaveAttribute('href', /Intro\+call\+with\+Tony\+Stark/)
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download invite/ }).click()])
+  expect(file.suggestedFilename()).toBe('avasara-booking.ics')
   const manageUrl = page.url()
   expect(manageUrl).toMatch(/#\/b\/[0-9a-f-]{36}\/[0-9a-f]{32}$/)
 
@@ -31,6 +35,7 @@ test('guest reschedules and cancels via the private link; a tampered link is ref
   await page.getByRole('button', { name: 'Cancel booking' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
   await expect(page.getByRole('heading', { name: 'Booking cancelled' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Add to Google Calendar' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /Book a new time with Tony/ })).toBeVisible()
 
   // A tampered token is refused.

@@ -142,7 +142,7 @@ describe('manage (guest private link)', () => {
   }
   it('shows the booking only with the right token; wrong token and unknown id look the same', async () => {
     const { db, r } = await booked()
-    expect(await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).toMatchObject({ hostName: 'Anita Rao', eventTitle: 'Intro call', status: 'confirmed' })
+    expect(await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).toMatchObject({ hostName: 'Anita Rao', eventTitle: 'Intro call', status: 'confirmed', invited: false })
     expect(await code(manage({ action: 'get', id: r.id, token: '0'.repeat(32) }, db, clock))).toBe('AVA-3006')
     expect(await code(manage({ action: 'get', id: crypto.randomUUID(), token: r.token }, db, clock))).toBe('AVA-3006')
     expect(await code(manage({ action: 'get', id: r.id, token: 'short' }, db, clock))).toBe('AVA-2005')

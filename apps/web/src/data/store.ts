@@ -101,6 +101,10 @@ export interface GuestBooking {
   status: 'pending' | 'confirmed' | 'cancelled'
   meetUrl?: string
   joinUrl?: string
+  /** The host's words about this meeting. */
+  description?: string
+  /** Google also emailed the guest an invite. */
+  invited?: boolean
 }
 
 export interface HostBooking {

@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task (15 Dec): clear words ("My link", "Meetings you offer", one meaning for Cancel), private note limit 1,000 with counter, guests can reach the last bookable day, owner-numbers.sql, product audit
-- State: 304 unit, 26 + 14 e2e, phone tour green; migrations 0001-0011 applied; tagged v0.9.0
-- Next: owner makes one real booking; Branding retry 16 Dec; Calendar video. Then, from plans/product-audit-2026-12-15.md (PM repo): two time ranges a day, changes made inside Google, AI step 1
+- Last task (15 Dec): guests always see the meeting description (folded to 3 lines when long); private page shows it too and has "Add to Google Calendar" and .ics
+- State: 306 unit, 26 + 14 e2e, phone tour green; migrations 0001-0011 applied; locked version v0.9.0, this is after it
+- Next: owner makes one real booking; Branding retry 16 Dec; Calendar video. Waiting for the owner's yes: "I'm attending" tab (PM repo, plans/product-audit-2026-12-15.md), then two time ranges a day and changes made inside Google
 - Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
 - Agent used: Claude Code (Opus 5.5), 2026-12-15
 

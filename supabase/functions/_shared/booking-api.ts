@@ -70,6 +70,10 @@ export interface GuestView {
   meetUrl?: string
   /** The host's own meeting link, for people who booked. */
   joinUrl?: string
+  /** The host's words about this meeting. */
+  description?: string
+  /** Google has the event, so it also emailed the guest an invite. */
+  invited?: boolean
 }
 
 const MESSAGES: Record<string, string> = {
@@ -324,5 +328,6 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     hostPlace: host.profile.place ?? undefined, eventSlug: erow.slug, eventTitle: erow.title, durationMin: erow.duration_min,
     meeting: erow.meeting, start: row.start_utc, end: row.end_utc, status: row.status === 'failed' ? 'cancelled' : row.status,
     meetUrl: row.meet_url ?? undefined, joinUrl: row.status === 'cancelled' ? undefined : own?.join_link ?? undefined,
+    description: erow.description ?? undefined, invited: !!row.google_event_id,
   }
 }

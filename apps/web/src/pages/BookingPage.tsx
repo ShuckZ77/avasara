@@ -1,18 +1,20 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, CalendarPlus, ChevronLeft, ChevronRight, Clock, Download, Globe, Info, Video } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info, Video } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import { AvasaraError, hostCalls, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tip'
 import { Input } from '@/components/ui/input'
+import { AddToCalendar } from '@/components/booking/AddToCalendar'
+import { MeetingAbout } from '@/components/booking/MeetingAbout'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 // The zone search dialog loads only when a guest clicks Change (keeps the booking page light).
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
-import { googleCalendarUrl, icsFile, type CalendarEvent } from '@/lib/ics'
+import type { CalendarEvent } from '@/lib/ics'
 import { detectTimeZone, noonOf, timeFormatter, weeksToShow, zoneCity, zoneLongName } from '@/lib/format'
 import type { BookingReceipt } from '@/data/store'
 import { manageLinkFor } from '@/lib/links'
@@ -278,14 +280,6 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       }
     : null
 
-  function downloadIcs() {
-    if (!calEvent) return
-    const url = URL.createObjectURL(new Blob([icsFile(calEvent)], { type: 'text/calendar' }))
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'avasara-booking.ics' })
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
   const pickLabel = pick && day ? `${fmtLong.format(pick)}, ${fmtTime.format(pick)}` : ''
 
   return (
@@ -332,6 +326,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               )}
             </p>
           )}
+          {event && step === 'time' && <MeetingAbout key={event.slug} text={event.description} className="mt-2 md:hidden" />}
           {/* Larger screens: the full summary card. */}
           {event && (
             <dl className="mt-5 hidden gap-2.5 rounded-2xl border border-line bg-surface p-4 text-[14px] md:grid">
@@ -341,6 +336,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               <dd className="flex items-center gap-2 text-muted-foreground"><Clock className="size-4" strokeWidth={1.5} aria-hidden="true" />{event.durationMin} minutes</dd>
               <dt className="sr-only">Where</dt>
               <dd className="flex items-center gap-2 text-muted-foreground"><Video className="size-4" strokeWidth={1.5} aria-hidden="true" />{event.meeting}</dd>
+              {event.description && <><dt className="sr-only">About</dt><dd><MeetingAbout key={event.slug} text={event.description} /></dd></>}
               {pick && step !== 'time' && (
                 <>
                   <dt className="sr-only">When</dt>
@@ -496,12 +492,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                       ? <>A Google Calendar invite is on its way to {details.email.trim()}.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
                       : <>Add it to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
-              <div className="mt-6 flex flex-wrap justify-center gap-2">
-                <Button variant="outline" asChild>
-                  <a href={googleCalendarUrl(calEvent)} target="_blank" rel="noopener noreferrer" className="text-ink no-underline"><CalendarPlus className="size-4" aria-hidden="true" />Add to Google Calendar</a>
-                </Button>
-                <Button variant="outline" onClick={downloadIcs}><Download className="size-4" aria-hidden="true" />Download invite (.ics)</Button>
-              </div>
+              <AddToCalendar event={calEvent} className="mt-6 justify-center" />
               {receipt && (
                 <div className="mx-auto mt-6 max-w-md rounded-xl border border-gold bg-paper p-4 text-left">
                   <p className="text-[14px] font-semibold">Need to change it?</p>

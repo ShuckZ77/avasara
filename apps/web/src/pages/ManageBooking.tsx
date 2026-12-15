@@ -6,6 +6,8 @@ import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/hooks/useConfirm'
 import { Tip } from '@/components/ui/tip'
+import { AddToCalendar } from '@/components/booking/AddToCalendar'
+import { MeetingAbout } from '@/components/booking/MeetingAbout'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { LogoMark } from '@/components/brand/Logo'
@@ -35,6 +37,7 @@ export function ManageBooking() {
   const [problem, setProblem] = useState<string | null>(null)
   const [ask, question] = useConfirm()
   const [tz] = useState(guestZone)
+  const [now] = useState(() => Date.now())
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -120,6 +123,7 @@ export function ManageBooking() {
         </dd>
         <dt className="sr-only">Where</dt>
         <dd className="flex items-center gap-2 text-muted-foreground"><Video className="size-4" aria-hidden="true" />{b.meeting}{!cancelled && (b.joinUrl ?? b.meetUrl) && <> · <a href={b.joinUrl ?? b.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join</a></>}</dd>
+        {b.description && <><dt className="sr-only">About</dt><dd><MeetingAbout text={b.description} className="border-t border-line pt-2.5" /></dd></>}
       </dl>
 
       {cancelled ? (
@@ -130,6 +134,15 @@ export function ManageBooking() {
         <div className="mt-6 flex flex-wrap gap-2">
           <Button variant="action" onClick={() => { setNotice(null); setMode('reschedule') }}><CalendarClock className="size-4" aria-hidden="true" />Reschedule</Button>
           <Button variant="outline" onClick={cancel} className="text-danger"><X className="size-4" aria-hidden="true" />Cancel booking</Button>
+        </div>
+      )}
+      {!cancelled && b.end.getTime() > now && (
+        <div className="mt-6">
+          <AddToCalendar event={{
+            uid: b.id, start: b.start, end: b.end, title: `${b.eventTitle} with ${b.hostName}`,
+            description: [b.joinUrl ?? b.meetUrl ? `Join: ${b.joinUrl ?? b.meetUrl}` : '', b.description, 'Booked with Avasara.'].filter(Boolean).join('\n'),
+          }} />
+          <p className="mt-2 text-[13px] text-muted-foreground">{b.invited ? 'Google also emailed you an invite. Add it here only if you can’t find that one.' : 'If you move this booking later, add it again and delete the old one.'}</p>
         </div>
       )}
       <p className="mt-6 flex items-start gap-2 text-[13px] text-muted-foreground">
