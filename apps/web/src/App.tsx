@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { PageLoading } from '@/components/layout/PageLoading'
 import { PageBoundary } from '@/components/layout/PageBoundary'
 import { track } from '@/lib/analytics'
+import { framed } from '@/lib/embed'
 import { nextPages, pages, preloadWhenIdle } from '@/lib/preload'
 import { applySeo, GUIDES } from '@/lib/seo'
 import { hasSessionHint } from '@/lib/session-hint'
@@ -11,6 +12,7 @@ const Landing = lazy(() => pages.landing().then((m) => ({ default: m.Landing }))
 const Login = lazy(() => pages.login().then((m) => ({ default: m.Login })))
 const Dashboard = lazy(() => pages.dashboard().then((m) => ({ default: m.Dashboard })))
 const BookingPage = lazy(() => pages.booking().then((m) => ({ default: m.BookingPage })))
+const Embed = lazy(() => pages.embed().then((m) => ({ default: m.Embed })))
 const DemoBooking = lazy(() => pages.demo().then((m) => ({ default: m.DemoBooking })))
 const DemoManage = lazy(() => pages.demo().then((m) => ({ default: m.DemoManage })))
 const NotFound = lazy(() => pages.notFound().then((m) => ({ default: m.NotFound })))
@@ -19,6 +21,7 @@ const Bookings = lazy(() => pages.bookings().then((m) => ({ default: m.Bookings 
 const Meetings = lazy(() => pages.meetings().then((m) => ({ default: m.Meetings })))
 const Hours = lazy(() => pages.hours().then((m) => ({ default: m.Hours })))
 const Profile = lazy(() => pages.profile().then((m) => ({ default: m.Profile })))
+const Connect = lazy(() => pages.connect().then((m) => ({ default: m.Connect })))
 const Insights = lazy(() => pages.insights().then((m) => ({ default: m.Insights })))
 const Setup = lazy(() => pages.setup().then((m) => ({ default: m.Setup })))
 const Database = lazy(() => pages.database().then((m) => ({ default: m.Database })))
@@ -43,7 +46,7 @@ function ScrollToTop() {
 const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db', '/privacy', '/terms', '/demo', ...GUIDES]
 /** Route pattern only: never the handle or anything a person typed. */
 // Never record the guest's secret token: /b/<id>/<token> becomes /b/:id.
-const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/') ? p : '404')
+const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/embed/') ? '/embed/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/') ? p : '404')
 
 function PageViews() {
   const { key, pathname } = useLocation()
@@ -64,6 +67,13 @@ function Seo() {
   return null
 }
 
+/** Safety net: inside another website only /embed/ may show. Loading any other page for real gets it refused. */
+function OnlyEmbedIsFramed() {
+  const { pathname } = useLocation()
+  useEffect(() => { if (framed() && !pathname.startsWith('/embed/')) window.location.reload() }, [pathname])
+  return null
+}
+
 /** Fetch the next likely pages while the browser is idle, so clicks open instantly. */
 function Preload() {
   const { pathname } = useLocation()
@@ -76,6 +86,7 @@ export function App() {
   return (
     <>
       <ScrollToTop />
+      <OnlyEmbedIsFramed />
       <PageViews />
       <Seo />
       <Preload />
@@ -91,10 +102,12 @@ export function App() {
           <Route path="meetings" element={<Meetings />} />
           <Route path="hours" element={<Hours />} />
           <Route path="insights" element={<Insights />} />
+          <Route path="connect" element={<Connect />} />
           <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="/setup" element={<Setup />} />
         <Route path="/u/:handle" element={<BookingPage />} />
+        <Route path="/embed/:handle" element={<Embed />} />
         <Route path="/b/:id/:token" element={<ManageBooking />} />
         <Route path="/b/:id" element={<ManageBooking />} />
         {/* Demo: sample data in the visitor's browser, in every mode. */}

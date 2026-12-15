@@ -1,4 +1,5 @@
 // Clean links (no #), as served by Cloudflare. Run with: E2E_ROUTER=path pnpm e2e
+import { createServer } from 'node:http'
 import { expect, test } from './fixtures'
 
 test('clean links: book, open the private link directly, cancel; the token never leaves the #', async ({ page }) => {
@@ -82,4 +83,53 @@ test('clean links: the app takes over a ready-made page without leaving a second
   await page.getByRole('navigation', { name: 'More guides' }).getByRole('link', { name: 'For tutors and coaches' }).click()
   await expect(page).toHaveTitle(/tutors and coaches/)
   expect(errors).toEqual([])
+})
+
+// The embed on "someone else's website": a real little server on another origin that loads our real embed.js.
+// (A page faked with page.route has no address, and Chrome then refuses it access to this computer.)
+async function shop(page: import('@playwright/test').Page, site: string, body: string) {
+  const server = createServer((_req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(`<!doctype html><title>Shop</title><body><h1>My shop</h1>${body}<script>window.got=[];document.addEventListener('avasara:booked',e=>got.push(e.detail))</script><script async src="${site}embed.js"></script>`) })
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready))
+  page.once('close', () => server.close())
+  await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`)
+}
+
+test('embed: books inside another website, grows to fit, reports the booking without guest details', async ({ page, baseURL }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  await shop(page, baseURL!, '<div data-avasara="priya" data-meeting="intro"></div>')
+  const f = page.frameLocator('iframe[title="Book a time"]')
+  await expect(f.getByRole('heading', { name: 'Pick a time' })).toBeVisible() // data-meeting went straight to its times
+  const fits = () => page.locator('iframe').evaluate((el) => (el as HTMLIFrameElement).getBoundingClientRect().height)
+  await f.getByRole('group', { name: /times$/ }).getByRole('button').first().click()
+  await f.getByRole('button', { name: /^Continue/ }).click()
+  await f.getByLabel('Name').fill('Rahul Verma')
+  await f.getByLabel('Email').fill('rahul@example.com')
+  await expect.poll(fits).not.toBe(640) // the frame follows its content
+  expect(await f.locator('html').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+  await f.getByRole('button', { name: 'Confirm booking' }).click()
+  await expect(f.getByRole('heading', { name: "You're booked" })).toBeVisible()
+  const got = await page.evaluate(() => (window as unknown as { got: object[] }).got)
+  expect(got).toHaveLength(1)
+  expect(Object.keys(got[0]).sort()).toEqual(['end', 'meeting', 'start'])
+  for (const a of await f.locator('a').all()) expect(await a.getAttribute('target'), await a.textContent() ?? '').toBe('_blank')
+  expect(errors).toEqual([])
+})
+
+test('embed: the pop-up opens from a button and closes with Escape', async ({ page, baseURL }) => {
+  await shop(page, baseURL!, `<a href="${baseURL}u/priya" data-avasara-popup="priya">Book a time</a>`)
+  await page.getByRole('link', { name: 'Book a time' }).click()
+  await expect(page.frameLocator('dialog iframe').getByRole('heading', { level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: 'Close' }).focus()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog')).toHaveCount(0)
+})
+
+test('embed: every other page refuses to show inside another website', async ({ page, baseURL }) => {
+  for (const path of ['u/priya', 'login', 'app', 'b/00000000-0000-4000-8000-000000000000', 'embed/../app']) {
+    // It may break out so fast that it interrupts the shop page still loading: also a refusal.
+    await shop(page, baseURL!, `<iframe src="${baseURL}${path}"></iframe>`).catch((e: Error) => { if (!e.message.includes('interrupted')) throw e })
+    // Hidden in the frame, or (where the browser allows it) the whole tab moves to our own page.
+    await expect.poll(async () => page.url().startsWith(baseURL!) || await page.frameLocator('iframe').locator('html').isHidden().catch(() => false), { message: path }).toBe(true)
+  }
 })

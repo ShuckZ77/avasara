@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Check, ChevronDown, Copy, Download } from 'lucide-react'
+import { Check, ChevronDown, Code, Copy, Download } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { shareTexts } from '@/lib/host-messages'
 import { qrMatrix, qrPath } from '@/lib/qr'
@@ -12,9 +13,12 @@ export function ShareKit({ url, name, handle }: { url: string; name: string; han
   const [open, setOpen] = useState(false)
   return (
     <div className="mt-4 border-t border-line pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="tap flex items-center gap-1 text-[14px] font-medium text-accent-ink">
         QR code and ready texts <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
       </button>
+      <Link to="/app/connect" className="tap inline-flex items-center gap-1.5 text-[14px] font-medium"><Code className="size-4" aria-hidden="true" />Put it on your website</Link>
+      </div>
       {open && <Kit url={url} name={name} handle={handle} />}
     </div>
   )

@@ -38,7 +38,7 @@ test('phone tour', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Confirm booking' }).click(); await expect(page.getByRole('heading', { name: "You're booked" })).toBeVisible(); await shot('12-guest-booked')
   await page.getByRole('link', { name: 'Manage booking' }).click(); await expect(page.getByRole('heading', { name: 'Your booking' })).toBeVisible(); await shot('13-guest-private-page')
 
-  for (const [name, path] of [['14-bookings', 'bookings'], ['15-hours', 'hours'], ['16-insights', 'insights'], ['17-profile', 'profile']]) {
+  for (const [name, path] of [['14-bookings', 'bookings'], ['15-hours', 'hours'], ['16-insights', 'insights'], ['17-profile', 'profile'], ['17-website', 'connect']]) {
     await page.goto(`#/app/${path}`); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await shot(name)
   }
   for (const g of ['calendly-alternative', 'whatsapp-booking-link', 'tutors-and-coaches', 'doctors-and-clinics']) { await page.goto(`#/guides/${g}`); await shot(`18-${g}`) }

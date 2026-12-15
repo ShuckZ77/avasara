@@ -8,7 +8,7 @@ import { useMyBookings } from '@/hooks/useMyBookings'
 import { insights, type Change } from '@/lib/insights'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const SOURCES: Record<string, string> = { whatsapp: 'WhatsApp', qr: 'QR code', bio: 'Instagram or LinkedIn bio', email: 'Email signature', '': 'Link without a tag' }
+const SOURCES: Record<string, string> = { whatsapp: 'WhatsApp', qr: 'QR code', bio: 'Instagram or LinkedIn bio', email: 'Email signature', website: 'Your website', '': 'Link without a tag' }
 const shortDay = (d: string) => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const hour = (h: number) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h)))
 

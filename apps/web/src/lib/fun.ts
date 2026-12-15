@@ -35,4 +35,4 @@ export function useRotatingLine(lines: string[], ms = 2000): string {
 }
 
 /** Real guest pages (a host's booking link or a guest's private link) stay strictly professional. */
-export const onGuestPage = () => /\/(u|b)\//.test(window.location.pathname + window.location.hash)
+export const onGuestPage = () => /\/(u|b|embed)\//.test(window.location.pathname + window.location.hash)

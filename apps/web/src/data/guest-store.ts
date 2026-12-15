@@ -13,6 +13,8 @@ export interface GuestStore {
   store: DataStore
   /** Where this flow's pages live: '' for real links, '/demo' for the demo. */
   base: string
+  /** Shown inside another website (pages/Embed.tsx): links open in a new tab. */
+  embed?: boolean
 }
 
 export const GuestStoreContext = createContext<GuestStore | null>(null)

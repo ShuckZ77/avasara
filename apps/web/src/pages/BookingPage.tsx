@@ -24,6 +24,7 @@ import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { PLACEHOLDER } from '@/lib/personas'
 import { BOOKED_LINES, useFunLine } from '@/lib/fun'
+import { tellParent } from '@/lib/embed'
 import { currentSource } from '@/lib/source'
 import { botCheckKey, useBotCheck } from '@/lib/turnstile'
 
@@ -89,13 +90,18 @@ export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date;
 }
 
 function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
-  const { store, base } = useGuestStore()
+  const { store, base, embed } = useGuestStore()
+  const newTab = embed ? '_blank' : undefined // nothing else may open inside someone's website
   const paths = guestPaths(base)
   const bookedLine = useFunLine(BOOKED_LINES) // demo only (see the confirmation)
   const [now] = useState(() => nowProp ?? new Date())
   const [tz, setTz] = useState(initialTimeZone)
   const [tzOpen, setTzOpen] = useState(false)
-  const [event, setEvent] = useState<EventType | null>(host.eventTypes.length === 1 ? host.eventTypes[0] : null)
+  const [event, setEvent] = useState<EventType | null>(() => {
+    if (host.eventTypes.length === 1) return host.eventTypes[0]
+    const wanted = /[?&]meeting=([a-z0-9-]+)/.exec(window.location.href)?.[1] // a link to one meeting
+    return host.eventTypes.find((t) => t.slug === wanted) ?? null
+  })
   const byPhone = !!event && hostCalls(event.meeting)
   const onWhatsApp = event?.meeting === WHATSAPP_CALL
   const [step, setStep] = useState<Step>(event ? 'time' : 'type')
@@ -235,6 +241,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       if (!alive.current) return
       setReceipt(r)
       setStep('done')
+      if (embed) tellParent({ avasara: 'booked', meeting: event!.slug, start: r.start.toISOString(), end: r.end.toISOString() })
       setRefresh((n) => n + 1)
       track('booking_completed', { duration_min: event!.durationMin, days_ahead: daysAhead(pick!), tz_differs: differentZone })
     } catch (err) {
@@ -284,7 +291,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <div className="border-b border-line bg-action-tint/60">
+      {!embed && <div className="border-b border-line bg-action-tint/60">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-[clamp(16px,4vw,32px)] py-2">
           {store.kind === 'local' && (
             // The demo is reached from the home page, so it offers a clear way back. Real booking pages don't:
@@ -303,7 +310,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
           </p>
           <ThemeToggle />
         </div>
-      </div>
+      </div>}
 
       <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-4 px-[clamp(16px,4vw,32px)] py-4 md:grid-cols-[300px_1fr] md:gap-6 md:py-10">
         {/* Host and meeting summary. Phones: one compact block so the time picker starts near the top. */}
@@ -459,7 +466,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 {step === 'booking' && <span aria-hidden="true" className="book-progress absolute inset-x-0 bottom-0 h-[3px] bg-on-action/70" />}
               </Button>
               <p className="mt-3 text-[13px] text-muted-foreground">
-                Your details are shared with {host.name.split(' ')[0]} for this meeting. See our <Link to="/privacy">Privacy Policy</Link>.
+                Your details are shared with {host.name.split(' ')[0]} for this meeting. See our <Link to="/privacy" target={newTab}>Privacy Policy</Link>.
               </p>
             </form>
           )}
@@ -505,7 +512,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                       {copied ? 'Copied' : 'Copy link'}
                     </Button>
                     <Button variant="ghost" asChild>
-                      <Link to={paths.manage(receipt.id, receipt.cancelToken)} className="text-ink no-underline">Manage booking</Link>
+                      <Link to={paths.manage(receipt.id, receipt.cancelToken)} target={newTab} className="text-ink no-underline">Manage booking</Link>
                     </Button>
                   </div>
                 </div>
@@ -517,7 +524,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       </main>
 
       <p className="pb-8 text-center text-[13px] text-muted-foreground">
-        <Link to="/" className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
+        <Link to="/" target={newTab} className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
           <LogoMark className="size-5 rounded-md text-[12px]" /> Booked with Avasara · Get your own link
         </Link>
       </p>
@@ -549,6 +556,7 @@ function CantLoadPage({ message, onRetry }: { message: string; onRetry: () => vo
 }
 
 function NoSuchPage({ handle }: { handle: string }) {
+  const newTab = useGuestStore().embed ? '_blank' : undefined
   return (
     <div className="flex min-h-svh flex-col items-center justify-center px-5 text-center">
       <LogoMark className="size-12 rounded-xl text-2xl" />
@@ -557,8 +565,8 @@ function NoSuchPage({ handle }: { handle: string }) {
         Nobody uses the link <span className="font-medium text-ink">/u/{handle}</span> yet. Check the link with the person who sent it.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Button variant="outline" asChild><Link to="/demo" className="text-ink no-underline">See a demo page</Link></Button>
-        <Button variant="action" asChild><Link to="/login" className="text-on-action no-underline">Get your own link</Link></Button>
+        <Button variant="outline" asChild><Link to="/demo" target={newTab} className="text-ink no-underline">See a demo page</Link></Button>
+        <Button variant="action" asChild><Link to="/login" target={newTab} className="text-on-action no-underline">Get your own link</Link></Button>
       </div>
     </div>
   )

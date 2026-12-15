@@ -78,9 +78,15 @@ function csp(): Plugin {
         '  Referrer-Policy: strict-origin-when-cross-origin',
         '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
         '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
+        // The embed page is made for other websites (public/embed.js): drop the two headers that forbid framing. The
+        // same policy still applies through the <meta> tag. Must come after the rule above.
+        // https://developers.cloudflare.com/pages/configuration/headers/#detach-a-header
+        '/embed/*',
+        '  ! X-Frame-Options',
+        '  ! Content-Security-Policy',
         // Personal and signed-in pages stay out of search results.
         // https://developers.google.com/search/docs/crawling-indexing/block-indexing
-        ...['/u/*', '/b/*', '/demo/b/*', '/app', '/app/*', '/setup', '/login', '/stats'].flatMap((p) => [p, '  X-Robots-Tag: noindex']),
+        ...['/u/*', '/embed/*', '/b/*', '/demo/b/*', '/app', '/app/*', '/setup', '/login', '/stats'].flatMap((p) => [p, '  X-Robots-Tag: noindex']),
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
         '',
@@ -90,7 +96,7 @@ function csp(): Plugin {
 }
 
 /**
- * Faster booking pages (clean-link cloud builds): on /u/<name>, index.html itself asks the server for the page and starts
+ * Faster booking pages (clean-link cloud builds): on /u/<name> and /embed/<name>, index.html itself asks the server for the page and starts
  * downloading the page's code at once, instead of after the app has loaded. SupabaseStore.getPublicHost picks the answer up.
  * Must come before csp(), which allows inline scripts by their hash.
  */
@@ -119,7 +125,7 @@ function earlyPage(): Plugin {
       }
       add(booking.fileName)
       const script = `(function () {
-        var m = /^\\/u\\/([a-z0-9-]{3,30})\\/?$/i.exec(location.pathname);
+        var m = /^\\/(?:u|embed)\\/([a-z0-9-]{3,30})\\/?$/i.exec(location.pathname);
         if (!m || !window.fetch) return;
         var from = Date.now(), to = from + 8 * 864e5, handle = m[1].toLowerCase();
         var reply = fetch(${JSON.stringify(`${url}/functions/v1/slots${region}`)}, { method: "POST", headers: { "Content-Type": "text/plain" },

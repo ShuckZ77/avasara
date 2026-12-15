@@ -23,7 +23,7 @@ export function remoteSink(config: CloudConfig): Sink {
   window.addEventListener('pagehide', flush)
   return (e) => {
     if (navigator.webdriver) return
-    const handle = /\/u\/([a-z0-9-]{3,30})/i.exec(window.location.href)?.[1]?.toLowerCase()
+    const handle = /\/(?:u|embed)\/([a-z0-9-]{3,30})/i.exec(window.location.href)?.[1]?.toLowerCase()
     if (handle && hasSessionHint()) return // a host looking at booking pages isn't a guest
     queue.push({ ...e, handle })
     if (queue.length >= MAX) flush()

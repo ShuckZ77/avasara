@@ -14,8 +14,8 @@
     <meta name="google-site-verification" content="fjGGdWdW9zfU2JN_PhHN0Jckpo5zLxB3QDu1AqT8r4g" />
     <script>
       // Clickjacking guard: never show the app inside another site's frame (GitHub Pages can't send the
-      // frame-ancestors header, and browsers ignore it in a <meta> CSP). Revisit if we add an embed widget.
-      if (window.top !== window.self) {
+      // frame-ancestors header, and browsers ignore it in a <meta> CSP). Only /embed/<name> is made to be framed.
+      if (window.top !== window.self && !/^\/embed\/[a-z0-9-]+\/?$/i.test(window.location.pathname)) {
         document.documentElement.style.display = "none";
         try { window.top.location.href = window.location.href; } catch (e) {}
       }

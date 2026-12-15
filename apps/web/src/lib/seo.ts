@@ -51,7 +51,7 @@ export const GUIDES = Object.keys(PUBLIC_PAGES).filter((p) => p.startsWith('/gui
 /** Tab title for any route. Other pages get a plain one: never a name or anything a person typed. */
 export function titleFor(pathname: string): string {
   if (PUBLIC_PAGES[pathname]) return PUBLIC_PAGES[pathname].title
-  if (pathname === '/demo' || pathname.startsWith('/u/')) return 'Book a time | Avasara'
+  if (pathname === '/demo' || pathname.startsWith('/u/') || pathname.startsWith('/embed/')) return 'Book a time | Avasara'
   if (pathname.startsWith('/b/') || pathname.startsWith('/demo/b/')) return 'Your booking | Avasara'
   if (pathname === '/app' || pathname.startsWith('/app/')) return 'Dashboard | Avasara'
   if (pathname === '/login') return 'Sign in | Avasara'
