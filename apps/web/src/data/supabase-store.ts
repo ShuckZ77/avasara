@@ -2,8 +2,8 @@
 // - The Supabase library loads on first use (dynamic import), so guests' first page stays small.
 // - Security lives in the database: RLS + grants (0001/0002) decide what each call may touch;
 //   multi-row saves are single-transaction functions (0003). This file never sends a host id it chose itself.
-// - Guests never load the Supabase library: their calls are plain fetch to PostgREST (public host) and to the
-//   server functions slots / book / manage (supabase/functions), which hold the service role. Reads retry on
+// - Guests never load the Supabase library: their calls are plain fetch to the server functions
+//   slots / book / manage (supabase/functions), which hold the service role. Reads retry on
 //   network loss; a booking is never retried automatically (it could otherwise be made twice).
 // Docs: https://supabase.com/docs/reference/javascript/introduction
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -24,6 +24,12 @@ const ACCOUNT_QUERY = `id,handle,name,headline,time_zone,place,role,created_at,e
 
 export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string; calendar: boolean; sheetId?: string }
 type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: string }
+/** The `slots` function's "page" answer (supabase/functions/_shared/booking-api.ts PageView). */
+interface PageReply { profile: Omit<ProfileRow, 'role' | 'created_at'>; eventTypes: EventTypeRow[]; free: Record<string, string[]> }
+const DAY = 86_400_000
+const FIRST_VIEW_MS = 60_000 // free times that came with the page are shown for up to a minute
+/** The first call, sent by index.html before this code had loaded (vite.config.ts earlyPage). */
+declare global { interface Window { __avasaraPage?: { handle: string; from: number; to: number; reply: Promise<Response> } } }
 type AccountRow = ProfileRow & { event_types: EventTypeRow[]; availability_weekly: WeeklyRow[]; availability_overrides: OverrideRow[] }
 interface PgError { code?: string; message?: string; status?: number }
 
@@ -65,14 +71,23 @@ export class SupabaseStore implements DataStore {
     this.retryDelayMs = opts.retryDelayMs ?? 500
   }
 
-  /** Plain fetch for guest calls. `retry`: safe reads only (network loss or 5xx; waits 0.5 s, then 1 s). */
-  private async request<T>(path: string, init: RequestInit, retry: boolean): Promise<T> {
+  /** Free times that arrived with the public page (first week). Dropped as soon as a booking is tried. */
+  private firstView: { handle: string; from: number; to: number; at: number; free: Record<string, string[]> } | null = null
+
+  /** Guest call to a server function. `retry`: safe reads only (network loss or 5xx; waits 0.5 s, then 1 s).
+   *  Sent as text/plain with no extra headers, so browsers skip the CORS preflight (a whole extra trip). No cookies or
+   *  sign-in are involved, and the functions check every input themselves.
+   *  https://developer.mozilla.org/docs/Web/HTTP/Guides/CORS#simple_requests
+   *  Runs next to the database (our region); retries let Supabase choose, in case that region has trouble.
+   *  https://supabase.com/docs/guides/functions/regional-invocation
+   *  `early`: the answer to the same call, already under way. */
+  private async request<T>(path: string, body: unknown, retry: boolean, early?: Promise<Response>): Promise<T> {
     const attempts = retry ? 3 : 1
     for (let i = 0; ; i++) {
       let res: Response | null = null
       try {
-        res = await this.fetchFn(`${this.config.url}${path}`, {
-          ...init, headers: { apikey: this.config.key, 'Content-Type': 'application/json', Accept: 'application/json' },
+        res = i === 0 && early ? await early : await this.fetchFn(`${this.config.url}${path}${i === 0 ? this.inRegion() : ''}`, {
+          method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' },
         })
       } catch { /* network loss: maybe retry below */ }
       if (res?.ok) return (await res.json()) as T
@@ -86,8 +101,9 @@ export class SupabaseStore implements DataStore {
   }
 
   private fn<T>(name: 'slots' | 'book' | 'manage', body: unknown, retry: boolean) {
-    return this.request<T>(`/functions/v1/${name}`, { method: 'POST', body: JSON.stringify(body) }, retry)
+    return this.request<T>(`/functions/v1/${name}`, body, retry)
   }
+  private inRegion() { return this.config.region ? `?forceFunctionRegion=${this.config.region}` : '' }
 
   /** The Supabase client, created once. PKCE: Google returns ?code=, never tokens in the URL (and no clash with #/ routes). */
   client(): Promise<SupabaseClient> {
@@ -130,23 +146,35 @@ export class SupabaseStore implements DataStore {
   async getPublicHost(handle: string): Promise<PublicHost | null> {
     const h = handle.toLowerCase()
     if (handleProblem(h)) return null // not a valid link name: no request needed
-    const rest = <T,>(q: string) => this.request<T>(`/rest/v1/${q}`, { method: 'GET' }, true)
-    const [p] = await rest<ProfileRow[]>(`public_profiles?select=id,handle,name,headline,place,time_zone&handle=eq.${encodeURIComponent(h)}`)
-    if (!p) return null
-    const events = await rest<EventTypeRow[]>(`event_types?select=${EVENT_COLS}&host_id=eq.${p.id}&active=eq.true&order=created_at`)
-    return {
-      profile: profileFromRow({ ...p, role: 'host', created_at: '' } as ProfileRow),
-      eventTypes: (events as EventTypeRow[]).map(eventTypeFromRow),
+    // One call: profile, meetings and the first free times. From "now" for 8 days covers the first week in any time zone.
+    const sent = typeof window !== 'undefined' && window.__avasaraPage?.handle === h ? window.__avasaraPage : undefined
+    if (sent) delete window.__avasaraPage // good for one use
+    const from = sent?.from ?? Date.now()
+    const to = sent?.to ?? from + 8 * DAY
+    let r: PageReply
+    try {
+      r = await this.request<PageReply>('/functions/v1/slots', { action: 'page', handle: h, from: new Date(from).toISOString(), to: new Date(to).toISOString() }, true, sent?.reply)
+    } catch (e) {
+      if (e instanceof AvasaraError && e.code === 'AVA-2001') return null
+      throw e
     }
+    this.firstView = { handle: h, from, to, at: Date.now(), free: r.free }
+    return { profile: profileFromRow({ ...r.profile, role: 'host', created_at: '' }), eventTypes: r.eventTypes.map(eventTypeFromRow) }
   }
 
   async getFreeSlots(q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]> {
+    const v = this.firstView
+    // Times before the page was opened are past, so "from" may be earlier the same day.
+    if (v && v.handle === q.handle.toLowerCase() && v.free[q.eventSlug] && Date.now() - v.at < FIRST_VIEW_MS && q.from.getTime() > v.from - 2 * DAY && q.to.getTime() <= v.to) {
+      return v.free[q.eventSlug].map((s) => new Date(s)).filter((d) => d >= q.from && d < q.to)
+    }
     const r = await this.fn<{ slots: string[] }>('slots', { handle: q.handle, eventSlug: q.eventSlug, from: q.from.toISOString(), to: q.to.toISOString() }, true)
     return r.slots.map((s) => new Date(s))
   }
 
   /** The server re-checks the time and saves it; never retried automatically (no double bookings). */
   async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string }): Promise<BookingReceipt> {
+    this.firstView = null // whatever happens next, show fresh times afterwards
     const { name, email, phone, notes } = input.guest
     const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; invited?: boolean }>('book', {
       handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
@@ -240,7 +268,7 @@ export class SupabaseStore implements DataStore {
     const token = data.session?.access_token ?? fail('AVA-1001')
     let res: Response
     try {
-      res = await this.fetchFn(`${this.config.url}/functions/v1/${name}`, {
+      res = await this.fetchFn(`${this.config.url}/functions/v1/${name}${this.inRegion()}`, {
         method: 'POST', body: JSON.stringify(body),
         headers: { apikey: this.config.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       })

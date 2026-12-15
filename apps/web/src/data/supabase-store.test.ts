@@ -116,33 +116,69 @@ describe('error mapping', () => {
 })
 
 describe('SupabaseStore (guest side)', () => {
-  it('reads a public host from the safe view and only active meeting types', async () => {
-    const { store, calls } = storeWith((c) => {
-      if (c.path === 'public_profiles') return { body: [{ id: UID, handle: 'anita', name: 'Anita Rao', headline: null, place: 'India', time_zone: 'Asia/Kolkata' }] }
-      if (c.path === 'event_types') return { body: [eventRow()] }
-    })
+  const pageReply = { profile: { id: UID, handle: 'anita', name: 'Anita Rao', headline: null, place: 'India', time_zone: 'Asia/Kolkata' }, eventTypes: [eventRow()], free: {} as Record<string, string[]> }
+  const soon = (h: number) => new Date(Date.now() + h * 3600_000)
+  it('reads the public page in one call, without a CORS preflight, next to the database', async () => {
+    const net = fakeNetwork((c) => (c.path === 'slots' ? { body: pageReply } : undefined))
+    const store = new SupabaseStore({ url: URL_, key: 'k', region: 'ap-northeast-1' }, { fetch: net.fetch as typeof fetch })
     const host = await store.getPublicHost('Anita')
     expect(host?.profile).toMatchObject({ handle: 'anita', name: 'Anita Rao', place: 'India' })
     expect(host?.eventTypes.map((e) => e.slug)).toEqual(['intro'])
-    expect(calls[0].query.get('handle')).toBe('eq.anita')
-    expect(calls[1].query.get('active')).toBe('eq.true')
-    expect(calls[1].query.get('host_id')).toBe(`eq.${UID}`)
+    expect(net.calls).toHaveLength(1)
+    expect(net.calls[0].body).toMatchObject({ action: 'page', handle: 'anita' })
+    expect(net.calls[0].query.get('forceFunctionRegion')).toBe('ap-northeast-1')
+    expect([...net.calls[0].headers]).toEqual([['content-type', 'text/plain']]) // anything more triggers a preflight
+  })
+  it('a retry lets Supabase choose the region, in case ours has trouble', async () => {
+    let n = 0
+    const net = fakeNetwork(() => (n++ ? { body: pageReply } : { status: 503, body: {} }))
+    await new SupabaseStore({ url: URL_, key: 'k', region: 'ap-northeast-1' }, { fetch: net.fetch as typeof fetch, retryDelayMs: 1 }).getPublicHost('anita')
+    expect(net.calls.map((c) => c.query.get('forceFunctionRegion'))).toEqual(['ap-northeast-1', null])
+  })
+  it('the first week comes with the page; other weeks, other types and anything after a booking try are asked again', async () => {
+    const t = [soon(5), soon(30), soon(24 * 7.5)].map((d) => d.toISOString())
+    const { store, calls } = storeWith((c) => (c.path === 'book' ? { status: 409, body: { error: { code: 'AVA-3001' } } } : c.path === 'slots' ? { body: (c.body as { action?: string }).action ? { ...pageReply, free: { intro: t } } : { slots: [] } } : undefined))
+    await store.getPublicHost('anita')
+    const week = { handle: 'anita', eventSlug: 'intro', from: soon(-5), to: soon(24 * 7 - 5) }
+    expect((await store.getFreeSlots(week)).map((d) => d.toISOString())).toEqual(t.slice(0, 2))
+    expect(calls).toHaveLength(1)
+    await store.getFreeSlots({ ...week, from: week.to, to: soon(24 * 14 - 5) })
+    await store.getFreeSlots({ ...week, eventSlug: 'other' })
+    expect(calls).toHaveLength(3)
+    await code(store.createBooking({ handle: 'anita', eventSlug: 'intro', start: soon(5), guest: { name: 'Ravi', email: 'r@x.io' } }))
+    expect(await store.getFreeSlots(week)).toEqual([])
+    expect(calls).toHaveLength(5)
+  })
+  it('uses the call index.html already sent, once, and only for the same link', async () => {
+    const early = (body: unknown, status = 200) => ({ handle: 'anita', from: Date.now(), to: Date.now() + 1, reply: Promise.resolve(new Response(JSON.stringify(body), { status })) })
+    const { store, calls } = storeWith((c) => (c.path === 'slots' ? { body: pageReply } : undefined))
+    window.__avasaraPage = early(pageReply)
+    expect((await store.getPublicHost('anita'))?.profile.name).toBe('Anita Rao')
+    expect(calls).toHaveLength(0)
+    await store.getPublicHost('anita')
+    expect(calls).toHaveLength(1)
+    window.__avasaraPage = early({}, 500) // it failed: ask again
+    expect(await store.getPublicHost('anita')).not.toBeNull()
+    expect(calls).toHaveLength(2)
+    window.__avasaraPage = early(pageReply)
+    await store.getPublicHost('priya')
+    expect(calls).toHaveLength(3)
+    delete window.__avasaraPage
   })
   it('returns null for an unknown link', async () => {
-    expect(await storeWith((c) => (c.path === 'public_profiles' ? { body: [] } : undefined)).store.getPublicHost('nobody')).toBeNull()
+    expect(await storeWith(() => ({ status: 404, body: { error: { code: 'AVA-2001' } } })).store.getPublicHost('nobody')).toBeNull()
   })
   it('offline: guest reads are tried 3 times, then show AVA-9003', async () => {
     const { store, attempts } = storeWith(() => undefined, { offline: true })
     expect(await code(store.getPublicHost('anita'))).toBe('AVA-9003')
     expect(attempts.n).toBe(3)
   })
-  it('free times come from the slots function, with only the public key (no Supabase library for guests)', async () => {
+  it('free times come from the slots function, with no key or sign-in (no Supabase library for guests)', async () => {
     const { store, calls } = storeWith((c) => (c.path === 'slots' ? { body: { slots: ['2027-01-04T04:30:00.000Z'] } } : undefined))
     const from = new Date('2027-01-03T18:30:00Z')
     const to = new Date('2027-01-10T18:30:00Z')
     expect(await store.getFreeSlots({ handle: 'anita', eventSlug: 'intro', from, to })).toEqual([new Date('2027-01-04T04:30:00Z')])
     expect(calls[0]).toMatchObject({ method: 'POST', body: { handle: 'anita', eventSlug: 'intro', from: from.toISOString(), to: to.toISOString() } })
-    expect(calls[0].headers.get('apikey')).toBe('sb_publishable_test')
     expect(calls[0].headers.get('Authorization')).toBeNull()
   })
   it('booking: receipt with the private token; a taken time is AVA-3001; a server error is never retried', async () => {

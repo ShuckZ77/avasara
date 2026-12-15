@@ -4,7 +4,7 @@
 // Rules: validate everything from the browser, re-check every time with the SAME scheduling code as the app
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
 import { AvasaraError, PHONE_CALL, wantsMeet } from './core/model.ts'
-import type { BookingRow } from './core/rows.ts'
+import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
 import { noGuard, type Guard } from './guard.ts'
@@ -129,6 +129,39 @@ export async function slots(input: unknown, db: Db, clock: Clock, calendars: Cal
   const busy = cal ? await soft('busy', log, () => cal.busy(from, to), []) : []
   return { slots: freeStarts(ctx, from, to, now, busy).map((d) => d.toISOString()) }
 }
+
+/** What a guest's first view needs, in one answer. Same public columns as the public_profiles view. */
+export interface PageView {
+  profile: Pick<ProfileRow, 'id' | 'handle' | 'name' | 'headline' | 'place' | 'time_zone'>
+  eventTypes: EventTypeRow[]
+  /** Free start times in [from, to) per meeting type (the first few types; others are asked for when picked). */
+  free: Record<string, string[]>
+}
+const PAGE_TYPES = 5
+
+/** POST slots { action: 'page', handle, from, to } -> profile + active meeting types + first free times.
+ *  One call instead of three in a row: each trip from a phone in India to the server costs time. */
+export async function page(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, guard: Guard = noGuard): Promise<PageView> {
+  const b = asBody(input)
+  const handle = str(b, 'handle', HANDLE, { max: 30 })!
+  const from = time(b, 'from')
+  const to = time(b, 'to')
+  if (to <= from || to.getTime() - from.getTime() > 10 * DAY) fail('AVA-2005')
+  const now = clock.now()
+  const [found] = await Promise.all([db.hostByHandle(handle, sinceFor(now)), guard.visitor('slots')])
+  const host = found ?? fail('AVA-2001')
+  const { id, name, headline, place, time_zone } = host.profile
+  const eventTypes = host.eventTypes.filter((e) => e.active).sort((a, z) => a.created_at.localeCompare(z.created_at))
+  const cal = eventTypes.length ? await soft('connect', log, () => calendars.forHost(id), null) : null
+  const busy = cal ? await soft('busy', log, () => cal.busy(from, to), []) : []
+  const free = Object.fromEntries(eventTypes.slice(0, PAGE_TYPES).map((e) =>
+    [e.slug, freeStarts(schedulingContext(host, e.slug), from, to, now, busy).map((d) => d.toISOString())]))
+  return { profile: { id, handle: host.profile.handle, name, headline, place, time_zone }, eventTypes, free }
+}
+
+/** The `slots` function: a guest's first view (action "page") or one meeting type's free times. */
+export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log?, Guard?]): Promise<PageView | { slots: string[] }> =>
+  ((input as Body | null)?.action === 'page' ? page(input, ...rest) : slots(input, ...rest))
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
 export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; invited: boolean }> {

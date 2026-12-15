@@ -65,6 +65,12 @@ jobs:
       - name: Health check after deploy
         if: steps.sb.outputs.enabled == 'true'
         run: curl -sS --max-time 30 --retry 3 --retry-delay 5 https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/health | grep -q '"ok":true'
+      # The first call after a deploy is slow (several seconds). Make it ourselves, so no guest has to wait.
+      - name: Warm up the booking page
+        if: steps.sb.outputs.enabled == 'true'
+        run: |
+          body="{\"action\":\"page\",\"handle\":\"rishish\",\"from\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"to\":\"$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)\"}"
+          curl -sS -o /dev/null --max-time 30 -w 'slots: %{http_code} in %{time_total}s\n' -X POST -d "$body" "https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/slots?forceFunctionRegion=${{ vars.VITE_SUPABASE_REGION || 'ap-northeast-1' }}" || true
 
       # ---- Cloudflare copy with clean links (trial). Runs AFTER the GitHub Pages copy is packaged, so it can never
       # change it. Deploys only once the CLOUDFLARE_API_TOKEN secret exists; until then these steps are skipped.
@@ -86,6 +92,8 @@ jobs:
           VITE_DATA_STORE: ${{ vars.VITE_DATA_STORE }}
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # Run server functions next to the database (Tokyo). Change it together with the project's region.
+          VITE_SUPABASE_REGION: ${{ vars.VITE_SUPABASE_REGION || 'ap-northeast-1' }}
           # Public Google OAuth web client ID: turns on Google's own sign-in button (repository variable).
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           # Public Cloudflare Turnstile SITE key: turns on the booking form's bot check (repository variable).

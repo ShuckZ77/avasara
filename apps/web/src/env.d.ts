@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string
   /** Publishable (public) key. Never the secret / service_role key. */
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string
+  /** Where the database lives, e.g. ap-northeast-1: server functions run next to it. Unset: nearest to the visitor. */
+  readonly VITE_SUPABASE_REGION?: string
   /** "path" for clean links (hosts that serve the app for any path, e.g. Cloudflare); default: # links. */
   readonly VITE_ROUTER?: string
   /** Google OAuth web client ID (public). Enables Google's own sign-in button in cloud mode. */

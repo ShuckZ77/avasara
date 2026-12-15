@@ -1,6 +1,6 @@
 // The guest functions' logic against an in-memory database that behaves like ours (incl. the overlap guard).
 import { describe, expect, it } from 'vitest'
-import { book, manage, slots, type BookingRecord, type Calendars, type Db, type HostCalendar } from './booking-api.ts'
+import { book, manage, page, slots, slotsOrPage, type BookingRecord, type Calendars, type Db, type HostCalendar } from './booking-api.ts'
 import type { EventTypeRow } from './core/rows.ts'
 import type { HostData } from './core/scheduling.ts'
 import { jsonEndpoint } from './http.ts'
@@ -65,6 +65,36 @@ describe('slots', () => {
     expect(await code(slots({ ...week, eventSlug: 'paused' }, db, clock))).toBe('AVA-2002')
     expect(await code(slots({ ...week, to: '2027-03-01T00:00:00Z' }, db, clock))).toBe('AVA-2005')
     expect(await code(slots('not an object', db, clock))).toBe('AVA-2005')
+  })
+})
+
+describe('page (first view in one call)', () => {
+  const ask = { action: 'page', handle: 'anita', from: week.from, to: week.to }
+  it('public details, active meetings and the same free times as `slots`; nothing private', async () => {
+    const { db } = memoryDb()
+    await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock)
+    const r = await page(ask, db, clock)
+    expect(r.profile).toEqual({ id: H, handle: 'anita', name: 'Anita Rao', headline: null, place: 'India', time_zone: 'Asia/Kolkata' })
+    expect(r.eventTypes.map((e) => e.slug)).toEqual(['intro']) // the paused one stays private
+    expect(r.free).toEqual({ intro: (await slots(week, db, clock)).slots })
+    expect(JSON.stringify(r)).not.toMatch(/rahul|guest|role|weekly/i)
+  })
+  it('hides the host\'s busy times, asks Google once, and still opens when Google fails', async () => {
+    const { db } = memoryDb()
+    let asked = 0
+    const cal = (busy: HostCalendar['busy']): Calendars => ({ forHost: async () => ({ busy } as HostCalendar) })
+    const r = await page(ask, db, clock, cal(async () => { asked++; return [{ start: new Date('2027-01-04T04:30:00Z'), end: new Date('2027-01-04T05:00:00Z') }] }))
+    expect(asked).toBe(1)
+    expect(r.free.intro).not.toContain('2027-01-04T04:30:00.000Z')
+    expect((await page(ask, db, clock, cal(async () => { throw new Error('down') }))).free.intro.length).toBeGreaterThan(0)
+  })
+  it('same checks as slots; the function picks by action', async () => {
+    const { db } = memoryDb()
+    expect(await code(page({ ...ask, handle: 'nobody' }, db, clock))).toBe('AVA-2001')
+    expect(await code(page({ ...ask, to: '2027-03-01T00:00:00Z' }, db, clock))).toBe('AVA-2005')
+    expect(await slotsOrPage(ask, db, clock)).toHaveProperty('profile')
+    expect(await slotsOrPage(week, db, clock)).toHaveProperty('slots')
+    expect(await code(slotsOrPage(null, db, clock))).toBe('AVA-2005')
   })
 })
 

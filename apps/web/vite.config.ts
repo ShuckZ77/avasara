@@ -89,6 +89,54 @@ function csp(): Plugin {
   }
 }
 
+/**
+ * Faster booking pages (clean-link cloud builds): on /u/<name>, index.html itself asks the server for the page and starts
+ * downloading the page's code at once, instead of after the app has loaded. SupabaseStore.getPublicHost picks the answer up.
+ * Must come before csp(), which allows inline scripts by their hash.
+ */
+function earlyPage(): Plugin {
+  let url = ''
+  let region = ''
+  return {
+    name: 'avasara-early-page',
+    apply: 'build',
+    configResolved({ env, base }) {
+      const on = env.VITE_DATA_STORE === 'supabase' && env.VITE_ROUTER === 'path' && base === '/'
+      url = on ? env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '') ?? '' : ''
+      region = /^[a-z0-9-]+$/.test(env.VITE_SUPABASE_REGION?.trim() ?? '') ? `?forceFunctionRegion=${env.VITE_SUPABASE_REGION.trim()}` : ''
+    },
+    transformIndexHtml(html, { bundle }) {
+      if (!url || !bundle) return html
+      const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
+      const booking = chunks.find((c) => c.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/pages/BookingPage.tsx'))
+      if (!booking) throw new Error('early-page: no BookingPage chunk')
+      const files = new Set<string>()
+      const add = (name: string) => {
+        const c = chunks.find((x) => x.fileName === name)
+        if (!c || c.isEntry || files.has(name)) return
+        files.add(name)
+        c.imports.forEach(add)
+      }
+      add(booking.fileName)
+      const script = `(function () {
+        var m = /^\\/u\\/([a-z0-9-]{3,30})\\/?$/i.exec(location.pathname);
+        if (!m || !window.fetch) return;
+        var from = Date.now(), to = from + 8 * 864e5, handle = m[1].toLowerCase();
+        var reply = fetch(${JSON.stringify(`${url}/functions/v1/slots${region}`)}, { method: "POST", headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "page", handle: handle, from: new Date(from).toISOString(), to: new Date(to).toISOString() }) });
+        reply.catch(function () {});
+        window.__avasaraPage = { handle: handle, from: from, to: to, reply: reply };
+        ${JSON.stringify([...files])}.forEach(function (f) {
+          var l = document.createElement("link"); l.rel = "modulepreload"; l.href = "/" + f; document.head.appendChild(l);
+        });
+      })();`
+      const at = '<meta name="description"'
+      if (!html.includes(at)) throw new Error('early-page: index.html changed')
+      return html.replace(at, () => `<script>${script}</script>\n    ${at}`)
+    },
+  }
+}
+
 /** '/avasara/' (GitHub Pages) or '/' etc. Refuses odd values (e.g. a Windows shell turning '/' into a disk path). */
 function siteBase() {
   const b = process.env.VITE_BASE ?? '/avasara/'
@@ -105,7 +153,7 @@ const alias = {
 export default defineConfig({
   // GitHub Pages serves the site from /avasara/; other hosts (Cloudflare) from / (VITE_BASE=/).
   base: siteBase(),
-  plugins: [react(), tailwindcss(), csp(), staticText(alias)],
+  plugins: [react(), tailwindcss(), earlyPage(), csp(), staticText(alias)],
   resolve: { alias },
   build: {
     rollupOptions: {

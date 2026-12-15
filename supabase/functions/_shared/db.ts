@@ -10,6 +10,7 @@ import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
 import { accessToken, busy, CALENDAR_SCOPES, cancelEvent, createEvent, GoogleRevoked, moveEvent, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
+import { tokenCache } from './token-cache.ts'
 import type { HostData } from './core/scheduling.ts'
 
 /** New secret key (SUPABASE_SECRET_KEYS JSON, "default") first; the legacy service_role key as a fallback. */
@@ -105,23 +106,32 @@ export function calendars(): Calendars {
       if (!g) return null
       const at = g.at
       return {
-        busy: (from, to) => busy(googleCfg, at, from, to),
-        create: (e) => createEvent(googleCfg, at, e),
-        move: (id, start, end) => moveEvent(googleCfg, at, id, start, end),
-        cancel: (id) => cancelEvent(googleCfg, at, id),
+        busy: (from, to) => g.use(() => busy(googleCfg, at, from, to)),
+        create: (e) => g.use(() => createEvent(googleCfg, at, e)),
+        move: (id, start, end) => g.use(() => moveEvent(googleCfg, at, id, start, end)),
+        cancel: (id) => g.use(() => cancelEvent(googleCfg, at, id)),
       }
     },
   }
 }
 
+const tokens = tokenCache()
+
 /** A short-lived access token for a host whose Google connection is healthy and includes `scopes`.
  *  A removed grant marks the connection 'broken' (Home asks to reconnect). */
-async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string; sheetId: string | null } | null> {
+async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string; sheetId: string | null; use: <T>(call: () => Promise<T>) => Promise<T> } | null> {
   if (!googleCfg || !keyP) return null
   const { data } = await sb.from('google_tokens').select('enc_refresh,status,scopes,sheet_id').eq('host_id', hostId).maybeSingle()
   if (!data || data.status !== 'ok' || !scopes.every((s) => String(data.scopes).includes(s))) return null
   try {
-    return { at: await accessToken(googleCfg, await decrypt(await keyP, data.enc_refresh)), sheetId: data.sheet_id }
+    const grant = String(data.enc_refresh)
+    return {
+      at: await tokens.get(grant, async () => accessToken(googleCfg, await decrypt(await keyP, grant))),
+      sheetId: data.sheet_id,
+      // Google refused the remembered token (access removed): forget it, so the next request asks again and, if the
+      // grant is gone, marks the connection broken.
+      use: async (call) => { try { return await call() } catch (e) { if (e instanceof GoogleRevoked) tokens.drop(grant); throw e } },
+    }
   } catch (e) {
     if (e instanceof GoogleRevoked) await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId)
     throw e
@@ -138,10 +148,10 @@ export function sheets(): Sheets {
       const { data: p } = await sb.from('profiles').select('time_zone').eq('id', hostId).maybeSingle()
       const tz = p?.time_zone ?? 'UTC'
       return {
-        upsert: (b) => upsertSheetRow(googleCfg!, g.at, sheetId, sheetRow(b)),
+        upsert: (b) => g.use(() => upsertSheetRow(googleCfg!, g.at, sheetId, sheetRow(b))),
         setStatus: (id, status) => {
           const u = localParts(new Date().toISOString(), tz)
-          return setSheetStatus(googleCfg!, g.at, sheetId, id, statusLabel(status), `${u.date} ${u.time}`)
+          return g.use(() => setSheetStatus(googleCfg!, g.at, sheetId, id, statusLabel(status), `${u.date} ${u.time}`))
         },
       }
     },
