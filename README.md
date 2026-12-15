@@ -20,6 +20,7 @@
 ## What works today
 - Hosts: Google sign-in, 3-step setup with ready-made meetings, link + QR code + texts to paste, hours and days off, bookings with one-tap reminders, Insights
 - Meeting places: Google Meet, phone, WhatsApp call, your own link (Zoom, Teams...), in person
+- For websites and developers: embed the booking page on any site, REST API with keys, guide at https://bookavasara.pages.dev/developers
 - Google: busy times hidden, events with Meet, invites with your own message and a change/cancel link, a bookings sheet
 - Guests: pick a meeting, day and time (Morning / Afternoon / Evening, in their own time zone), book; a private link to reschedule or cancel; Google Calendar link and .ics file
 - Server: `slots` / `book` / `manage` functions re-check every booking with the same scheduling code as the app; the database itself refuses overlapping bookings
