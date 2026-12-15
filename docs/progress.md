@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task (15 Dec): booking limits (migration 0008 + `_shared/guard.ts`) and Turnstile bot check (off until its two keys exist); privacy policy updated
-- State: unit + e2e green; migrations 0001-0007 applied, **0008 waiting for the owner** (limits stay off until then); functions deploy from CI; health shows `limits` / `botCheck`
-- Next: owner pastes 0008; creates the Turnstile widget, sets VITE_TURNSTILE_SITE_KEY (GitHub variable), redeploy, THEN TURNSTILE_SECRET_KEY (Supabase); check live. Branding retry 16 Dec, live test, Calendar video; then speed A/B, delete-account button
+- Last task (15 Dec): booking limits and Turnstile bot check switched ON and attacked live: no pass / fake pass / test pass refused (403), 121st call from one address refused (429) despite faked headers, counters unreadable with the public key
+- State: 242 unit tests green; migrations 0001-0008 applied; functions deploy from CI; health shows `limits` / `botCheck` on
+- Next: owner makes one real booking on a phone (proves the bot check passes a person; also covers Calendar + sheet), retries Branding on 16 Dec, records the Calendar video; then speed A/B, reminders, delete-account button
 - Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
 - Agent used: Claude Code (Opus 5.5), 2026-12-15
 

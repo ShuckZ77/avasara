@@ -37,7 +37,7 @@ export const DEMO_GUEST: GuestCard = pick(GUESTS)
 export const initialsOf = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
 
 /** Form placeholders, drawn independently again (so the forms don't just repeat the demo cast). Cheeky but work-safe:
- *  they show on every host's real booking page. Emails use example.com (reserved for examples). */
+ *  guest name and email show on real booking pages; guest notes only on the demo. Emails use example.com (reserved for examples). */
 const hostPh = pick(HOSTS), guestPh = pick(GUESTS)
 export const PLACEHOLDER = {
   guestName: guestPh.name, guestEmail: guestPh.email, guestNotes: guestPh.notes,

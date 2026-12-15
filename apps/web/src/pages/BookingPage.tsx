@@ -408,7 +408,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               </div>
               {differentZone && (
                 <p className="mt-1 text-[13px] text-muted-foreground">
-                  {host.name.split(' ')[0]} is in {host.place}{pick && <>: that's {fmtHost.format(pick)} for her</>}.
+                  {host.name.split(' ')[0]} is in {host.place}{pick && <>: that's {fmtHost.format(pick)} for them</>}.
                 </p>
               )}
 
@@ -444,7 +444,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                   <Input id="f-phone" maxLength={20} type="tel" inputMode="tel" autoComplete="tel" value={details.phone} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'f-phone-err' : 'f-phone-hint'} onChange={(e) => setDetails({ ...details, phone: e.target.value })} />
                 </Field>
                 <Field id="f-notes" label="Anything to share before the call? (optional)">
-                  <textarea id="f-notes" maxLength={1000} rows={3} placeholder={PLACEHOLDER.guestNotes} value={details.notes} onChange={(e) => setDetails({ ...details, notes: e.target.value })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
+                  <textarea id="f-notes" maxLength={1000} rows={3} placeholder={store.kind === 'local' ? PLACEHOLDER.guestNotes : 'For example, what you would like to talk about.'} value={details.notes} onChange={(e) => setDetails({ ...details, notes: e.target.value })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
                 </Field>
               </div>
               {formNotice && <p ref={problem} tabIndex={-1} role="alert" className="mt-5 outline-none rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{formNotice}</p>}
