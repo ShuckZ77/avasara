@@ -1,11 +1,11 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task (14 Dec): Google sign-in button (no supabase.co hop); Google Calendar + Meet (busy times, events, invites, reschedule/cancel sync incl. host cancel); Google Sheets mirror (15 snake_case columns, Booking ID first, reconnect finds the tagged sheet); Cloudflare main site (bookavasara.pages.dev), GitHub Pages forwards; mobile pass; rotating Marvel x The Boys demo cast + placeholders (swap before launch)
-- State: 216 unit + 24/4 e2e green; delight copy in lib/fun.ts (never on real guest pages); migrations 0001-0007 applied; functions deploy from CI; health check every 6 h
-- Next (resume): owner's live test (Calendar On, Turn on bookings sheet, test booking -> event + invite + row, cancel); 15 Dec: Branding "I have fixed the issues" -> Proceed (24 h after Search Console); then Calendar verification pack (justification + video script); bot check + rate limit; speed options A/B (roadmap 2c)
+- Last task (15 Dec): real text without JavaScript for home/privacy/terms + robots.txt; privacy policy covers Google's Calendar review points; verification pack written (PM repo)
+- State: 216 unit + 24/6 e2e green; migrations 0001-0007 applied; functions deploy from CI; health check every 6 h
+- Next: owner retries Branding on 16 Dec (24 h after the Search Console tag, 14 Dec 22:55 IST), then publishes it; owner's live test (Calendar, sheet, book, move, cancel); record the demo video and submit Calendar; then bot check + rate limit; speed options A/B; Disconnect button when only the sheet is on; delete-account button
 - Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
-- Agent used: Claude Code (Opus 5.5), 2026-12-14
+- Agent used: Claude Code (Opus 5.5), 2026-12-15
 
 ## MVP showcase (days 0–8)
 - [ ] Day 0 — accounts and keys (human) — `setup/day-0-accounts.md`

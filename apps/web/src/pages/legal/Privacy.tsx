@@ -6,7 +6,7 @@ const REPO = 'https://github.com/ShuckZ77/avasara'
 /** Plain-language privacy policy, written from what the app actually does. Review with a lawyer before launch. */
 export function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="14 December 2026">
+    <LegalLayout title="Privacy Policy" updated="15 December 2026">
       <p>
         Avasara is a booking link: hosts share it, and guests use it to book a time. This page explains what information we
         handle, why, and your choices. In short: <b>we collect only what a booking needs, we never sell it, and we don’t track
@@ -29,6 +29,16 @@ export function Privacy() {
       </ul>
 
       <h2>Google user data</h2>
+      <p>This applies to hosts who sign in with Google or connect a Google feature. Each feature is optional and asks for your permission on its own.</p>
+      <ul>
+        <li><b>What we access</b>: your name, email address and profile photo when you sign in. If you connect Google Calendar: when you are busy, and permission to manage events on calendars you own. If you turn on the bookings sheet: only the files Avasara creates in your Drive.</li>
+        <li><b>How we use it</b>: to hide the times you are busy from guests; to add, move or cancel the meetings guests book, with a Google Meet link and an invite; and to keep your bookings sheet up to date. Avasara changes only the events it created.</li>
+        <li><b>What we store</b>: your Google email address, an encrypted access key (token), the ID and Meet link of events we create, and the ID of your bookings sheet. We check your busy times when they are needed and don’t save them.</li>
+        <li><b>How we protect it</b>: the token is encrypted before it is saved, the encryption key is kept apart from the database, and only our server can use it. It is never sent to a browser. Connections use HTTPS.</li>
+        <li><b>Who receives it</b>: guests see your free times and receive the invite for the meeting they book. Our hosting provider stores the data for us. We don’t share Google data with anyone else.</li>
+        <li><b>How long we keep it, and deleting it</b>: until you disconnect. “Disconnect Google” on your dashboard deletes the token and cancels our access at Google. You can also remove Avasara at any time in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account</a>. Events and sheets already made stay in your own Google account.</li>
+        <li><b>AI</b>: we don’t use Google user data, including data from Google Workspace APIs, to develop, improve or train AI or machine learning models.</li>
+      </ul>
       <p>
         Avasara’s use and transfer of information received from Google APIs adheres to the{' '}
         <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
@@ -60,8 +70,8 @@ export function Privacy() {
 
       <h2>How long we keep it</h2>
       <p>
-        Bookings are kept while the host’s account is active so they can see their history. When a host deletes their account,
-        their profile, meeting types and bookings are deleted. Anonymous analytics are kept in aggregate.
+        Bookings are kept while the host’s account is active so they can see their history. Hosts can ask us to delete
+        their account (see contact below); we then delete their profile, meeting types, bookings and Google connection. Anonymous analytics are kept in aggregate.
       </p>
 
       <h2>Your rights</h2>

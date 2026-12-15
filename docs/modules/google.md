@@ -1,6 +1,6 @@
 # Google APIs
 
-> Status (14 Dec 2026): planned files such as `_shared/google.ts` arrive with the Google Calendar connector; they do not exist yet.
+> Status (15 Dec 2026): Calendar (busy times, events with Meet, move, cancel) and the bookings sheet are live in `_shared/google.ts`. If a scope or what we store changes, update the privacy policy ("Google user data") in the same change: Google checks that they match.
 
 All Google calls live in `supabase/functions/_shared/google.ts`. In tests, `GOOGLE_FAKE=1` swaps in `google.fake.ts`, which returns fixed busy blocks and fake event ids.
 
