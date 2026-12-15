@@ -4,6 +4,7 @@
 // Embedded filters: https://supabase.com/docs/reference/javascript/using-filters
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import type { BookingRecord, Calendars, Db, Sheets } from './booking-api.ts'
+import type { BookingQuery } from './public-api.ts'
 import type { CleanEvent } from './track-api.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
@@ -97,6 +98,28 @@ export const guardFor = (req: Request, log: (line: Record<string, unknown>) => v
 export async function saveEvents(session: string, width: string, events: CleanEvent[]): Promise<void> {
   const { error } = await sb.rpc('add_events', { p_session: session, p_width: width, p_events: events })
   if (error) throw error
+}
+
+/** The public API (public-api.ts): whose key, and the host's bookings. */
+export const apiDeps = {
+  async keyOwner(hash: string) {
+    const { data, error } = await sb.rpc('use_api_key', { p_hash: hash })
+    if (error) throw error
+    const k = data?.[0]
+    return k ? { keyId: String(k.key_id), hostId: String(k.host_id), scope: k.scope as 'read' | 'full' } : null
+  },
+  async listBookings(hostId: string, q: BookingQuery) {
+    let f = sb.from('bookings').select(BOOKING).eq('host_id', hostId).neq('status', 'failed').gte('start_utc', q.from.toISOString()).lt('start_utc', q.to.toISOString())
+    if (q.status) f = f.eq('status', q.status)
+    const { data, error } = await f.order('start_utc').limit(q.limit)
+    if (error) throw error
+    return (data ?? []) as BookingRecord[]
+  },
+  async joinLinks(hostId: string) {
+    const { data, error } = await sb.from('meeting_details').select('event_type_id,join_link').eq('host_id', hostId).not('join_link', 'is', null)
+    if (error) throw error
+    return new Map((data ?? []).map((d: { event_type_id: string; join_link: string }) => [d.event_type_id, d.join_link]))
+  },
 }
 
 /** For the health check: is each protection switched on? (No counters are written.) */

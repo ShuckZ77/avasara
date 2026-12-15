@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
+import { Developers } from '@/pages/Developers'
 import { CalendlyAlternative } from '@/pages/guides/CalendlyAlternative'
 import { DoctorsAndClinics } from '@/pages/guides/DoctorsAndClinics'
 import { TutorsAndCoaches } from '@/pages/guides/TutorsAndCoaches'
@@ -14,6 +15,7 @@ const COMPONENTS: Record<string, ComponentType> = {
   '/guides/whatsapp-booking-link': WhatsAppBookingLink,
   '/guides/tutors-and-coaches': TutorsAndCoaches,
   '/guides/doctors-and-clinics': DoctorsAndClinics,
+  '/developers': Developers,
   '/privacy': Privacy,
   '/terms': Terms,
 }

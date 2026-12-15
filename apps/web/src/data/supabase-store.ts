@@ -23,6 +23,7 @@ const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,inter
 const ACCOUNT_QUERY = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)`
 
 export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string; calendar: boolean; sheetId?: string }
+export interface ApiKey { id: string; name: string; scope: 'read' | 'full'; hint: string; createdAt: string; lastUsedAt: string | null }
 type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: string }
 /** The `slots` function's "page" answer (supabase/functions/_shared/booking-api.ts PageView). */
 interface PageReply { profile: Omit<ProfileRow, 'role' | 'created_at'>; eventTypes: EventTypeRow[]; free: Record<string, string[]> }
@@ -277,6 +278,23 @@ export class SupabaseStore implements DataStore {
   async connectCalendar(code: string, features: ('calendar' | 'sheet')[] = ['calendar']): Promise<CalendarStatus> {
     const r = await this.hostFn<{ connected: boolean; email?: string | null; calendar: boolean; sheetId: string | null }>('google-calendar', { action: 'connect', code, features })
     return { connected: r.connected, healthy: r.connected, email: r.email ?? undefined, calendar: r.calendar, sheetId: r.sheetId ?? undefined }
+  }
+
+  // ---------------- API keys (cloud only) ----------------
+
+  async apiKeys(): Promise<ApiKey[]> {
+    await this.requireUser()
+    const rows = await this.run((await this.client()).from('api_keys').select('id,name,scope,hint,created_at,last_used_at').order('created_at')) as { id: string; name: string; scope: 'read' | 'full'; hint: string; created_at: string; last_used_at: string | null }[]
+    return rows.map((k) => ({ id: k.id, name: k.name, scope: k.scope, hint: k.hint, createdAt: k.created_at, lastUsedAt: k.last_used_at }))
+  }
+  /** The new key itself: returned this once, never stored (the database keeps only its hash). */
+  async createApiKey(name: string, scope: 'read' | 'full'): Promise<string> {
+    await this.requireUser()
+    return await this.run((await this.client()).rpc('create_api_key', { p_name: name, p_scope: scope })) as string
+  }
+  async removeApiKey(id: string): Promise<void> {
+    await this.requireUser()
+    await this.run((await this.client()).from('api_keys').delete().eq('id', id))
   }
 
   /** Stop updating the sheet (it stays in the host's Drive). */

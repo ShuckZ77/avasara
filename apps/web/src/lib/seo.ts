@@ -35,6 +35,11 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
     description: 'A simple appointment link for individual doctors, therapists and small clinics: in person, by phone or on video. What it does, and what it is not for.',
     updated: '2026-12-15',
   },
+  '/developers': {
+    title: 'Booking API and website embed | Avasara',
+    description: 'Show a booking page on any website with two lines, or use the free REST API to read free times and make, move or cancel bookings.',
+    updated: '2026-12-15',
+  },
   '/privacy': {
     title: 'Privacy Policy | Avasara',
     description: 'What Avasara collects, why, how Google data is used and protected, and your choices.',

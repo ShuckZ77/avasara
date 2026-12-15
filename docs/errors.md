@@ -28,5 +28,8 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-4002 | Google | Google server error | Same as above | Retry with back-off |
 | AVA-5001 | AI | AI reply was not valid JSON for the schema | (none; calendar shows normally) | Fall back to the normal calendar; log the provider and model |
 | AVA-5002 | AI | AI provider quota or key error | "AI help is off right now." | Free-tier limit hit or bad key; hide the AI box |
+| AVA-6001 | API | Key missing, wrong or removed (HTTP 401) | "Missing or wrong API key..." | Keys are `avk_` + 64 hex; only the hash is stored |
+| AVA-6002 | API | Read-only key tried to change something (HTTP 403) | "This key can only read..." | Make a key with full access |
+| AVA-6003 | API | No such address (HTTP 404) | "There is nothing at ..." | `ROUTES` in `_shared/public-api.ts` |
 | AVA-9001 | System | Unexpected error | "Something went wrong. Try again." | Logs with requestId |
 | AVA-9003 | System | Network unreachable | "Can't reach Avasara. Check your connection and try again." | Offline or Supabase down; reads were already retried 3 times |

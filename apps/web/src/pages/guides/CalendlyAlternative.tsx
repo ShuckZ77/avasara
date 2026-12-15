@@ -3,7 +3,7 @@ import { GuideLayout } from './GuideLayout'
 const TOOLS = ['Avasara', 'Calendly Free', 'Cal.com Individuals', 'Google Calendar booking page (personal account)']
 // Checked against each company's own pages on 15 Dec 2026 (links under the comparison). Re-check before editing.
 const ROWS: [string, ...string[]][] = [
-  ['Meeting types', 'No limit today', '1', 'Unlimited', '1 booking page'],
+  ['Meeting types', 'Up to 50', '1', 'Unlimited', '1 booking page'],
   ['Google Meet link', 'Yes', 'Yes', 'Yes', 'Yes'],
   ['Calendars checked', 'Your main Google calendar', '1', 'Unlimited', 'Checking several needs a paid plan'],
   ['Automatic reminder emails', 'Not yet', 'Paid plans', 'Yes', 'Listed under paid plans'],

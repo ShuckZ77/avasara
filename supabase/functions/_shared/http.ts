@@ -17,10 +17,11 @@ const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.bookavasara\.pages\.dev$/
 export const originAllowed = (o: string) => ALLOWED_ORIGINS.includes(o) || PREVIEW_ORIGIN.test(o)
 const MAX_BODY = 8 * 1024
 
-const STATUS: Record<string, number> = {
+export const STATUS: Record<string, number> = {
   'AVA-2005': 400,
   'AVA-1001': 401, 'AVA-1002': 409, 'AVA-1004': 409,
-  'AVA-2001': 404, 'AVA-2002': 404, 'AVA-3006': 404,
+  'AVA-2001': 404, 'AVA-2002': 404, 'AVA-2007': 404, 'AVA-3006': 404,
+  'AVA-6001': 401, 'AVA-6002': 403, 'AVA-6003': 404,
   'AVA-3004': 429, 'AVA-3008': 403,
   'AVA-3001': 409, 'AVA-3005': 409, 'AVA-3007': 409,
 }

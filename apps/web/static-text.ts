@@ -84,11 +84,16 @@ const llms = (site: string, description: string, guides: [string, PageInfo][]) =
 > ${description}
 
 Works with Google Calendar, Google Meet and Google Sheets. Guests need no account. MIT licensed.
-Not available yet: team scheduling, automatic reminders, payments, Outlook, and booking by AI assistants.
+Not available yet: team scheduling, automatic reminders, payments, webhooks, Outlook, and an MCP server for AI assistants.
 
 ## Guides
 
 ${guides.map(([at, p]) => `- [${short(p)}](${site}${at}): ${p.description}`).join('\n')}
+
+## For developers
+
+- [Embed and API guide](${site}/developers): show a booking page on any website, or read free times and make bookings from a program
+- [OpenAPI description](${site}/openapi.json)
 
 ## More
 

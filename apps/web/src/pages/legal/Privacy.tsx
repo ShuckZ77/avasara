@@ -56,7 +56,8 @@ export function Privacy() {
 
       <h2>Who we share it with</h2>
       <ul>
-        <li><b>The host you book</b> sees the details you enter for that booking.</li>
+        <li><b>The host you book</b> sees the details you enter for that booking. A host can also connect their own programs (for example a customer list) with a key they create; those programs then see that host’s bookings.</li>
+        <li><b>Websites that show a booking page</b>: if you book on a host’s own website, our page runs inside it. We tell that website only which meeting and time were booked, never who booked.</li>
         <li><b>Service providers</b> that run Avasara for us (database hosting, website hosting and bot protection by Cloudflare, email delivery, and Google when you connect it), only to provide the service.</li>
         <li>We don’t sell or rent personal data, and we don’t share it for advertising.</li>
       </ul>

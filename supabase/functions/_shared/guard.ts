@@ -14,6 +14,9 @@ export interface Guard {
   booking(hostId: string, email: string): Promise<void>
   /** Before a guest moves a booking (each move emails people). */
   move(bookingId: string): Promise<void>
+  /** The public API: requests per key, and wrong keys per visitor address. */
+  api?(keyId: string): Promise<void>
+  badKey?(): Promise<void>
 }
 export const noGuard: Guard = { visitor: async () => {}, booking: async () => {}, move: async () => {} }
 
@@ -111,5 +114,7 @@ export function makeGuard(d: GuardDeps): Guard {
     },
     booking: (hostId, email) => count([['email', inbox(email)], ['host', hostId]]),
     move: (bookingId) => count([['move', bookingId]]),
+    api: (keyId) => count([['api', keyId]]),
+    badKey: async () => { if (d.address) await count([['badKey', d.address]]) },
   }
 }

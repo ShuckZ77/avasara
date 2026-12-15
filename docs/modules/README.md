@@ -14,6 +14,7 @@ One short doc per module. Each has the same four parts so you (or any AI agent) 
 | Sign-in and Google tokens | [auth-and-tokens.md](auth-and-tokens.md) | MVP days 1 to 2 |
 | Google Calendar, Gmail, Drive calls | [google.md](google.md) | MVP + P1, P2 |
 | Data, tables and RLS | [data.md](data.md) | MVP day 1 onward |
+| Public API and website embed | [api.md](api.md) | Dec 2026 |
 | AI features | [ai.md](ai.md) | P4, P6 |
 | WhatsApp, QR, link previews | [whatsapp.md](whatsapp.md) | MVP day 6 + P3 |
 

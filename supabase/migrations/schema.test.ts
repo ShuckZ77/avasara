@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Runs the real migration SQL in PGlite (Postgres compiled to WebAssembly) and checks the rules
 // Supabase will enforce. Developer-only: PGlite is never shipped to users.
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
@@ -9,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -76,7 +77,7 @@ describe.each([
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     )
-    expect(r.rows.map((x) => x.relname)).toEqual(['availability_overrides', 'availability_weekly', 'bookings', 'event_types', 'events', 'google_tokens', 'meeting_details', 'profiles', 'rate_limits'])
+    expect(r.rows.map((x) => x.relname)).toEqual(['api_keys', 'availability_overrides', 'availability_weekly', 'bookings', 'event_types', 'events', 'google_tokens', 'meeting_details', 'profiles', 'rate_limits'])
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true)
   })
 
@@ -92,6 +93,30 @@ describe.each([
     expect((await as('authenticated', B, 'select * from public.meeting_details')).rows).toHaveLength(0)
     await expect(as('anon', null, 'select * from public.meeting_details')).rejects.toThrow(/permission denied/)
     expect((await as('service_role', null, 'select join_link from public.meeting_details')).rows).toEqual([{ join_link: 'https://zoom.us/j/1' }])
+  })
+
+  it('API keys: shown once, stored as a hash, only their host sees or removes them, at most 5', async () => {
+    const make = async (uid: string | null, name = 'CRM', scope = 'full') => (await as<{ k: string }>('authenticated', uid, 'select public.create_api_key($1, $2) as k', [name, scope])).rows[0].k
+    const key = await make(A)
+    expect(key).toMatch(/^avk_[0-9a-f]{64}$/)
+    const hash = createHash('sha256').update(key).digest('hex')
+    expect(JSON.stringify((await db.query('select * from public.api_keys')).rows)).not.toContain(key)
+    expect((await as('service_role', null, 'select host_id, scope from public.use_api_key($1)', [hash])).rows).toEqual([{ host_id: A, scope: 'full' }])
+    expect((await as('service_role', null, 'select * from public.use_api_key($1)', ['0'.repeat(64)])).rows).toEqual([])
+    expect((await as('authenticated', A, 'select name, hint, last_used_at from public.api_keys')).rows).toMatchObject([{ name: 'CRM', hint: key.slice(0, 8) }])
+    expect((await as('authenticated', B, 'select name from public.api_keys')).rows).toEqual([])
+    await as('authenticated', B, 'delete from public.api_keys')
+    expect((await db.query('select 1 from public.api_keys')).rows).toHaveLength(1) // B can't remove A's key
+    await expect(as('authenticated', A, 'select key_hash from public.api_keys')).rejects.toThrow(/permission denied/)
+    await expect(as('authenticated', A, `insert into public.api_keys (host_id, name, scope, hint, key_hash) values ('${A}', 'x', 'full', 'avk_0000', '${'0'.repeat(64)}')`)).rejects.toThrow(/permission denied/)
+    for (const role of ['anon', 'authenticated'] as const) await expect(as(role, A, `select public.use_api_key('${hash}')`)).rejects.toThrow(/permission denied/)
+    await expect(as('anon', null, `select public.create_api_key('x', 'full')`)).rejects.toThrow(/permission denied/)
+    await expect(make(null)).rejects.toThrow(/not signed in/)
+    await expect(make(A, 'x', 'admin')).rejects.toThrow(/check/)
+    for (let i = 0; i < 4; i++) await make(A, `k${i}`)
+    await expect(make(A, 'sixth')).rejects.toThrow(/limit reached/)
+    await as('authenticated', A, 'delete from public.api_keys')
+    expect((await as('service_role', null, 'select * from public.use_api_key($1)', [hash])).rows).toEqual([]) // removed keys stop at once
   })
 
   it('visits: the server saves events, a host sees only their own totals per visit, and old events go', async () => {

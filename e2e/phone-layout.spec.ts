@@ -28,7 +28,7 @@ test('key screens fit a 360 px phone', async ({ page }) => {
   await page.getByRole('button', { name: /^Next/ }).click(); await page.getByLabel('Meeting name').fill('Maths tuition')
   await page.getByRole('button', { name: 'Create my link' }).click()
   await expect(page.getByRole('heading', { name: 'Your link is ready' })).toBeVisible(); await noSidewaysScroll(page, 'host home')
-  for (const path of ['#/app/bookings', '#/app/meetings', '#/app/hours', '#/app/insights', '#/app/connect', '#/app/profile', '#/privacy', '#/guides/calendly-alternative', '#/guides/whatsapp-booking-link', '#/guides/tutors-and-coaches', '#/guides/doctors-and-clinics']) {
+  for (const path of ['#/app/bookings', '#/app/meetings', '#/app/hours', '#/app/insights', '#/app/connect', '#/developers', '#/app/profile', '#/privacy', '#/guides/calendly-alternative', '#/guides/whatsapp-booking-link', '#/guides/tutors-and-coaches', '#/guides/doctors-and-clinics']) {
     await page.goto(path); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await noSidewaysScroll(page, path)
   }
 })

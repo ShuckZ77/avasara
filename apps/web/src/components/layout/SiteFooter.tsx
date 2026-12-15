@@ -39,6 +39,7 @@ export function SiteFooter() {
         <div>
           <h2 className="mb-3 font-sans text-[13px] font-semibold tracking-[0.1em] text-ink uppercase">Resources</h2>
           <ul className="grid gap-2">
+            <li><Link to="/developers" className={linkCls}>Developers</Link></li>
             <li><a href={`${REPO}/tree/main/docs`} className={linkCls}>Docs</a></li>
             <li><Link to="/privacy" className={linkCls}>Privacy</Link></li>
             <li><Link to="/terms" className={linkCls}>Terms</Link></li>

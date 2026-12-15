@@ -265,10 +265,17 @@ export async function manage(input: unknown, db: Db, clock: Clock, calendars: Ca
   const hash = await sha256(token)
   if (!booking || !booking.manage_token_hash || !sameHex(hash, booking.manage_token_hash)) fail('AVA-3006')
 
+  return changeBooking(action as 'get' | 'cancel' | 'reschedule', booking!, () => time(b, 'start'), db, clock, calendars, log, sheets, guard)
+}
+
+/** Reads, cancels or moves a booking the caller has ALREADY proven to own (the guest by their link, the host by their
+ *  API key). One path for both, so the rules, Google and the sheet always behave the same. */
+export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', booking: BookingRecord, newStart: () => Date, db: Db, clock: Clock, calendars: Calendars, log: Log, sheets: Sheets, guard: Guard): Promise<GuestView> {
+  const id = booking.id
   const now = clock.now()
-  const host = (await db.hostById(booking!.host_id, sinceFor(now))) ?? fail('AVA-3006')
-  const erow = host.eventTypes.find((e) => e.id === booking!.event_type_id) ?? fail('AVA-3006')
-  let row = booking!
+  const host = (await db.hostById(booking.host_id, sinceFor(now))) ?? fail('AVA-3006')
+  const erow = host.eventTypes.find((e) => e.id === booking.event_type_id) ?? fail('AVA-3006')
+  let row = booking
   const eventId = row.google_event_id
   const cal = action === 'get' ? null : await soft('connect', log, () => calendars.forHost(host.profile.id), null)
 
@@ -278,7 +285,7 @@ export async function manage(input: unknown, db: Db, clock: Clock, calendars: Ca
     if (cal && eventId) await soft('cancel', log, () => cal.cancel(eventId), undefined)
   } else if (action === 'reschedule') {
     if (row.status === 'cancelled' || row.status === 'failed') fail('AVA-3007')
-    const start = time(b, 'start')
+    const start = newStart()
     const DAY_MS = 86_400_000
     const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []
     // Its own current slot doesn't count. (Its Google event is busy time too, so remove that one from busy.)

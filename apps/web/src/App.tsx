@@ -29,6 +29,7 @@ const ManageBooking = lazy(() => pages.manage().then((m) => ({ default: m.Manage
 const Privacy = lazy(() => pages.privacy().then((m) => ({ default: m.Privacy })))
 const Terms = lazy(() => pages.terms().then((m) => ({ default: m.Terms })))
 const Stats = lazy(() => pages.stats().then((m) => ({ default: m.Stats })))
+const Developers = lazy(() => pages.developers().then((m) => ({ default: m.Developers })))
 const CalendlyAlternative = lazy(() => pages.guideCalendly().then((m) => ({ default: m.CalendlyAlternative })))
 const WhatsAppBookingLink = lazy(() => pages.guideWhatsApp().then((m) => ({ default: m.WhatsAppBookingLink })))
 const TutorsAndCoaches = lazy(() => pages.guideTutors().then((m) => ({ default: m.TutorsAndCoaches })))
@@ -43,7 +44,7 @@ function ScrollToTop() {
   return null
 }
 
-const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db', '/privacy', '/terms', '/demo', ...GUIDES]
+const KNOWN = ['/', '/login', '/app', '/setup', '/stats', '/db', '/privacy', '/terms', '/demo', '/developers', ...GUIDES]
 /** Route pattern only: never the handle or anything a person typed. */
 // Never record the guest's secret token: /b/<id>/<token> becomes /b/:id.
 const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/embed/') ? '/embed/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/') ? p : '404')
@@ -117,6 +118,7 @@ export function App() {
         <Route path="/stats" element={<Stats />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
+        <Route path="/developers" element={<Developers />} />
         <Route path="/guides/calendly-alternative" element={<CalendlyAlternative />} />
         <Route path="/guides/whatsapp-booking-link" element={<WhatsAppBookingLink />} />
         <Route path="/guides/tutors-and-coaches" element={<TutorsAndCoaches />} />

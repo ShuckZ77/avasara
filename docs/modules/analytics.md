@@ -22,7 +22,7 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 | `page_viewed` | Any route change | `path` (route pattern, e.g. `/u/:handle`) |
 | `cta_clicked` | Landing buttons | `cta`: `get_link` · `see_booking_page` · `how_it_works` |
 | `demo_booked` | Landing demo card booked | (none) |
-| `booking_page_opened` | Guest opens a booking page | `host_known`: boolean · `src`: the link's `?src=` tag (`whatsapp`, `qr`, `bio`, `email`) |
+| `booking_page_opened` | Guest opens a booking page | `host_known`: boolean · `src`: the link's `?src=` tag (`whatsapp`, `qr`, `bio`, `email`, `website`) |
 | `event_type_selected` | Guest picks a meeting | `duration_min` |
 | `time_picked` | Guest picks a time | `part`: Morning/Afternoon/Evening · `days_ahead` |
 | `details_started` | Guest presses Continue | (none) |

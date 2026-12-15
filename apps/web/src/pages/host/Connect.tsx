@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ApiKeys } from '@/components/host/ApiKeys'
 import { CopyBox } from '@/components/host/CopyBox'
 import { useHostArea } from '@/hooks/useHostArea'
 import { embedCode } from '@/lib/embed'
 import { track } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 
-/** "Website and API": put the booking page on a website. */
+/** "Website and API": put the booking page on a website, and make keys for the API. */
 export function Connect() {
   const { host } = useHostArea()
   const [kind, setKind] = useState<'inline' | 'popup'>('inline')
@@ -16,7 +17,7 @@ export function Connect() {
     <div className="enter">
       <Link to="/app" className="tap inline-flex items-center gap-1 text-[13.5px]"><ArrowLeft className="size-4" aria-hidden="true" />Home</Link>
       <h1 className="mt-2 text-3xl">Website and API</h1>
-      <p className="mt-1 text-[14.5px] text-muted-foreground">Let people book you without leaving your website.</p>
+      <p className="mt-1 text-[14.5px] text-muted-foreground">Let people book you without leaving your website, or connect your own programs.</p>
 
       <section aria-labelledby="h-embed" className="mt-6 rounded-2xl border border-line bg-surface p-4 sm:p-5">
         <h2 id="h-embed" className="font-sans text-[16px] font-semibold">On your website</h2>
@@ -34,6 +35,7 @@ export function Connect() {
         <p className="mt-3 text-[13.5px] text-muted-foreground">It shows the same times and rules as your link, and Insights counts these bookings as “Your website”.</p>
         <a href={`/embed/${host.profile.handle}`} target="_blank" rel="noopener" className="tap mt-2 inline-flex items-center gap-1.5 text-[14px] font-medium"><ExternalLink className="size-4" aria-hidden="true" />See how it looks</a>
       </section>
+      <ApiKeys />
     </div>
   )
 }

@@ -61,7 +61,7 @@ test('clean links: home, privacy and terms have real text without JavaScript (cr
   expect(await text('/llms.txt')).toMatch(/^# Avasara/)
   // Every address in the sitemap is a real page with its own title and its own canonical address.
   const urls = [...(await text('/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
-  expect(urls).toHaveLength(7)
+  expect(urls).toHaveLength(8)
   const titles = new Set<string>()
   for (const url of urls) {
     await page.goto(new URL(url).pathname)
@@ -69,7 +69,7 @@ test('clean links: home, privacy and terms have real text without JavaScript (cr
     expect(await page.locator('link[rel=canonical]').getAttribute('href')).toBe(url)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   }
-  expect(titles.size).toBe(7)
+  expect(titles.size).toBe(8)
   await context.close()
 })
 

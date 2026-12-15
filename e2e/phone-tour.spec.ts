@@ -41,6 +41,7 @@ test('phone tour', async ({ page }, info) => {
   for (const [name, path] of [['14-bookings', 'bookings'], ['15-hours', 'hours'], ['16-insights', 'insights'], ['17-profile', 'profile'], ['17-website', 'connect']]) {
     await page.goto(`#/app/${path}`); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await shot(name)
   }
+  await page.goto('#/developers'); await shot('19-developers')
   for (const g of ['calendly-alternative', 'whatsapp-booking-link', 'tutors-and-coaches', 'doctors-and-clinics']) { await page.goto(`#/guides/${g}`); await shot(`18-${g}`) }
   expect(errors).toEqual([])
 })

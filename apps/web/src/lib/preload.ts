@@ -22,6 +22,7 @@ export const pages = {
   privacy: () => import('@/pages/legal/Privacy'),
   terms: () => import('@/pages/legal/Terms'),
   stats: () => import('@/pages/Stats'),
+  developers: () => import('@/pages/Developers'),
   guideCalendly: () => import('@/pages/guides/CalendlyAlternative'),
   guideWhatsApp: () => import('@/pages/guides/WhatsAppBookingLink'),
   guideTutors: () => import('@/pages/guides/TutorsAndCoaches'),
