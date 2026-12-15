@@ -53,7 +53,7 @@ export function Tip({ text, children, className }: { text: string; children: Rea
         <span
           ref={box} id={id} role="tooltip"
           onPointerEnter={() => soon(true, 0)} onPointerLeave={() => soon(false, 120)}
-          className="pointer-events-auto fixed z-50 max-w-60 rounded-lg bg-ink px-2.5 py-1.5 text-[13px] leading-snug text-paper shadow-md"
+          className="loading-in [animation-delay:0ms] [animation-duration:120ms] pointer-events-auto fixed z-50 max-w-60 rounded-lg bg-ink px-2.5 py-1.5 text-[13px] leading-snug text-paper shadow-md"
           style={at ? { left: at.left, top: at.top } : { left: 0, top: 0, visibility: 'hidden' }}
         >{text}</span>, document.body)}
     </span>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHEET_HEADER, sheetRow } from './sheet-row.ts'
+import { FIXED_COLS, SHEET_HEADER, sheetRow } from './sheet-row.ts'
 
 describe('bookings sheet row (final layout)', () => {
   it('Booking ID first, real dates/times in the host zone, every free-text cell forced to text', () => {
@@ -8,7 +8,7 @@ describe('bookings sheet row (final layout)', () => {
       meeting: 'Demo Calls', guestName: '=HYPERLINK("http://evil")', guestEmail: 'r@x.io', guestPhone: '+91 98765 43210', notes: '@everyone hi',
       meetUrl: 'https://meet.google.com/abc-defg-hij', source: 'whatsapp', createdAt: '2026-12-14T15:35:00Z', updatedAt: '2026-12-14T16:00:00Z',
     })
-    expect(row).toHaveLength(SHEET_HEADER.length)
+    expect(row).toHaveLength(FIXED_COLS)
     expect(SHEET_HEADER[0]).toBe('booking_id')
     expect(SHEET_HEADER.every((h) => /^[a-z_]+$/.test(h))).toBe(true)
     expect(row).toEqual([

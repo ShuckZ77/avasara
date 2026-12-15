@@ -3,14 +3,15 @@
 // Keys: https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys
 // Embedded filters: https://supabase.com/docs/reference/javascript/using-filters
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import type { BookingRecord, Calendars, Db, Sheets } from './booking-api.ts'
+import type { BookingRecord, Calendars, Db, Sheets, SheetSink } from './booking-api.ts'
 import type { BookingQuery } from './public-api.ts'
 import type { CleanEvent } from './track-api.ts'
+import { ONLINE_LINK } from './core/model.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
-import { accessToken, busy, CALENDAR_SCOPES, cancelEvent, createEvent, GoogleRevoked, moveEvent, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
+import { accessToken, appendSheetRows, busy, CALENDAR_SCOPES, cancelEvent, createEvent, GoogleRevoked, moveEvent, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import { tokenCache } from './token-cache.ts'
 import type { HostData } from './core/scheduling.ts'
@@ -176,9 +177,42 @@ async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string
   }
 }
 
-/** The host's "Avasara bookings" sheet, when turned on. */
+/** Work that must not keep anyone waiting (the sheet). Up to 3 tries; the last failure is only logged.
+ *  https://supabase.com/docs/guides/functions/background-tasks */
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
+function later(what: string, work: (attempt: number) => Promise<void>): void {
+  const run = async () => {
+    for (let i = 0; ; i++) {
+      try { return await work(i) } catch (e) {
+        if (i === 2 || e instanceof GoogleRevoked) return console.log(JSON.stringify({ background: what, failed: e instanceof Error ? e.name : 'error', tries: i + 1 }))
+        await new Promise((r) => setTimeout(r, 1000 * 3 ** i))
+      }
+    }
+  }
+  const p = run()
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(p)
+}
+
+/** The host's sheet, written after the answer has gone out: guests and hosts never wait for Google Sheets. */
 export function sheets(): Sheets {
   return {
+    async forHost(hostId) {
+      const write = (what: string, f: (s: SheetSink, attempt: number) => Promise<void>) => later(what, async (i) => {
+        const s = await hostSheet.forHost(hostId)
+        if (s) await f(s, i)
+      })
+      return {
+        // A second try looks for the row first: the first may have written it before failing.
+        upsert: async (b, isNew) => write('sheet', (s, i) => s.upsert(b, isNew && i === 0)),
+        setStatus: async (id, status) => write('sheet-status', (s) => s.setStatus(id, status)),
+        setNote: async (id, note) => write('sheet-note', async (s) => { await s.setNote?.(id, note) }),
+      }
+    },
+  }
+}
+
+/** The host's "Avasara bookings" sheet itself, when turned on. */
+const hostSheet: Sheets = {
     async forHost(hostId) {
       const g = await googleFor(hostId, [SHEET_SCOPE])
       if (!g?.sheetId) return null
@@ -186,14 +220,14 @@ export function sheets(): Sheets {
       const { data: p } = await sb.from('profiles').select('time_zone').eq('id', hostId).maybeSingle()
       const tz = p?.time_zone ?? 'UTC'
       return {
-        upsert: (b) => g.use(() => upsertSheetRow(googleCfg!, g.at, sheetId, sheetRow(b))),
+        upsert: (b, isNew) => g.use(() => (isNew ? appendSheetRows(googleCfg!, g.at, sheetId, [sheetRow(b)]) : upsertSheetRow(googleCfg!, g.at, sheetId, sheetRow(b)))),
+        setNote: async (id, note) => { await g.use(() => setSheetNote(googleCfg!, g.at, sheetId, id, note)) },
         setStatus: (id, status) => {
           const u = localParts(new Date().toISOString(), tz)
           return g.use(() => setSheetStatus(googleCfg!, g.at, sheetId, id, statusLabel(status), `${u.date} ${u.time}`))
         },
       }
     },
-  }
 }
 
 /** Dependencies of the google-calendar function. Null when the secrets aren't set. */
@@ -231,11 +265,15 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
     },
     async bookingsForSheet(hostId) {
       const { data: p } = await sb.from('profiles').select('time_zone').eq('id', hostId).maybeSingle()
-      const { data } = await sb.from('bookings').select(`${BOOKING},event_types(title)`).eq('host_id', hostId).order('start_utc')
+      const { data } = await sb.from('bookings').select(`${BOOKING},event_types(title,meeting)`).eq('host_id', hostId).order('start_utc')
+      const links = await apiDeps.joinLinks(hostId).catch(() => new Map<string, string>())
+      const { data: notes } = await sb.from('booking_notes').select('booking_id,body').eq('host_id', hostId)
+      const noteOf = new Map((notes ?? []).map((n: { booking_id: string; body: string }) => [n.booking_id, n.body]))
       // deno-lint-ignore no-explicit-any
       return (data ?? []).map((b: any) => ({
         id: b.id, status: b.status, start: b.start_utc, end: b.end_utc, timeZone: p?.time_zone ?? 'UTC', meeting: b.event_types?.title ?? '',
-        guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone, notes: b.notes, meetUrl: b.meet_url,
+        guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone, notes: b.notes,
+        meetUrl: b.meet_url ?? (b.event_types?.meeting === ONLINE_LINK ? links.get(b.event_type_id) ?? null : null), hostNote: noteOf.get(b.id) ?? '',
         source: b.source, createdAt: b.created_at, updatedAt: new Date().toISOString(),
       }))
     },
@@ -251,6 +289,11 @@ export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps {
     },
     bookingById: (id) => db.bookingById(id),
     cancelBooking: (id) => db.updateBooking(id, { status: 'cancelled' }),
+    async saveNote(hostId, bookingId, note) {
+      const t = sb.from('booking_notes')
+      const { error } = note ? await t.upsert({ booking_id: bookingId, host_id: hostId, body: note, updated_at: new Date().toISOString() }, { onConflict: 'booking_id' }) : await t.delete().eq('booking_id', bookingId)
+      if (error) throw error
+    },
     calendars: cals,
     sheets: sheets(),
     log,

@@ -38,6 +38,13 @@ export function Bookings() {
     groups.set(d, [...(groups.get(d) ?? []), b])
   }
 
+  /** What the host wrote the last time they met this guest. */
+  const shortFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: tz })
+  function lastTime(b: HostBooking) {
+    const before = (items ?? []).filter((x) => x.hostNote && x.start < b.start && x.guestEmail.toLowerCase() === b.guestEmail.toLowerCase()).sort((x, y) => y.start.getTime() - x.start.getTime())[0]
+    return before ? { day: shortFmt.format(before.start), text: before.hostNote! } : undefined
+  }
+
   async function cancel(b: HostBooking) {
     if (cancelling) return // one at a time: no double clicks
     const note = getStore().kind === 'local' ? ' Let them know: in this local demo no email is sent.' : ' If it is in your Google Calendar, Google tells them.'
@@ -85,7 +92,7 @@ export function Bookings() {
           {[...groups].map(([date, bs]) => (
             <section key={date} aria-label={dayFmt.format(bs[0].start)}>
               <h2 className="mb-2 font-sans text-[14px] font-semibold text-muted-foreground">{dayFmt.format(bs[0].start)}</h2>
-              <ul className="grid gap-2">{bs.map((b) => <BookingItem key={b.id} b={b} timeZone={tz} onCancel={tab === 'upcoming' ? cancel : undefined} remindAs={tab === 'upcoming' ? host.profile.name : undefined} />)}</ul>
+              <ul className="grid gap-2">{bs.map((b) => <BookingItem key={b.id} b={b} timeZone={tz} lastTime={lastTime(b)} onCancel={tab === 'upcoming' ? cancel : undefined} remindAs={tab === 'upcoming' ? host.profile.name : undefined} />)}</ul>
             </section>
           ))}
         </div>

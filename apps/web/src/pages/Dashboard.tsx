@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarDays, Check, Clock, Copy, ExternalLink, Info, MessageCircle, Video } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, Clock, Code, Copy, ExternalLink, Info, MessageCircle, Video } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import type { HostAccount } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
@@ -44,6 +44,14 @@ export function Dashboard() {
         )}
 
         <LinkCard host={host} />
+        <Link to="/app/connect" className="lift group mt-6 flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-ink no-underline sm:p-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-action-tint text-accent-ink"><Code className="size-5" aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-semibold">Put it on your website</span>
+            <span className="block text-[14px] text-muted-foreground">Two lines of code. Or connect your CRM with an API key.</span>
+          </span>
+          <ArrowRight className="size-5 shrink-0 text-accent-ink transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+        </Link>
         <CalendarCard />
 
         <div className="mt-8 grid gap-6 md:grid-cols-2">

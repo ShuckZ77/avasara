@@ -34,6 +34,13 @@ test('a guest books; the host sees it on Home and in Bookings, cancels it, and t
   await page.getByRole('navigation', { name: 'Host menu' }).getByRole('link', { name: 'Bookings' }).click()
   await expect(page.getByText('Algebra help')).toBeVisible()
   await expect(page.getByRole('link', { name: '+91 98765 43210' })).toHaveAttribute('href', 'https://wa.me/919876543210')
+  // A private note: saved, still there after a reload, its link clickable, and never on the guest's side.
+  await page.getByRole('button', { name: 'Add a note for Rahul Verma' }).click()
+  await page.getByLabel(/Private note/).fill('Weak in fractions https://example.com/plan')
+  await page.getByRole('button', { name: 'Save note' }).click()
+  await expect(page.getByRole('button', { name: 'Edit note for Rahul Verma' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'https://example.com/plan' })).toHaveAttribute('rel', /noopener/)
   await page.getByRole('button', { name: 'Cancel booking with Rahul Verma' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
   await expect(page.getByText('No upcoming bookings')).toBeVisible()

@@ -70,6 +70,8 @@ export interface DataStore {
   listMyBookings(): Promise<HostBooking[]>
   /** Host cancels a booking (status -> cancelled; the time becomes free again). */
   cancelBooking(id: string): Promise<void>
+  /** The host's private note on a booking (empty text removes it). Guests never see it. */
+  saveBookingNote(id: string, note: string): Promise<void>
   /** Visits to the host's page for 8 weeks: counts per day and source. */
   myPageViews(): Promise<PageViews[]>
 
@@ -117,7 +119,11 @@ export interface HostBooking {
   createdAt: Date
   /** The link's ?src= tag, e.g. whatsapp. */
   source?: string
+  /** Private: only the host sees it. */
+  hostNote?: string
 }
+/** Longest private note (also in the database and host-api.ts). */
+export const NOTE_MAX = 2000
 
 export interface ProfileInput { name: string; headline?: string; place?: string; timeZone: string; handle: string }
 export type EventTypeInput = Omit<EventType, 'id' | 'hostId' | 'slug'> & { id?: string; slug?: string }

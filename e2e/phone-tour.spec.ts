@@ -39,7 +39,9 @@ test('phone tour', async ({ page }, info) => {
   await page.getByRole('link', { name: 'Manage booking' }).click(); await expect(page.getByRole('heading', { name: 'Your booking' })).toBeVisible(); await shot('13-guest-private-page')
 
   for (const [name, path] of [['14-bookings', 'bookings'], ['15-hours', 'hours'], ['16-insights', 'insights'], ['17-profile', 'profile'], ['17-website', 'connect']]) {
-    await page.goto(`#/app/${path}`); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await shot(name)
+    await page.goto(`#/app/${path}`); await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    if (path === 'bookings') { await page.getByRole('button', { name: /^Add a note/ }).click(); await page.getByLabel(/Private note/).fill('Bring last term\'s report. https://drive.google.com/file/d/example'); await page.getByRole('button', { name: 'Save note' }).click(); await expect(page.getByRole('button', { name: /^Edit note/ })).toBeVisible() }
+    await shot(name)
   }
   await page.goto('#/developers'); await shot('19-developers')
   for (const g of ['calendly-alternative', 'whatsapp-booking-link', 'tutors-and-coaches', 'doctors-and-clinics']) { await page.goto(`#/guides/${g}`); await shot(`18-${g}`) }

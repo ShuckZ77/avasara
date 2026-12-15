@@ -89,7 +89,7 @@ function Weeks({ weeks }: { weeks: { from: string; bookings: number }[] }) {
       <div className="mt-4 grid h-36 grid-cols-8 gap-0.5 border-b border-line-strong" role="group" aria-label="Weeks, oldest first">
         {weeks.map((w, n) => (
           <button key={w.from} type="button" aria-label={`${range(w)}: ${w.bookings}`} aria-pressed={n === at} onMouseEnter={() => setAt(n)} onFocus={() => setAt(n)} onClick={() => setAt(n)} className="flex h-full items-end justify-center rounded-t-md hover:bg-muted">
-            <span aria-hidden="true" className={`block w-full max-w-6 rounded-t-[4px] bg-accent-ink transition-opacity ${n === at ? '' : 'opacity-60'}`} style={{ height: `${top ? (w.bookings / top) * 100 : 0}%` }} />
+            <span aria-hidden="true" className={`block w-full max-w-6 rounded-t-[4px] bar-grow bg-accent-ink transition-opacity ${n === at ? '' : 'opacity-60'}`} style={{ height: `${top ? (w.bookings / top) * 100 : 0}%`, animationDelay: `${n * 45}ms` }} />
           </button>
         ))}
       </div>

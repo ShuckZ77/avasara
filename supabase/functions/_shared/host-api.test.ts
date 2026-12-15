@@ -12,6 +12,8 @@ function setup(b: Partial<BookingRecord> | null, opts: { calendarDown?: boolean 
     cancelBooking: async (id) => { calls.push(`db cancel ${id}`); if (row) row.status = 'cancelled' },
     calendars: { forHost: async () => ({ busy: async () => [], create: async () => ({ id: '', meetUrl: null }), move: async () => {},
       cancel: async (id) => { if (opts.calendarDown) throw new Error('down'); calls.push(`google cancel ${id}`) } }) },
+    saveNote: async (h, id, note) => { calls.push(`note ${h} ${id} ${note}`) },
+    sheets: { forHost: async () => ({ upsert: async () => {}, setStatus: async () => {}, setNote: async (_id, n) => { calls.push(`sheet note ${n}`) } }) },
     log: (l) => calls.push(`log ${l.calendar}`),
   }
   return { deps, calls }
@@ -30,6 +32,14 @@ describe('host cancels a booking', () => {
     const { deps, calls } = setup({ status: 'cancelled' })
     expect(await hostActions({ action: 'cancel', id: ID }, 'Bearer good', deps)).toEqual({ ok: true })
     expect(calls).toEqual([])
+  })
+  it('private note: saved and copied to the sheet, also on a cancelled booking; only for the host\'s own, up to 2000 characters', async () => {
+    const { deps, calls } = setup({ status: 'cancelled' })
+    await hostActions({ action: 'note', id: ID, note: ' Bring the report ' }, 'Bearer good', deps)
+    expect(calls).toEqual([`note host-1 ${ID} Bring the report`, 'sheet note Bring the report'])
+    expect(await code(hostActions({ action: 'note', id: ID, note: 'x'.repeat(2001) }, 'Bearer good', deps))).toBe('AVA-2005')
+    expect(await code(hostActions({ action: 'note', id: ID }, 'Bearer good', deps))).toBe('AVA-2005')
+    expect(await code(hostActions({ action: 'note', id: ID, note: 'x' }, 'Bearer good', setup({ host_id: 'someone-else' }).deps))).toBe('AVA-2007')
   })
   it('Google down: the booking is still cancelled, the failure is logged', async () => {
     const { deps, calls } = setup({}, { calendarDown: true })

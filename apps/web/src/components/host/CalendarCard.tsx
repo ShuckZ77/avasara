@@ -17,7 +17,8 @@ export function CalendarCard() {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
   const cloud = store.kind === 'supabase' && !!clientId
   const [status, setStatus] = useState<CalendarStatus | null>(null)
-  const [busy, setBusy] = useState<'' | 'calendar' | 'sheet' | 'off'>('')
+  const [busy, setBusy] = useState<'' | 'calendar' | 'sheet' | 'off' | 'sync'>('')
+  const [synced, setSynced] = useState(false)
   const [error, setError] = useState('')
   const [ask, question] = useConfirm()
 
@@ -86,11 +87,17 @@ export function CalendarCard() {
             <p className="flex items-center gap-2 text-[14px] font-medium"><Sheet className="size-4 text-accent-ink" aria-hidden="true" />Bookings sheet</p>
             {sheetOn ? (
               <>
-                <p className="mt-1 text-sm text-muted-foreground">On. "Avasara bookings" in your Drive gets a row per booking, updated when guests reschedule or cancel.</p>
+                <p className="mt-1 text-sm text-muted-foreground">On. "Avasara bookings" in your Drive gets a row per booking, updated when guests move or cancel and when you write a note. You can add your own columns to the right.</p>
                 <div className="mt-1 flex flex-wrap gap-x-4">
                   <a href={`https://docs.google.com/spreadsheets/d/${status!.sheetId}`} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center gap-1.5 text-[14px] font-medium">
                     <ExternalLink className="size-4" aria-hidden="true" />Open sheet
                   </a>
+                  <Tip text="It updates by itself. Use this if a row looks old."><button type="button" disabled={!!busy} className="tap text-[14px] font-medium text-accent-ink"
+                    onClick={async () => {
+                      setBusy('sync'); setError(''); setSynced(false)
+                      try { const id = await (store as SupabaseStore).sheetSync(); setStatus({ ...status!, sheetId: id }); setSynced(true) } catch (e) { setError(messageOf(e)) } finally { setBusy('') }
+                    }}>{busy === 'sync' ? 'Updating…' : 'Update now'}</button></Tip>
+                  <span role="status" className="text-[14px] text-success">{synced ? 'Up to date' : ''}</span>
                   <Tip text="New bookings won't be added. The sheet stays in your Drive."><button type="button" disabled={!!busy} className="tap text-[14px] font-medium text-muted-foreground hover:text-ink"
                     onClick={() => void run('off', () => (store as SupabaseStore).sheetOff(), { ...status!, sheetId: undefined })}>Stop updating</button></Tip>
                 </div>

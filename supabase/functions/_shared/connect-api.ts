@@ -3,7 +3,7 @@
 // client secret (server only), check the granted scopes, encrypt the refresh token and store it (service role).
 import { AvasaraError } from './core/model.ts'
 import { encrypt } from './crypto.ts'
-import { appendSheetRows, CALENDAR_SCOPES, createSheet, exchangeCode, findAvasaraSheet, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
+import { accessToken, appendSheetRows, CALENDAR_SCOPES, createSheet, exchangeCode, findAvasaraSheet, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
 import { sheetRow, type SheetBooking } from './sheet-row.ts'
 
 export interface ConnectDeps {
@@ -38,7 +38,7 @@ async function hostFrom(authHeader: string | null, deps: ConnectDeps): Promise<s
   return (jwt && (await deps.userFromJwt(jwt))) || fail('AVA-1001')
 }
 
-/** POST google-calendar { action: 'connect', code, features?: ['calendar' | 'sheet'] } | { action: 'sheet-off' } | { action: 'disconnect' }
+/** POST google-calendar { action: 'connect', code, features?: ['calendar' | 'sheet'] } | { action: 'sheet-off' } | { action: 'sheet-sync' } | { action: 'disconnect' }
  *  (with the host's session token). One Google connection per host covers the features they turned on. */
 export async function googleCalendar(input: unknown, authHeader: string | null, deps: ConnectDeps): Promise<GoogleStatusReply> {
   const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
@@ -59,6 +59,13 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
     return { connected: true, calendar: true, sheetId: null }
   }
 
+  if (body.action === 'sheet-sync') {
+    // "Update now": the same full sync as turning it on, with the access we already have.
+    const enc = await deps.loadToken(hostId)
+    if (!enc || !(await deps.getSheetId(hostId))) return fail('AVA-1002')
+    return { connected: true, calendar: true, sheetId: await bringSheetUpToDate(await accessToken(deps.google, await deps.decrypt(enc)), hostId, deps) }
+  }
+
   const features = (Array.isArray(body.features) && body.features.length ? body.features : ['calendar']) as Feature[]
   if (!features.every((f) => f in FEATURES)) return fail('AVA-2005')
   if (body.action !== 'connect' || typeof body.code !== 'string' || body.code.length < 10 || body.code.length > 512) return fail('AVA-2005')
@@ -74,19 +81,24 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
 
   let sheetId = await deps.getSheetId(hostId)
   if (features.includes('sheet')) {
-    // Always the same sheet: the one we remember if it still exists, else Avasara's tagged sheet in this Drive
-    // (even renamed or moved), else a new one. A found sheet is brought up to date; a new one gets all bookings.
-    const at = t.accessToken
-    if (sheetId && !(await sheetUsable(deps.google, at, sheetId))) sheetId = null
-    sheetId ??= await findAvasaraSheet(deps.google, at)
-    const rows = (await deps.bookingsForSheet(hostId)).map(sheetRow)
-    if (sheetId) {
-      await syncSheetRows(deps.google, at, sheetId, rows)
-    } else {
-      sheetId = (await createSheet(deps.google, at)).id
-      await appendSheetRows(deps.google, at, sheetId, rows)
-    }
-    await deps.saveSheetId(hostId, sheetId)
+    sheetId = await bringSheetUpToDate(t.accessToken, hostId, deps)
   }
   return { connected: true, email: t.email, calendar: CALENDAR_SCOPES.every((s) => t.scopes.includes(s)), sheetId }
+}
+
+/** Always the same sheet: the one we remember if it still exists, else Avasara's tagged sheet in this Drive (even renamed
+ *  or moved), else a new one. Every booking ends up in it exactly once, with today's values. */
+async function bringSheetUpToDate(at: string, hostId: string, deps: ConnectDeps): Promise<string> {
+  let sheetId = await deps.getSheetId(hostId)
+  if (sheetId && !(await sheetUsable(deps.google, at, sheetId))) sheetId = null
+  sheetId ??= await findAvasaraSheet(deps.google, at)
+  const rows = (await deps.bookingsForSheet(hostId)).map(sheetRow)
+  if (sheetId) {
+    await syncSheetRows(deps.google, at, sheetId, rows)
+  } else {
+    sheetId = (await createSheet(deps.google, at)).id
+    await appendSheetRows(deps.google, at, sheetId, rows)
+  }
+  await deps.saveSheetId(hostId, sheetId)
+  return sheetId
 }

@@ -10,6 +10,8 @@ import { accountFromRow, SupabaseStore, toAvaError } from './supabase-store'
 const URL_ = 'https://testref.supabase.co'
 const UID = '00000000-0000-0000-0000-0000000000aa'
 
+/** Small private tables read next to the main request: empty unless a test says otherwise. */
+const SIDE = new Set(['meeting_details', 'booking_notes'])
 interface Call { method: string; path: string; query: URLSearchParams; body: unknown; headers: Headers }
 type Reply = { status?: number; body?: unknown }
 type Handler = (c: Call) => Reply | undefined
@@ -27,8 +29,8 @@ function fakeNetwork(handler: Handler, opts: { offline?: boolean } = {}) {
       method: init?.method ?? 'GET', path: url.pathname.replace(/^\/(rest|functions)\/v1\//, ''), query: url.searchParams,
       body: init?.body ? JSON.parse(String(init.body)) : undefined, headers,
     }
-    const r = handler(call) ?? (call.path === 'meeting_details' && call.method === 'GET' ? { body: [] } : undefined)
-    if (call.path !== 'meeting_details' || call.method !== 'GET') calls.push(call)
+    const r = handler(call) ?? (SIDE.has(call.path) && call.method === 'GET' ? { body: [] } : undefined)
+    if (!SIDE.has(call.path) || call.method !== 'GET') calls.push(call)
     if (!r) throw new Error(`unexpected request ${call.method} ${url.pathname}?${url.searchParams}`)
     let body = r.body ?? null
     // .maybeSingle() may ask PostgREST for one object instead of an array.

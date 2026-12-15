@@ -26,7 +26,12 @@ export interface Calendars { forHost(hostId: string): Promise<HostCalendar | nul
 const noCalendars: Calendars = { forHost: async () => null }
 
 /** The host's "Avasara bookings" sheet, when they turned it on. */
-export interface SheetSink { upsert(b: SheetBooking): Promise<void>; setStatus(bookingId: string, status: string): Promise<void> }
+export interface SheetSink {
+  /** `isNew`: just booked, so it can't be in the sheet yet (saves looking for it). */
+  upsert(b: SheetBooking, isNew?: boolean): Promise<void>
+  setStatus(bookingId: string, status: string): Promise<void>
+  setNote?(bookingId: string, note: string): Promise<void>
+}
 export interface Sheets { forHost(hostId: string): Promise<SheetSink | null> }
 const noSheets: Sheets = { forHost: async () => null }
 type Log = (line: Record<string, unknown>) => void
@@ -249,7 +254,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
       id, status: 'confirmed', start: start.toISOString(), end: check.end.toISOString(), timeZone: ctx.profile.timeZone, meeting: ctx.eventType.title,
       guestName: name, guestEmail: email, guestPhone: phone ?? null, notes: notes || null, meetUrl: meetUrl ?? joinUrl, source: source ?? null,
       createdAt: now.toISOString(), updatedAt: now.toISOString(),
-    }), undefined)
+    }, true), undefined)
   }
   return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, joinUrl, invited }
 }
@@ -304,20 +309,20 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     if (cal && eventId) await soft('move', log, () => cal.move(eventId, start, check.end), undefined)
   }
 
+  const own = erow.meeting === ONLINE_LINK ? await soft('details', log, async () => (await db.meetingDetails?.(erow.id)) ?? null, null) : null
   if (action !== 'get') {
     const sheet = await soft('sheet-connect', log, () => sheets.forHost(host.profile.id), null)
     if (sheet) await soft('sheet', log, () => sheet.upsert({
       id, status: row.status, start: row.start_utc, end: row.end_utc, timeZone: host.profile.time_zone, meeting: erow.title,
-      guestName: row.guest_name, guestEmail: row.guest_email, guestPhone: row.guest_phone, notes: row.notes, meetUrl: row.meet_url,
+      guestName: row.guest_name, guestEmail: row.guest_email, guestPhone: row.guest_phone, notes: row.notes, meetUrl: row.meet_url ?? own?.join_link ?? null,
       source: row.source, createdAt: row.created_at, updatedAt: now.toISOString(),
     }), undefined)
   }
 
-  const own = erow.meeting === ONLINE_LINK && row.status !== 'cancelled' ? await soft('details', log, async () => (await db.meetingDetails?.(erow.id)) ?? null, null) : null
   return {
     id, hostName: host.profile.name, hostHandle: host.profile.handle ?? '', hostTimeZone: host.profile.time_zone,
     hostPlace: host.profile.place ?? undefined, eventSlug: erow.slug, eventTitle: erow.title, durationMin: erow.duration_min,
     meeting: erow.meeting, start: row.start_utc, end: row.end_utc, status: row.status === 'failed' ? 'cancelled' : row.status,
-    meetUrl: row.meet_url ?? undefined, joinUrl: own?.join_link ?? undefined,
+    meetUrl: row.meet_url ?? undefined, joinUrl: row.status === 'cancelled' ? undefined : own?.join_link ?? undefined,
   }
 }

@@ -308,10 +308,18 @@ export class LocalStore implements DataStore {
         return {
           id: b.id, eventTitle: e?.title ?? 'Meeting', durationMin: e?.duration_min ?? 0, meeting: e?.meeting ?? '',
           guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined,
-          start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at), source: b.source ?? undefined,
+          start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at), source: b.source ?? undefined, hostNote: b.host_note ?? undefined,
         }
       })
       .sort((a, b) => b.start.getTime() - a.start.getTime())
+  }
+
+  async saveBookingNote(bookingId: string, note: string): Promise<void> {
+    await this.mutate((t, id) => {
+      const b = t.bookings.find((x) => x.id === bookingId && x.host_id === id)
+      if (!b) return fail('AVA-2007')
+      b.host_note = note || null
+    })
   }
 
   /** Visits are counted by the server; a browser on its own has none. */

@@ -2,7 +2,7 @@
 // Scopes (narrowest that work): calendar.freebusy (availability only) + calendar.events.owned (events on calendars
 // the host owns). https://developers.google.com/calendar/api/auth
 import type { TimeRange } from './core/types.ts'
-import { SHEET_HEADER, STATUS_COL, UPDATED_COL } from './sheet-row.ts'
+import { FIXED_COLS, NOTE_COL, SHEET_HEADER, STATUS_COL, UPDATED_COL } from './sheet-row.ts'
 
 export const CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.freebusy', 'https://www.googleapis.com/auth/calendar.events.owned']
 
@@ -104,7 +104,7 @@ function emailFromIdToken(idToken: unknown): string | null {
 /** Only files the app creates (non-sensitive). https://developers.google.com/drive/api/guides/api-specific-auth */
 export const SHEET_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const TAB = 'Bookings'
-const WIDTHS = [110, 100, 70, 70, 110, 160, 160, 220, 140, 100, 260, 230, 100, 140, 140] // pixels, columns A-O
+const WIDTHS = [110, 100, 70, 70, 110, 160, 160, 220, 140, 100, 260, 230, 100, 140, 140, 260] // pixels, columns A-P
 
 /** New spreadsheet in the host's Drive: bold frozen header, column widths, a note on Booking ID.
  *  https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets/create
@@ -151,8 +151,10 @@ export async function findAvasaraSheet(g: GoogleDeps, token: string): Promise<st
 
 /** Bring a found sheet up to date in one go: rows already there are rewritten, missing ones appended (no duplicates). */
 export async function syncSheetRows(g: GoogleDeps, token: string, sheetId: string, rows: string[][]): Promise<void> {
-  const r = await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A:A`)}`, { headers: auth(token) }))
-  const at = new Map(((r.values ?? []) as string[][]).map((row, i) => [row[0], i + 1]))
+  const { ids, notes } = await look(g, token, sheetId)
+  if (notes === 'missing') await putRange(g, token, sheetId, `${TAB}!${NOTE_COL}1`, [[SHEET_HEADER[FIXED_COLS]]])
+  if (notes === 'taken') rows = rows.map((row) => row.slice(0, FIXED_COLS))
+  const at = new Map(ids.map((id, i) => [id, i + 1]))
   const existing = rows.filter((row) => at.has(row[0].replace(/^'/, '')))
   const missing = rows.filter((row) => !at.has(row[0].replace(/^'/, '')))
   if (existing.length) {
@@ -172,10 +174,18 @@ async function putRange(g: GoogleDeps, token: string, sheetId: string, range: st
   }))
 }
 
-/** Row number (1-based) of a booking id in column A, or null. https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/get */
+/** One read: every booking id (column A, in row order) and whether column P is ours, still empty, or used by the host.
+ *  https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/batchGet */
+async function look(g: GoogleDeps, token: string, sheetId: string): Promise<{ ids: string[]; notes: 'ours' | 'missing' | 'taken' }> {
+  const q = [`${TAB}!A:A`, `${TAB}!${NOTE_COL}1`].map((r) => `ranges=${encodeURIComponent(r)}`).join('&')
+  const r = await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet?${q}`, { headers: auth(token) }))
+  const [a, p] = (r.valueRanges ?? []) as { values?: string[][] }[]
+  const title = p?.values?.[0]?.[0] ?? ''
+  return { ids: (a?.values ?? []).map((row) => row[0] ?? ''), notes: title === SHEET_HEADER[FIXED_COLS] ? 'ours' : title ? 'taken' : 'missing' }
+}
+/** Row number (1-based) of a booking, or null. */
 async function rowOf(g: GoogleDeps, token: string, sheetId: string, bookingId: string): Promise<number | null> {
-  const r = await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A:A`)}`, { headers: auth(token) }))
-  const i = ((r.values ?? []) as string[][]).findIndex((row) => row[0] === bookingId)
+  const i = (await look(g, token, sheetId)).ids.indexOf(bookingId)
   return i >= 0 ? i + 1 : null
 }
 
@@ -193,6 +203,20 @@ export async function appendSheetRows(g: GoogleDeps, token: string, sheetId: str
   await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`${TAB}!A1`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
     method: 'POST', headers: auth(token), body: JSON.stringify({ values: rows }),
   }))
+}
+
+/** The host's private note: only its own cell. Returns false when the host uses column P for something else. */
+export async function setSheetNote(g: GoogleDeps, token: string, sheetId: string, bookingId: string, note: string): Promise<boolean> {
+  const { ids, notes } = await look(g, token, sheetId)
+  const n = ids.indexOf(bookingId) + 1
+  if (notes === 'taken' || !n) return false
+  await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchUpdate`, {
+    method: 'POST', headers: auth(token), body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: [
+      ...(notes === 'missing' ? [{ range: `${TAB}!${NOTE_COL}1`, values: [[SHEET_HEADER[FIXED_COLS]]] }] : []),
+      { range: `${TAB}!${NOTE_COL}${n}`, values: [[note ? `'${note}` : '']] },
+    ] }),
+  }))
+  return true
 }
 
 /** Host cancel: update Status (J) and Last updated (O) of the booking's row.

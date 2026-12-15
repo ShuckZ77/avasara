@@ -264,7 +264,10 @@ describe('with the host\'s Google Calendar', () => {
     expect(sent[0]).toMatchObject({ meet: false, location: 'https://zoom.us/j/1' })
     expect(sent[0].description.startsWith('Hi Rahul, Anita here. Bring Intro call notes {x}.\n\nJoin: https://zoom.us/j/1')).toBe(true)
     expect((await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).joinUrl).toBe('https://zoom.us/j/1')
-    expect((await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock)).joinUrl).toBeUndefined()
+    const rowsWritten: { meetUrl: string | null }[] = []
+    const sheets = { forHost: async () => ({ upsert: async (x: { meetUrl: string | null }) => { rowsWritten.push(x) }, setStatus: async () => {} }) }
+    expect((await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock, undefined, undefined, sheets)).joinUrl).toBeUndefined()
+    expect(rowsWritten[0].meetUrl).toBe('https://zoom.us/j/1') // the sheet keeps the link
     expect(JSON.stringify(await page({ handle: 'anita', from: week.from, to: week.to }, db, clock))).not.toContain('zoom')
     const broken: Db = { ...memoryDb().db, meetingDetails: async () => { throw new Error('no table') } }
     expect((await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, broken, clock)).id).toBeTruthy()

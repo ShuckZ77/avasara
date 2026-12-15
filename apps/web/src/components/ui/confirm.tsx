@@ -25,7 +25,7 @@ export function ConfirmBox({ q, onAnswer }: { q: Question; onAnswer: (yes: boole
       aria-labelledby="confirm-title" aria-describedby="confirm-body"
       onCancel={(e) => { e.preventDefault(); onAnswer(false) }}
       onClick={(e) => { if (e.target === ref.current) onAnswer(false) }} // outside the box
-      className="m-auto w-[min(400px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-lg backdrop:bg-black/50"
+      className="pop-in m-auto w-[min(400px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-lg backdrop:bg-black/50"
     >
       <div className="p-5">
         <h2 id="confirm-title" className="text-xl">{q.title}</h2>

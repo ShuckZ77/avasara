@@ -35,6 +35,7 @@ Meet links: set `conferenceData.createRequest.requestId` to the booking id and `
 - Host picks which calendars count as busy (P1); MVP uses `primary`.
 - Use the booking id as the event's idempotency key (`requestId`) and save `google_event_id` before retrying.
 - Spam guard from the booking engine doc applies before any invite is sent.
+- The sheet is written in the background after the answer is sent (`later()` in `db.ts`), with up to 3 tries. Columns A-O are rewritten on every change; P (`host_notes`) only when the note changes, and never if the host already uses P. "Update now" on Home does a full sync (`sheet-sync`).
 - A failed sheet write is logged and doesn't affect the booking; the row is written again on the next change.
 
 ## How to test

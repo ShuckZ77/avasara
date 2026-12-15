@@ -297,6 +297,11 @@ export class SupabaseStore implements DataStore {
     await this.run((await this.client()).from('api_keys').delete().eq('id', id))
   }
 
+  /** Bring the sheet fully up to date now (also adds anything a past Google hiccup missed). */
+  async sheetSync(): Promise<string> {
+    return (await this.hostFn<{ sheetId: string }>('google-calendar', { action: 'sheet-sync' })).sheetId
+  }
+
   /** Stop updating the sheet (it stays in the host's Drive). */
   async sheetOff(): Promise<void> {
     await this.hostFn('google-calendar', { action: 'sheet-off' })
@@ -427,10 +432,19 @@ export class SupabaseStore implements DataStore {
     await this.requireUser()
     const c = await this.client()
     // RLS returns only this host's bookings; the meeting details come in the same request.
-    const rows = await this.run(c.from('bookings')
+    // Private notes live in their own table; trouble there must not hide the bookings.
+    const [rows, notes] = await Promise.all([this.run(c.from('bookings')
       .select('id,guest_name,guest_email,guest_phone,notes,meet_url,source,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)')
-      .neq('status', 'failed').order('start_utc', { ascending: false }))
-    return (rows as unknown as BookingJoin[]).map(hostBookingFromJoin)
+      .neq('status', 'failed').order('start_utc', { ascending: false })),
+      (this.run(c.from('booking_notes').select('booking_id,body')) as Promise<{ booking_id: string; body: string }[] | null>).catch(() => []),
+    ])
+    const noteOf = new Map((notes ?? []).map((n) => [n.booking_id, n.body]))
+    return (rows as unknown as BookingJoin[]).map((r) => ({ ...hostBookingFromJoin(r), hostNote: noteOf.get(r.id) }))
+  }
+
+  async saveBookingNote(bookingId: string, note: string): Promise<void> {
+    await this.requireUser()
+    await this.hostFn('host-actions', { action: 'note', id: bookingId, note })
   }
 
   async myPageViews(): Promise<PageViews[]> {

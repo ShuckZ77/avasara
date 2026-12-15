@@ -5,6 +5,7 @@
   color-scheme: light;
   /* surfaces and text */
   --paper: #FFF8EE;
+  --surface-light: #FFFFFF;  /* the sheen on the main button, in both themes */
   --surface: #FFFFFF;
   --ink: #2A1A10;
   --muted: #6E5A4A;

@@ -1,4 +1,5 @@
 import { BellRing, Mail, MessageCircle, StickyNote, X } from 'lucide-react'
+import { HostNote } from '@/components/host/HostNote'
 import { Button } from '@/components/ui/button'
 import type { HostBooking } from '@/data/store'
 import { Tip } from '@/components/ui/tip'
@@ -8,7 +9,7 @@ import { cn } from '@/lib/utils'
 
 /** One booking for the host: time, guest, contact links, notes, cancel. `remindAs`: the host's name, to offer a
  *  ready-written reminder (opens WhatsApp or the host's email app; the host presses Send). */
-export function BookingItem({ b, timeZone, onCancel, remindAs, compact = false }: { b: HostBooking; timeZone: string; onCancel?: (b: HostBooking) => void; remindAs?: string; compact?: boolean }) {
+export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, compact = false }: { b: HostBooking; timeZone: string; onCancel?: (b: HostBooking) => void; remindAs?: string; lastTime?: { day: string; text: string }; compact?: boolean }) {
   const t = timeFormatter(timeZone)
   const cancelled = b.status === 'cancelled'
   const digits = b.guestPhone?.replace(/\D/g, '') ?? ''
@@ -40,7 +41,8 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, compact = false }
             )}
           </div>
         )}
-        {!compact && b.notes && <p className="mt-1.5 flex items-start gap-1.5 text-[13.5px]"><StickyNote className="mt-0.5 size-3.5 shrink-0 text-gold-ink" aria-hidden="true" />{b.notes}</p>}
+        {!compact && b.notes && <p className="mt-1.5 flex items-start gap-1.5 text-[13.5px]"><StickyNote className="mt-0.5 size-3.5 shrink-0 text-gold-ink" aria-hidden="true" /><span className="min-w-0 break-words"><span className="sr-only">From the guest: </span>{b.notes}</span></p>}
+        {!compact && <HostNote b={b} lastTime={lastTime} />}
       </div>
       {onCancel && !cancelled && (
         <Tip text="Free this time again. We ask first." className="order-2 -my-1.5 sm:order-3"><Button variant="ghost" onClick={() => onCancel(b)} aria-label={`Cancel booking with ${b.guestName}`} className="text-danger">
