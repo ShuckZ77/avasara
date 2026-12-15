@@ -5,6 +5,7 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { staticText } from './static-text.ts'
 
 /**
  * Content-Security-Policy for production builds (GitHub Pages can't send headers, so a <meta> tag).
@@ -86,17 +87,17 @@ function siteBase() {
   return b
 }
 
+const alias = {
+  '@': path.resolve(import.meta.dirname, './src'),
+  '@core': path.resolve(import.meta.dirname, '../../supabase/functions/_shared/core'),
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   // GitHub Pages serves the site from /avasara/; other hosts (Cloudflare) from / (VITE_BASE=/).
   base: siteBase(),
-  plugins: [react(), tailwindcss(), csp()],
-  resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
-      '@core': path.resolve(import.meta.dirname, '../../supabase/functions/_shared/core'),
-    },
-  },
+  plugins: [react(), tailwindcss(), csp(), staticText(alias)],
+  resolve: { alias },
   build: {
     rollupOptions: {
       output: {

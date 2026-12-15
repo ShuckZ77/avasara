@@ -44,3 +44,18 @@ test('clean links: deep links, the demo and unknown pages', async ({ page }) => 
   await page.goto('no/such/page')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 })
+
+test('clean links: home, privacy and terms have real text without JavaScript (crawlers, Google review)', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Avasara', level: 1 })).toBeVisible()
+  await page.getByRole('link', { name: 'Privacy Policy' }).click()
+  await expect(page.getByRole('heading', { name: 'Privacy Policy', level: 1 })).toBeVisible()
+  await expect(page.getByText(/Limited Use requirements/)).toBeVisible()
+  await page.getByRole('link', { name: 'Terms of Use' }).click()
+  await expect(page.getByRole('heading', { name: 'Terms of Use', level: 1 })).toBeVisible()
+  const robots = await page.request.get('/robots.txt')
+  expect(await robots.text()).toContain('User-agent: *')
+  await context.close()
+})
