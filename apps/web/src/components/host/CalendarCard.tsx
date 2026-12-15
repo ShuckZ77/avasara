@@ -67,13 +67,7 @@ export function CalendarCard() {
           <div>
             <p className="text-[14px] font-medium">Calendar</p>
             {calendarOn ? (
-              <>
-                <p className="mt-1 text-sm text-muted-foreground">On. Guests only see times you are free, and each booking is added to your calendar with a Meet link.</p>
-                <Button variant="ghost" className="mt-1 -ml-3" disabled={!!busy} onClick={() => {
-                  if (window.confirm('Disconnect Google? Bookings will stop checking your calendar, adding events and updating your sheet.'))
-                    void run('off', () => (store as SupabaseStore).disconnectCalendar(), { connected: false, healthy: false, calendar: false })
-                }}>Disconnect Google</Button>
-              </>
+              <p className="mt-1 text-sm text-muted-foreground">On. Guests only see times you are free, and each booking is added to your calendar with a Meet link.</p>
             ) : (
               <>
                 <p className="mt-1 text-sm text-muted-foreground">Guests only see times you are free; each booking lands in your calendar with a Meet link and an invite to the guest. Avasara sees only when you are busy, never titles or details.</p>
@@ -106,6 +100,16 @@ export function CalendarCard() {
               </>
             )}
           </div>
+
+          {/* For the whole connection, so it shows whichever feature is on (the privacy policy promises it). */}
+          {status?.connected && (
+            <div className="border-t border-line pt-2">
+              <Button variant="ghost" className="-ml-3" disabled={!!busy} onClick={() => {
+                if (window.confirm('Disconnect Google? Bookings will stop checking your calendar, adding events and updating your sheet.'))
+                  void run('off', () => (store as SupabaseStore).disconnectCalendar(), { connected: false, healthy: false, calendar: false })
+              }}>Disconnect Google</Button>
+            </div>
+          )}
         </div>
       )}
       {error && <p role="alert" className="mt-3 text-[14px] text-danger">{error}</p>}

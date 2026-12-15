@@ -74,7 +74,7 @@ Button (ink, outline, quiet), Input, PhoneInput (+91 default), DayStrip, MonthCa
 | Don't | Do |
 | --- | --- |
 | Purple/blue gradients, glowing blobs | Flat cream and ink; gradient only in the logo |
-| Sparkle or magic-wand icons on AI features | Name the action: "Paste times" |
+| Sparkle or magic-wand icons on AI features | Name the action: "Paste times". Owner's exception (15 Dec 2026): small twinkling gold stars on the "Coming soon" label (`ComingSoon.tsx`) |
 | Glass blur, heavy shadows | 1 px borders |
 | Everything in identical rounded cards | Lists and tables for data; cards only for clickable things |
 | "Supercharge your scheduling" hero | Product screenshot + one plain sentence |

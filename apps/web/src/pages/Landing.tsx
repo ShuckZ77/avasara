@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowDown, Bot, CalendarCheck, Clock3, Link2, LogIn, MessageCircle, MousePointerClick, ShieldCheck, Video } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { ComingSoon } from '@/components/landing/ComingSoon'
 import { ChatMockup } from '@/components/landing/ChatMockup'
 import { DemoCard } from '@/components/landing/DemoCard'
 import { SiteFooter } from '@/components/layout/SiteFooter'
@@ -26,7 +27,7 @@ const theySteps = [
 const features = [
   { Icon: ShieldCheck, title: 'Your data stays yours', body: 'Every booking is saved in your Google Calendar. Leave any time and take everything with you.' },
   { Icon: MessageCircle, title: 'Made for chat apps', body: 'Your link shows a clean preview when you share it, and opens fast on any phone.' },
-  { Icon: Bot, title: 'AI assistants can book you', body: 'Claude, ChatGPT and others can find a time for someone. They confirm by email.' },
+  { Icon: Bot, title: 'AI assistants can book you', body: 'Soon, people can ask assistants like Claude or ChatGPT to find a free time on your page and book it.', soon: true },
 ]
 
 const useCases = ['client calls', 'tuition', 'interviews', 'consultations', 'catch-ups']
@@ -145,10 +146,13 @@ export function Landing() {
           <div className={wrap}>
             <h2 className="reveal text-section mb-8 max-w-[18em]">Works with the tools you already use.</h2>
             <div className="grid gap-4 md:grid-cols-3">
-              {features.map(({ Icon, title, body }, i) => (
+              {features.map(({ Icon, title, body, soon }, i) => (
                 <article key={title} className="reveal lift rounded-2xl border border-line bg-surface p-6" style={{ transitionDelay: `${i * 80}ms` }}>
                   <div className="mb-4 h-[3px] w-10 rounded-full bg-gold" />
-                  <Icon className="mb-3 size-6 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <Icon className="size-6 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
+                    {soon && <ComingSoon />}
+                  </div>
                   <h3 className="mb-1.5 text-[21px]">{title}</h3>
                   <p className="leading-relaxed text-muted-foreground">{body}</p>
                 </article>

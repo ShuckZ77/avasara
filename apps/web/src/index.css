@@ -214,6 +214,13 @@
 .tap { position: relative; }
 .tap::after { content: ''; position: absolute; inset: -12px -8px; }
 
+/* "Coming soon" stars: each fades and turns a little, one after another. */
+.twinkle { animation: twinkle 2.1s ease-in-out infinite both; }
+@keyframes twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.5) rotate(-45deg); }
+  50% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
 /* Loading mark: a slow, soft breath instead of a spinner. */
 .breathe { animation: breathe 1.8s ease-in-out infinite; }
 @keyframes breathe {
@@ -241,7 +248,7 @@ html.theme-fade, html.theme-fade * {
     transition-duration: 100ms !important;
   }
   .reveal, .enter { transform: none; }
-  .breathe { animation: none; }
+  .breathe, .twinkle { animation: none; }
   .loading-in { animation-delay: 200ms; animation-duration: 1ms; }
   .lift:hover { transform: none; }
   .flag-slice { animation: none; }
