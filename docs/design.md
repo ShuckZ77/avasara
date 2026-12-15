@@ -83,6 +83,8 @@ Button (ink, outline, quiet), Input, PhoneInput (+91 default), DayStrip, MonthCa
 | Fake testimonials, stock logos | Real screenshots, real star count, or nothing |
 | Lorem ipsum | Real examples: "Priya Sharma, 30-min intro call" |
 
+Voice (owner, 15 Dec 2026): professional and elegant first, then one dry smile per section ("We see when you are busy. Never why."). The smile sits in the last words, never in the fact. Signature: "Avasara is Sanskrit for the right moment. This seems like one." Never on a host's booking page.
+
 Copy: short, plain, second person. "Pick a time", "You're booked", "Times shown in Asia/Kolkata". No exclamation marks.
 
 ## Hallmark (optional design auditor)

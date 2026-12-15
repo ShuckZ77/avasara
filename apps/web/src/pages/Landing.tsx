@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, Bot, CalendarCheck, Clock3, Link2, LogIn, MessageCircle, MousePointerClick, ShieldCheck, Video } from 'lucide-react'
+import { ArrowDown, Bot, CalendarCheck, Clock3, Code, Link2, LogIn, Mail, MousePointerClick, NotebookPen, QrCode, ShieldCheck, Video } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ComingSoon } from '@/components/landing/ComingSoon'
@@ -12,25 +12,29 @@ import { track } from '@/lib/analytics'
 import { hasSessionHint } from '@/lib/session-hint'
 import { shownLink } from '@/lib/links'
 
+// Voice: plain and polite first, then one dry smile per section, never a joke that hides what we do. Every claim must be
+// true today, or carry the "Coming soon" label.
+
 // Two sides of the product, named explicitly (practice: make personas explicit).
 const youSteps = [
-  { Icon: LogIn, title: 'Sign in with Google', body: 'Avasara only checks when you are busy. Meetings land in your own calendar.' },
-  { Icon: Clock3, title: 'Set your hours', body: 'Choose the days and times people can book, and how long each meeting is.' },
-  { Icon: Link2, title: 'Share your link', body: 'Paste it in a chat, your Instagram bio or an email signature.' },
+  { Icon: LogIn, title: 'Sign in with Google', body: 'Connect your calendar, and we see when you are busy. Never why.' },
+  { Icon: Clock3, title: 'Set your hours', body: 'Choose your days, your times and the length of each meeting. Sundays can stay yours.' },
+  { Icon: Link2, title: 'Share it anywhere', body: 'One link for your messages, profile, website and email signature. And a QR code for your desk or door.' },
 ]
 const theySteps = [
-  { Icon: MousePointerClick, title: 'Open your link', body: 'No app and no account. It works on any phone.' },
-  { Icon: CalendarCheck, title: 'Pick a free time', body: 'Shown in their own time zone, so nobody does time maths.' },
-  { Icon: Video, title: 'Get the invite', body: 'A calendar invite with a Google Meet link arrives by email.' },
+  { Icon: MousePointerClick, title: 'Open your link', body: 'No app, no account, no password to forget.' },
+  { Icon: CalendarCheck, title: 'Choose a time', body: 'Shown in their own time zone, so nobody does arithmetic at midnight.' },
+  { Icon: Mail, title: 'Get the details', body: 'The invite arrives by email. If plans change, they can move it themselves.' },
 ]
 
 const features = [
-  { Icon: ShieldCheck, title: 'Your data stays yours', body: 'Every booking is saved in your Google Calendar. Leave any time and take everything with you.' },
-  { Icon: MessageCircle, title: 'Made for chat apps', body: 'Your link shows a clean preview when you share it, and opens fast on any phone.' },
-  { Icon: Bot, title: 'AI assistants can book you', body: 'Soon, people can ask assistants like Claude or ChatGPT to find a free time on your page and book it.', soon: true },
+  { Icon: ShieldCheck, title: 'Your bookings stay yours', body: 'They go to your own Google Calendar once you connect it, with a live copy in your own Google Sheet if you like. Leave whenever you wish; those stay with you.' },
+  { Icon: QrCode, title: 'A QR code for the real world', body: 'Print it for your reception, classroom or visiting card. One scan opens your free times.' },
+  { Icon: Video, title: 'Meet your way', body: 'Google Meet, Zoom, Teams, a phone or WhatsApp call. Or two chairs and a table.' },
+  { Icon: Code, title: 'At home on your website', body: 'Two lines of code put your booking page on any site. Developers get an API, with documentation they may even enjoy.' },
+  { Icon: NotebookPen, title: 'Remember everyone', body: 'Keep a private note on any booking. When the same person returns, it is waiting for you.' },
+  { Icon: Bot, title: 'AI assistants can book you', body: 'Soon, people can ask Claude or ChatGPT to find a time with you. Your calendar keeps the last word.', soon: true },
 ]
-
-const useCases = ['client calls', 'tuition', 'interviews', 'consultations', 'catch-ups']
 
 const wrap = 'mx-auto max-w-6xl px-[clamp(16px,4vw,40px)]'
 
@@ -92,7 +96,7 @@ export function Landing() {
               Your booking link that lives in <span className="text-accent-ink">your own Google.</span>
             </h1>
             <p className="enter text-lede mb-5 max-w-[30em] text-muted-foreground [animation-delay:160ms]">
-              Share one link. People pick a time you are free, and the meeting appears in your Google Calendar.
+              Share one link. People choose a time you are free, and it lands in your Google Calendar. “Does Tuesday work for you?” can finally retire.
             </p>
             <p className="enter mb-7 inline-flex max-w-full items-center gap-2 rounded-full border-2 border-gold bg-surface py-1.5 pr-4 pl-1.5 [animation-delay:200ms]">
               <span className="rounded-full bg-action-tint px-2.5 py-0.5 text-[12px] font-semibold text-accent-ink">Your link</span>
@@ -107,7 +111,7 @@ export function Landing() {
               </Button>
             </div>
             <p className="enter mt-5 text-[14px] text-muted-foreground [animation-delay:280ms]">
-              Use it for {useCases.slice(0, -1).join(', ')} and {useCases.at(-1)}.
+              For client calls, tuition, consultations, interviews, and the catch-up you keep postponing.
             </p>
           </section>
 
@@ -123,9 +127,9 @@ export function Landing() {
         {/* How it works: both sides */}
         <section id="how" className="scroll-mt-4 border-t border-line py-[clamp(48px,7vw,88px)]">
           <div className={wrap}>
-            <h2 className="reveal text-section max-w-[18em]">How it works</h2>
+            <h2 className="reveal text-section max-w-[18em]">Set it up once. Then let it work.</h2>
             <p className="reveal text-lede mt-3 mb-10 max-w-[34em] text-muted-foreground">
-              You set it up once. After that, people book themselves.
+              A couple of minutes from you. After that, your calendar does the talking.
             </p>
             <div className="grid items-start gap-8 lg:grid-cols-[1fr_auto_1fr]">
               <StepList who="You" tag="set up once · 2 minutes" steps={youSteps} />
@@ -133,9 +137,9 @@ export function Landing() {
               <StepList who="They" tag="book in seconds" steps={theySteps} />
             </div>
             <div className="reveal mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-gold bg-surface p-5">
-              <span className="font-heading text-2xl text-accent-ink">Both</span>
+              <span className="font-heading text-2xl text-accent-ink">Together</span>
               <p className="text-[15px]">
-                get the meeting in their calendar, with a Google Meet link. No messages back and forth.
+                Two people, the same place, the same time. Rarer than it sounds.
               </p>
             </div>
           </div>
@@ -144,10 +148,10 @@ export function Landing() {
         {/* Why */}
         <section className="border-t border-line py-[clamp(48px,7vw,88px)]">
           <div className={wrap}>
-            <h2 className="reveal text-section mb-8 max-w-[18em]">Works with the tools you already use.</h2>
-            <div className="grid gap-4 md:grid-cols-3">
+            <h2 className="reveal text-section mb-8 max-w-[18em]">Small details, quietly handled.</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {features.map(({ Icon, title, body, soon }, i) => (
-                <article key={title} className="reveal lift rounded-2xl border border-line bg-surface p-6" style={{ transitionDelay: `${i * 80}ms` }}>
+                <article key={title} className="reveal lift rounded-2xl border border-line bg-surface p-6" style={{ transitionDelay: `${(i % 3) * 80}ms` }}>
                   <div className="mb-4 h-[3px] w-10 rounded-full bg-gold" />
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <Icon className="size-6 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
@@ -158,6 +162,21 @@ export function Landing() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* Signature: what the name means, and the invitation. */}
+        <section className="border-t border-line py-[clamp(56px,8vw,104px)]">
+          <div className={`${wrap} text-center`}>
+            <p lang="sa" className="reveal font-heading text-[clamp(22px,3vw,30px)] text-gold-ink">अवसर</p>
+            <h2 className="reveal text-section mx-auto mt-2 max-w-[20em]">Avasara is Sanskrit for the right moment.</h2>
+            <p className="reveal text-lede mt-3 text-muted-foreground">This seems like one.</p>
+            <div className="reveal mt-7 flex justify-center">
+              <Button variant="action" size="lg" asChild>
+                <Link to="/login" onClick={() => track('cta_clicked', { cta: 'get_link' })} className="text-on-action no-underline">Get your free link</Link>
+              </Button>
+            </div>
+            <p className="reveal mt-4 text-[14px] text-muted-foreground">Free and open source. No ads.</p>
           </div>
         </section>
       </main>

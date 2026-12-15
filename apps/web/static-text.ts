@@ -16,6 +16,14 @@ import { createServer, type Plugin } from 'vite'
 const home = (guides: string) => `<main>
       <h1>Avasara</h1>
       <p>Avasara is a free, open-source booking link that lives in your own Google. Share one link, people pick a time you are free, and the meeting appears in your Google Calendar with a Google Meet link.</p>
+      <h2>What you can do with it</h2>
+      <ul>
+        <li>Share one link in messages, on your profile or in your email signature, or print its QR code.</li>
+        <li>Meet on Google Meet, Zoom, Teams, by phone or WhatsApp call, or in person.</li>
+        <li>Put the booking page on your own website with two lines of code, or use the API.</li>
+        <li>Keep private notes on bookings and a live copy in your own Google Sheet.</li>
+      </ul>
+      <p>Avasara is Sanskrit for the right moment.</p>
       <h2>How Avasara uses Google data</h2>
       <ul>
         <li>Sign in with Google: your name, email address and profile photo, to create your account.</li>
@@ -84,7 +92,7 @@ const llms = (site: string, description: string, guides: [string, PageInfo][]) =
 
 > ${description}
 
-Works with Google Calendar, Google Meet and Google Sheets. Guests need no account. MIT licensed.
+Works with Google Calendar, Google Meet and Google Sheets. Meetings can also be on Zoom, Teams, by phone, WhatsApp call or in person. QR code, website embed and API included. Guests need no account. MIT licensed.
 Not available yet: team scheduling, automatic reminders, payments, webhooks, Outlook, and an MCP server for AI assistants.
 
 ## Guides
