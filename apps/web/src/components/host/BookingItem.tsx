@@ -1,14 +1,17 @@
-import { Mail, MessageCircle, StickyNote, X } from 'lucide-react'
+import { BellRing, Mail, MessageCircle, StickyNote, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { HostBooking } from '@/data/store'
 import { timeFormatter } from '@/lib/format'
+import { emailTo, reminderText, whatsAppTo } from '@/lib/host-messages'
 import { cn } from '@/lib/utils'
 
-/** One booking for the host: time, guest, contact links, notes, cancel. */
-export function BookingItem({ b, timeZone, onCancel, compact = false }: { b: HostBooking; timeZone: string; onCancel?: (b: HostBooking) => void; compact?: boolean }) {
+/** One booking for the host: time, guest, contact links, notes, cancel. `remindAs`: the host's name, to offer a
+ *  ready-written reminder (opens WhatsApp or the host's email app; the host presses Send). */
+export function BookingItem({ b, timeZone, onCancel, remindAs, compact = false }: { b: HostBooking; timeZone: string; onCancel?: (b: HostBooking) => void; remindAs?: string; compact?: boolean }) {
   const t = timeFormatter(timeZone)
   const cancelled = b.status === 'cancelled'
   const digits = b.guestPhone?.replace(/\D/g, '') ?? ''
+  const reminder = remindAs && !cancelled ? reminderText(b, remindAs, timeZone) : ''
   return (
     // Phones: time + Cancel on top, details full width below. Wider: time | details | Cancel in one row.
     <li className={cn('grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-xl border bg-surface px-4 py-3 sm:grid-cols-[6.5rem_1fr_auto]', cancelled ? 'border-dashed border-line opacity-70' : 'border-line')}>
@@ -28,6 +31,11 @@ export function BookingItem({ b, timeZone, onCancel, compact = false }: { b: Hos
             {digits.length >= 8 && (
               // WhatsApp click-to-chat: https://faq.whatsapp.com/5913398998672934
               <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" aria-hidden="true" />{b.guestPhone}</a>
+            )}
+            {reminder && (
+              <a href={digits.length >= 8 ? whatsAppTo(digits, reminder) : emailTo(b.guestEmail, `Reminder: ${b.eventTitle}`, reminder)} target="_blank" rel="noopener noreferrer" aria-label={`Send ${b.guestName} a reminder ${digits.length >= 8 ? 'on WhatsApp' : 'by email'}`} className="inline-flex items-center gap-1 font-medium">
+                <BellRing className="size-3.5" aria-hidden="true" />Remind{digits.length >= 8 ? ' on WhatsApp' : ' by email'}
+              </a>
             )}
           </div>
         )}

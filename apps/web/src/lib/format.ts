@@ -21,7 +21,8 @@ export function zoneLongName(tz: string, at: Date = new Date()): string {
 
 /** "Kolkata", "New York", "Port of Spain" */
 export function zoneCity(tz: string): string {
-  return tz.split('/').pop()!.replace(/_/g, ' ')
+  const city = tz.split('/').pop()!.replace(/_/g, ' ')
+  return city === 'Calcutta' ? 'Kolkata' : city // Chrome still reports the old name
 }
 
 /** Noon of a local date in a zone (a safe instant for formatting that date). */

@@ -14,6 +14,8 @@ Everything here works **without Meta approval**. The WhatsApp Cloud API (automat
 
 Limits to know: WhatsApp's own business QR/short links allow up to 2,000 per number and a pre-filled message up to 140 characters, with no analytics. Our `wa.me` links and our own QR codes do not depend on those.
 
+**Live (15 Dec 2026):** "WhatsApp call" as a meeting place (the host calls; the guest must leave a number), "Remind on WhatsApp" per upcoming booking (`lib/host-messages.ts`; the host presses Send), QR code and paste-ready texts on Home (`ShareKit.tsx`).
+
 ## What can go wrong
 
 | Risk | Example |

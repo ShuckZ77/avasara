@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CalendarPlus, ChevronLeft, ChevronRight, Clock, Download, Globe, Info, Video } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
-import { AvasaraError, PHONE_CALL, wantsMeet, type EventType, type PublicHost } from '@core/model.ts'
+import { AvasaraError, hostCalls, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DayStrip } from '@/components/booking/DayStrip'
@@ -93,7 +93,8 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const [tz, setTz] = useState(initialTimeZone)
   const [tzOpen, setTzOpen] = useState(false)
   const [event, setEvent] = useState<EventType | null>(host.eventTypes.length === 1 ? host.eventTypes[0] : null)
-  const byPhone = event?.meeting === PHONE_CALL
+  const byPhone = !!event && hostCalls(event.meeting)
+  const onWhatsApp = event?.meeting === WHATSAPP_CALL
   const [step, setStep] = useState<Step>(event ? 'time' : 'type')
   const [week, setWeek] = useState(0)
   const [dayIdx, setDayIdx] = useState<number | null>(null)
@@ -440,7 +441,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 <Field id="f-email" label="Email" hint="Your calendar invite goes here." error={errors.email}>
                   <Input id="f-email" maxLength={254} type="email" inputMode="email" autoComplete="email" value={details.email} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'f-email-err' : 'f-email-hint'} onChange={(e) => setDetails({ ...details, email: e.target.value })} placeholder={PLACEHOLDER.guestEmail} />
                 </Field>
-                <Field id="f-phone" label={byPhone ? 'Phone' : 'Phone (optional)'} hint={byPhone ? `${host.name.split(' ')[0]} will call you on this number.` : `So ${host.name.split(' ')[0]} can reach you about this meeting.`} error={errors.phone}>
+                <Field id="f-phone" label={onWhatsApp ? 'WhatsApp number' : byPhone ? 'Phone' : 'Phone (optional)'} hint={byPhone ? `${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp at this number. Include the country code' : 'this number'}.` : `So ${host.name.split(' ')[0]} can reach you about this meeting.`} error={errors.phone}>
                   <Input id="f-phone" maxLength={20} type="tel" inputMode="tel" autoComplete="tel" value={details.phone} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'f-phone-err' : 'f-phone-hint'} onChange={(e) => setDetails({ ...details, phone: e.target.value })} />
                 </Field>
                 <Field id="f-notes" label="Anything to share before the call? (optional)">
@@ -481,7 +482,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                   : receipt?.meetUrl
                     ? <>A Google Calendar invite with the Meet link is on its way to {details.email.trim()}. <a href={receipt.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join with Google Meet</a></>
                     : receipt?.invited
-                      ? <>A Google Calendar invite is on its way to {details.email.trim()}.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${details.phone.trim()}.` : ''}</>
+                      ? <>A Google Calendar invite is on its way to {details.email.trim()}.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
                       : <>Add it to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">

@@ -31,6 +31,9 @@ export const sb = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 })
 
+/** Where guests open their private link. Set SITE_URL on your own installation. */
+export const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://bookavasara.pages.dev').replace(/\/+$/, '')
+
 const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,interval_min,buffer_before_min,buffer_after_min,min_notice_min,window_days,daily_cap,active,created_at'
 const HOST = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min),bookings(id,start_utc,end_utc,status)`
 const BOOKING = 'id,host_id,event_type_id,guest_name,guest_email,guest_phone,notes,start_utc,end_utc,status,source,manage_token_hash,google_event_id,meet_url,created_at'

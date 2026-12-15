@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { HostAccount } from '@core/model.ts'
 import { ArrowLeft, ArrowRight, Check, Globe, Loader2 } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { AvasaraError, handleProblem } from '@core/model.ts'
+import { AvasaraError, handleProblem, MEETING_PLACES } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,12 +16,13 @@ import { cn } from '@/lib/utils'
 import { messageOf } from '@/data/errors'
 import { linkFor } from '@/lib/links'
 import { PLACEHOLDER } from '@/lib/personas'
+import { TemplateChips } from '@/components/host/TemplateChips'
 
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 
 const STEPS = ['Your link', 'Your hours', 'First meeting'] as const
 const DURATIONS = [15, 30, 45, 60, 90]
-const MEETINGS = ['Google Meet', 'Phone call', 'In person']
+const MEETINGS = MEETING_PLACES
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30)
 
@@ -179,6 +180,7 @@ function SetupForm({ host }: { host: HostAccount }) {
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Your first meeting</h1>
               <p className="mt-1 text-[14.5px] text-muted-foreground">You can add more types later, like a longer paid session.</p>
               <div className="mt-6 grid gap-5">
+                <TemplateChips onPick={(t) => { setTitle(t.title); setDuration(t.durationMin); setMeeting(t.meeting) }} />
                 <div>
                   <label htmlFor="s-title" className="mb-1.5 block text-[14px] font-medium">Meeting name</label>
                   <Input id="s-title" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={PLACEHOLDER.meetingTitle} />

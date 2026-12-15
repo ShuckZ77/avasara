@@ -101,6 +101,7 @@ export interface HostBooking {
   guestEmail: string
   guestPhone?: string
   notes?: string
+  meetUrl?: string
   start: Date
   end: Date
   status: 'pending' | 'confirmed' | 'cancelled'

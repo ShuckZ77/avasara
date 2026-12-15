@@ -241,6 +241,19 @@ describe('with the host\'s Google Calendar', () => {
     expect(sent[0].meet).toBe(false)
     expect(sent[0].description).toContain('Anita Rao will call Rahul Verma on +91 98765 43210.')
   })
+  it('a WhatsApp call also needs a number and gets no Meet link; the invite carries the guest\'s working private link', async () => {
+    const { db } = memoryDb({ meeting: 'WhatsApp call' })
+    const sent: Parameters<HostCalendar['create']>[0][] = []
+    const calendars: Calendars = { forHost: async () => ({ busy: async () => [], create: async (e) => { sent.push(e); return { id: 'evt1', meetUrl: null } }, move: async () => {}, cancel: async () => {} }) }
+    const at = { handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z' }
+    const site = { ...clock, site: 'https://example.org' }
+    expect(await code(book({ ...at, guest }, db, site, calendars))).toBe('AVA-2005')
+    await book({ ...at, guest: { ...guest, phone: '+91 98765 43210' } }, db, site, calendars)
+    expect(sent[0].meet).toBe(false)
+    expect(sent[0].description).toContain('Anita Rao will call Rahul Verma on WhatsApp, +91 98765 43210.')
+    const [, id, token] = /Change or cancel: https:\/\/example\.org\/b\/([0-9a-f-]+)#([0-9a-f]{32})/.exec(sent[0].description)!
+    expect((await manage({ action: 'cancel', id, token }, db, clock)).status).toBe('cancelled')
+  })
   it('a time that became busy in Google is refused', async () => {
     const { db } = memoryDb()
     const { calendars } = fakeCalendar({ busy: [{ start: '2027-01-04T04:30:00Z', end: '2027-01-04T05:00:00Z' }] })

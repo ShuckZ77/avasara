@@ -377,7 +377,7 @@ export class SupabaseStore implements DataStore {
     const c = await this.client()
     // RLS returns only this host's bookings; the meeting details come in the same request.
     const rows = await this.run(c.from('bookings')
-      .select('id,guest_name,guest_email,guest_phone,notes,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)')
+      .select('id,guest_name,guest_email,guest_phone,notes,meet_url,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)')
       .neq('status', 'failed').order('start_utc', { ascending: false }))
     return (rows as unknown as BookingJoin[]).map(hostBookingFromJoin)
   }
@@ -390,7 +390,7 @@ export class SupabaseStore implements DataStore {
 }
 
 interface BookingJoin {
-  id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null
+  id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; meet_url?: string | null
   start_utc: string; end_utc: string; status: HostBooking['status']; created_at: string
   event_types: { title: string; duration_min: number; meeting: string } | null
 }
@@ -398,6 +398,6 @@ interface BookingJoin {
 /** Exported for tests. */
 export const hostBookingFromJoin = (b: BookingJoin): HostBooking => ({
   id: b.id, eventTitle: b.event_types?.title ?? 'Meeting', durationMin: b.event_types?.duration_min ?? 0, meeting: b.event_types?.meeting ?? '',
-  guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined,
+  guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined, meetUrl: b.meet_url ?? undefined,
   start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status, createdAt: new Date(b.created_at),
 })

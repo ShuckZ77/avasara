@@ -13,6 +13,7 @@ import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
 import { LoadError } from '@/components/layout/LoadError'
 import { CalendarCard } from '@/components/host/CalendarCard'
+import { ShareKit } from '@/components/host/ShareKit'
 import { EMPTY_UPCOMING, useFunLine } from '@/lib/fun'
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -113,6 +114,7 @@ function LinkCard({ host }: { host: HostAccount }) {
           </Link>
         </Button>
       </div>
+      <ShareKit url={url} name={host.profile.name} handle={host.profile.handle} />
       {local && (
         <p className="mt-4 flex items-start gap-2 text-[13px] text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />

@@ -82,7 +82,7 @@ export function Bookings() {
           {[...groups].map(([date, bs]) => (
             <section key={date} aria-label={dayFmt.format(bs[0].start)}>
               <h2 className="mb-2 font-sans text-[14px] font-semibold text-muted-foreground">{dayFmt.format(bs[0].start)}</h2>
-              <ul className="grid gap-2">{bs.map((b) => <BookingItem key={b.id} b={b} timeZone={tz} onCancel={tab === 'upcoming' ? cancel : undefined} />)}</ul>
+              <ul className="grid gap-2">{bs.map((b) => <BookingItem key={b.id} b={b} timeZone={tz} onCancel={tab === 'upcoming' ? cancel : undefined} remindAs={tab === 'upcoming' ? host.profile.name : undefined} />)}</ul>
             </section>
           ))}
         </div>

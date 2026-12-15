@@ -3,7 +3,7 @@
 // The database sits behind the `Db` interface; _shared/db.ts implements it with the service role.
 // Rules: validate everything from the browser, re-check every time with the SAME scheduling code as the app
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
-import { AvasaraError, PHONE_CALL, wantsMeet } from './core/model.ts'
+import { AvasaraError, hostCalls, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
 import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
@@ -46,7 +46,11 @@ export interface Db {
   updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url'>>): Promise<void>
 }
 
-export interface Clock { now(): Date }
+export interface Clock {
+  now(): Date
+  /** Our public address, for the guest's private link inside the calendar invite. */
+  site?: string
+}
 
 /** What the guest's Manage page shows (same shape as the app's GuestBooking, with ISO times). */
 export interface GuestView {
@@ -182,7 +186,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const [found] = await Promise.all([db.hostByHandle(handle, sinceFor(now)), guard.visitor('book', botToken)])
   const host = found ?? fail('AVA-2001')
   const ctx = schedulingContext(host, eventSlug)
-  const byPhone = ctx.eventType.meeting === PHONE_CALL
+  const byPhone = hostCalls(ctx.eventType.meeting)
   if (byPhone && !phone) fail('AVA-2005') // the host calls the guest, so a number is needed
   const cal = await soft('connect', log, () => calendars.forHost(ctx.profile.id), null)
   const DAY_MS = 86_400_000
@@ -210,7 +214,13 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   if (cal) {
     const created = await soft('create', log, () => cal.create({
       requestId: id, summary: `${ctx.eventType.title}: ${name}`, start, end: check.end, guestEmail: email, guestName: name, meet: wantsMeet(ctx.eventType.meeting),
-      description: [byPhone ? `${ctx.profile.name} will call ${name} on ${phone}.` : '', notes ? `Notes from ${name}: ${notes}` : '', phone && !byPhone ? `Phone: ${phone}` : '', 'Booked with Avasara.'].filter(Boolean).join('\n\n'),
+      description: [
+        byPhone ? `${ctx.profile.name} will call ${name} ${ctx.eventType.meeting === WHATSAPP_CALL ? 'on WhatsApp, ' : 'on '}${phone}.` : '',
+        notes ? `Notes from ${name}: ${notes}` : '', phone && !byPhone ? `Phone: ${phone}` : '',
+        // The guest's private link (token after the '#'), so the invite email itself lets them move or cancel.
+        clock.site ? `Change or cancel: ${clock.site}/b/${id}#${token}` : '',
+        'Booked with Avasara.',
+      ].filter(Boolean).join('\n\n'),
     }), null)
     if (created) {
       meetUrl = created.meetUrl
