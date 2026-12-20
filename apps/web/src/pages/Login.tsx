@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Info } from 'lucide-react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { getStore } from '@/data/store'
@@ -72,7 +72,7 @@ export function Login() {
       <main className="enter mx-auto w-full max-w-md flex-1 px-5 py-16">
         <Card>
           <CardHeader>
-            <CardTitle className="font-heading text-2xl">Sign in</CardTitle>
+            <h1 data-slot="card-title" className="font-heading text-2xl leading-snug font-medium">Sign in</h1>
             <CardDescription>
               {attendee ? 'Use the Google account with the email you booked with.' : 'Use the Google account whose calendar people should book into.'}
             </CardDescription>

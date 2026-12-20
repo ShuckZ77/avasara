@@ -119,6 +119,8 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({})
   const bot = useBotCheck(store.kind === 'local' ? undefined : botCheckKey()) // never in the demo
   const [formNotice, setFormNotice] = useState<string | null>(null)
+  /** The time whose booking answer was lost, so a "taken" on the retry can say it was probably theirs. */
+  const lostTry = useRef<number | null>(null)
   const alive = useRef(true)
   const heading = useRef<HTMLHeadingElement>(null)
   const problem = useRef<HTMLParagraphElement>(null)
@@ -247,15 +249,28 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       track('booking_completed', { duration_min: event!.durationMin, days_ahead: daysAhead(pick!), tz_differs: differentZone })
     } catch (err) {
       if (!alive.current) return
+      const code = err instanceof AvasaraError ? err.code : ''
       // Too many tries (AVA-3004) or the bot check failed (AVA-3008): the time is fine, so stay here.
-      if (err instanceof AvasaraError && (err.code === 'AVA-3004' || err.code === 'AVA-3008')) {
+      if (code === 'AVA-3004' || code === 'AVA-3008') {
         bot.renew()
-        setFormNotice(err.message)
+        setFormNotice((err as AvasaraError).message)
+        setStep('details')
+        return
+      }
+      // The answer was lost (no connection, or server trouble): the booking may or may not exist.
+      // Stay on the form with the time kept; sending again is safe, because a time can't be booked twice.
+      if (code === 'AVA-9003' || code === 'AVA-9001' || !code) {
+        lostTry.current = pick!.getTime()
+        bot.renew()
+        setFormNotice("We couldn't hear back, so we don't know if this went through. Check your connection and tap Confirm again. It can't book you twice.")
         setStep('details')
         return
       }
       // Taken meanwhile (AVA-3001) or no longer allowed (AVA-3005): back to times, keep what they typed.
-      setNotice(err instanceof AvasaraError ? err.message : 'Something went wrong. Try again.')
+      // Taken right after a lost answer for this same time: most likely their own booking went through.
+      const mine = code === 'AVA-3001' && lostTry.current === pick!.getTime()
+      lostTry.current = null
+      setNotice(mine ? 'That time is now booked, most likely by you a moment ago. Check your email for the invite before booking again.' : (err as AvasaraError).message)
       setPick(null)
       setRefresh((n) => n + 1)
       setStep('time')

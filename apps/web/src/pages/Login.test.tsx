@@ -21,5 +21,6 @@ describe('Login', () => {
     setStore(new LocalStore())
     render(<MemoryRouter><Login /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument() // screen readers jump by headings
   })
 })

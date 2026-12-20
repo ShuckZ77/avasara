@@ -96,6 +96,34 @@ describe('BookingPage', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Rahul Verma')
   })
 
+  it('if the answer is lost while booking, stays on the form; a "taken" on the retry says it was probably them', async () => {
+    const store = new LocalStore({ now: () => NOW })
+    const real = store.createBooking.bind(store)
+    let tries = 0
+    // First try: the booking is made but the answer never arrives (phone lost signal).
+    store.createBooking = async (b) => {
+      tries++
+      if (tries === 1) { await real(b); throw new AvasaraError('AVA-9003', "Can't reach Avasara. Check your connection and try again.") }
+      return real(b)
+    }
+    setStore(store)
+    renderAt()
+    const morning = await openIntro()
+    fireEvent.click(morning.getAllByRole('button')[0])
+    fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rahul Verma' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rahul@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't hear back")
+    expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Rahul Verma')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+    expect(await screen.findByText(/most likely by you a moment ago/)).toBeInTheDocument()
+    expect(tries).toBe(2)
+  })
+
   it('prefills +91 for guests in India', async () => {
     renderAt()
     const morning = await openIntro()

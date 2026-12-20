@@ -32,4 +32,4 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-6002 | API | Read-only key tried to change something (HTTP 403) | "This key can only read..." | Make a key with full access |
 | AVA-6003 | API | No such address (HTTP 404) | "There is nothing at ..." | `ROUTES` in `_shared/public-api.ts` |
 | AVA-9001 | System | Unexpected error | "Something went wrong. Try again." | Logs with requestId |
-| AVA-9003 | System | Network unreachable | "Can't reach Avasara. Check your connection and try again." | Offline or Supabase down; reads were already retried 3 times |
+| AVA-9003 | System | Network unreachable | "Can't reach Avasara. Check your connection and try again." | Offline or Supabase down; reads were already retried 3 times. On Confirm booking (and with AVA-9001) the guest stays on the form with the time kept, since the booking may have gone through; if the retry then gets AVA-3001 for that same time, the page says it was most likely them |

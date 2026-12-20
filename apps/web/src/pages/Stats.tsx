@@ -7,7 +7,7 @@ import { bookingFunnel, clearEvents, eventCounts, readEvents } from '@/lib/analy
 
 const pct = (n: number) => `${Math.round(n * 100)}%`
 
-/** Booking funnel from this browser's events (until the Supabase events table exists). */
+/** Booking funnel from this browser's own events, for checking analytics while building. Hosts see their real numbers in Insights. */
 export function Stats() {
   const [events, setEvents] = useState(readEvents)
   const funnel = bookingFunnel(events)
@@ -27,7 +27,7 @@ export function Stats() {
         <h1 className="text-3xl">Booking funnel</h1>
         <p className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-action-tint/60 p-3 text-[14px]">
           <Info className="mt-0.5 size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
-          Events from this browser only ({events.length} events, {sessions} {sessions === 1 ? 'visit' : 'visits'}). After Supabase is connected, this page shows every visitor. No personal data is recorded.
+          Events from this browser only ({events.length} events, {sessions} {sessions === 1 ? 'visit' : 'visits'}). It's a check for developers: hosts see their real numbers in Insights. No personal data is recorded.
         </p>
 
         <ol className="mt-8 grid gap-4" aria-label="Funnel steps">

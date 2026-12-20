@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { SiteFooter } from '@/components/layout/SiteFooter'
@@ -6,6 +7,13 @@ import { NOT_FOUND_LINES, useFunLine } from '@/lib/fun'
 
 export function NotFound() {
   const line = useFunLine(NOT_FOUND_LINES)
+  // The server answers 200 for every address (one-page app), so tell search engines this one isn't a real page.
+  // https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics#use-meta-robots-tags-carefully
+  useEffect(() => {
+    const tag = Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' })
+    document.head.append(tag)
+    return () => tag.remove()
+  }, [])
   return (
     <div className="flex min-h-svh flex-col">
       <SiteHeader />

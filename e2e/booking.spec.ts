@@ -74,6 +74,10 @@ test('unknown links explain themselves', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'No booking page here yet' })).toBeVisible()
   await page.goto('#/no/such/page')
   await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible()
+  // Search engines are told it isn't a real page; going on to a real page takes that away again.
+  await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(1)
+  await page.getByRole('link', { name: 'Go home' }).click()
+  await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(0)
 })
 
 // Responsive guard: small phone and tablet widths. Runs once (desktop project), resizing the window.
