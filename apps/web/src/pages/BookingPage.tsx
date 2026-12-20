@@ -45,9 +45,10 @@ interface HostView {
   timeZone: string
   place?: string
   eventTypes: EventType[]
+  paused?: boolean
 }
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
-const toView = (h: PublicHost): HostView => ({ ...h.profile, initials: initialsOf(h.profile.name), place: h.profile.place ?? h.profile.timeZone.split('/').pop()!.replace(/_/g, ' '), eventTypes: h.eventTypes })
+const toView = (h: PublicHost): HostView => ({ ...h.profile, initials: initialsOf(h.profile.name), place: h.profile.place ?? h.profile.timeZone.split('/').pop()!.replace(/_/g, ' '), eventTypes: h.eventTypes, paused: h.paused })
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 function initialTimeZone(): string {
@@ -369,6 +370,15 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
         {/* Steps */}
         <section className="relative self-start rounded-2xl border border-line bg-surface p-4 sm:p-6" aria-live="polite">
+          {host.paused ? (
+            // The host's Google connection has been broken for 48 hours, so times can't be checked (server: isPaused).
+            <div role="status" className="py-6 text-center">
+              <h2 className="text-2xl">Booking is paused for now</h2>
+              <p className="mx-auto mt-2 max-w-sm text-[15px] text-muted-foreground">
+                {host.name.split(' ')[0]}'s calendar needs reconnecting, so free times can't be checked. Please try again later, or contact {host.name.split(' ')[0]} directly.
+              </p>
+            </div>
+          ) : <>
           {step === 'type' && (
             <div className="enter">
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">What would you like to book?</h1>
@@ -525,6 +535,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               <button type="button" onClick={again} className="tap mt-5 text-[14px] font-medium text-accent-ink hover:underline">Book another time</button>
             </div>
           )}
+          </>}
         </section>
       </main>
 

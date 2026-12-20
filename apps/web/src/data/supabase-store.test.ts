@@ -131,6 +131,12 @@ describe('SupabaseStore (guest side)', () => {
     expect(net.calls[0].query.get('forceFunctionRegion')).toBe('ap-northeast-1')
     expect([...net.calls[0].headers]).toEqual([['content-type', 'text/plain']]) // anything more triggers a preflight
   })
+  it('passes on "booking is paused" from the server', async () => {
+    const net = fakeNetwork((c) => (c.path === 'slots' ? { body: { ...pageReply, paused: true } } : undefined))
+    expect((await new SupabaseStore({ url: URL_, key: 'k' }, { fetch: net.fetch as typeof fetch }).getPublicHost('anita'))?.paused).toBe(true)
+    const open = fakeNetwork((c) => (c.path === 'slots' ? { body: pageReply } : undefined))
+    expect((await new SupabaseStore({ url: URL_, key: 'k' }, { fetch: open.fetch as typeof fetch }).getPublicHost('anita'))?.paused).toBeUndefined()
+  })
   it('a retry lets Supabase choose the region, in case ours has trouble', async () => {
     let n = 0
     const net = fakeNetwork(() => (n++ ? { body: pageReply } : { status: 503, body: {} }))

@@ -66,7 +66,7 @@ export function CalendarCard() {
         <div aria-busy="true" className="loading-in mt-3 h-24 rounded-xl bg-muted/60" />
       ) : (
         <div className="mt-3 grid gap-4">
-          {needsReconnect && <p className="text-sm text-danger">Google access was removed or expired. Reconnect so bookings check your calendar again.</p>}
+          {needsReconnect && <p className="text-sm text-danger">Google access was removed or expired. Reconnect so bookings check your calendar again: 48 hours after it broke, booking pauses until you do.</p>}
 
           <div>
             <p className="text-[14px] font-medium">Calendar</p>

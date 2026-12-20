@@ -1,7 +1,7 @@
 // The public API: a host's own programs (CRM, website server, scripts) read free times and make, move or cancel bookings.
 // Docs: /developers and /openapi.json. Keys belong on servers, so no CORS headers are sent: a key pasted into a web
 // page doesn't work there, on purpose. Bookings go through the same code as the booking page (booking-api.ts).
-import { book, changeBooking, type BookingRecord, type Calendars, type Clock, type Db, type Sheets } from './booking-api.ts'
+import { book, changeBooking, isPaused, type BookingRecord, type Calendars, type Clock, type Db, type Sheets } from './booking-api.ts'
 import { ONLINE_LINK, AvasaraError } from './core/model.ts'
 import type { EventTypeRow } from './core/rows.ts'
 import { freeStarts, schedulingContext } from './core/scheduling.ts'
@@ -102,6 +102,8 @@ async function handle(req: Request, d: ApiDeps): Promise<{ status: number; body:
       const from = when(q.get('from'), 'from', now)
       const to = when(q.get('to'), 'to', new Date(from.getTime() + 7 * DAY))
       if (to <= from || to.getTime() - from.getTime() > 31 * DAY) return bad('"to" must be after "from", at most 31 days later.')
+      // Paused (Google connection broken 48 hours): no times, so a program doesn't offer what would be refused (AVA-3009).
+      if (await isPaused(d.calendars, owner.hostId, now, d.log)) return { status: 200, body: { meeting: e.slug, minutes: e.duration_min, time_zone: host.profile.time_zone, free: [], paused: true } }
       const cal = await d.calendars.forHost(owner.hostId).catch(() => null)
       const busy = cal ? await cal.busy(from, to).catch(() => { d.log({ calendar: 'busy', failed: 'api' }); return [] }) : []
       return { status: 200, body: { meeting: e.slug, minutes: e.duration_min, time_zone: host.profile.time_zone, free: freeStarts(schedulingContext(host, e.slug), from, to, now, busy).map((x) => x.toISOString()) } }

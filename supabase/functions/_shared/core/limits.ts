@@ -21,6 +21,10 @@ export type LimitKind = keyof typeof LIMITS
 /** Meeting types per host (SQL: enforce_row_cap in 0004). */
 export const MAX_MEETING_TYPES = 50
 
+/** A host's Google connection broken this long pauses booking (owner's choice, 21 Dec 2026): long enough to see the alert,
+ *  short enough that guests don't keep booking over real meetings. Cancelling still works. */
+export const PAUSE_AFTER_BROKEN_MS = 48 * 3_600_000
+
 /** Longest private note: about 150 words plus a few links. The database allows up to 2000, so this can grow without SQL. */
 export const NOTE_MAX = 1000
 

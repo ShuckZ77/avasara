@@ -26,6 +26,7 @@ Meet links: set `conferenceData.createRequest.requestId` to the booking id and `
 | Duplicate events | Retry after a timeout creates two events |
 | Invite spam reputation | `sendUpdates=all` to fake guest emails |
 | Sheets limits | 300 write requests/min per project, no locking (this is why the database is the source of truth) |
+| Access removed or expired | The connection is marked `broken`; booking carries on without the calendar, so guests may book over real meetings. Home asks the host to reconnect, the 6-hourly health check fails (`calendars: broken`) so the owner gets GitHub's email, and 48 hours after it broke booking pauses (`isPaused` in booking-api.ts, `PAUSE_AFTER_BROKEN_MS`): no free times, book and move refused with AVA-3009, cancel still works |
 | Policy change | From Feb 2027 Google requires outside AI agents to reach Workspace data through its own MCP servers or CLI; affects P6 only if agents touch Google directly (ours go through the Avasara API) |
 
 ## Guard

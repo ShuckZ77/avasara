@@ -124,6 +124,17 @@ describe('BookingPage', () => {
     expect(tries).toBe(2)
   })
 
+  it('a paused host: says so plainly and offers no times', async () => {
+    const store = new LocalStore({ now: () => NOW })
+    const real = store.getPublicHost.bind(store)
+    store.getPublicHost = async (h) => { const r = await real(h); return r && { ...r, paused: true } }
+    setStore(store)
+    renderAt()
+    expect(await screen.findByRole('heading', { name: 'Booking is paused for now' })).toBeInTheDocument()
+    expect(screen.getByText(/calendar needs reconnecting/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Intro call/ })).toBeNull()
+  })
+
   it('prefills +91 for guests in India', async () => {
     renderAt()
     const morning = await openIntro()

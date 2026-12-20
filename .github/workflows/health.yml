@@ -24,6 +24,12 @@ jobs:
           echo "$body"
           test "$(echo "$body" | tail -1)" = "200"
           echo "$body" | head -1 | grep -q '"ok":true'
+      - name: Google Calendar connections
+        run: |
+          # "broken" = a host's Google access was removed or expired. Booking pauses 48 hours later, so reconnect: Home -> Reconnect.
+          body=$(curl -sS --max-time 20 --retry 2 https://osltydpcgirnqtygvcxa.supabase.co/functions/v1/health)
+          if echo "$body" | grep -q '"calendars":"broken"'; then echo "::error::A Google Calendar connection is broken. Open Avasara, Home, and press Reconnect."; exit 1; fi
+          echo "calendars: ok"
       - name: Live site (main) and the old address (forwarder)
         run: |
           main=$(curl -sS -o /dev/null --max-time 20 --retry 2 -w '%{http_code}' https://bookavasara.pages.dev/u/rishish)

@@ -23,5 +23,6 @@ export const ERRORS: [number, string, string][] = [
   [409, 'AVA-3001', 'That time was just taken, or you already booked it'],
   [409, 'AVA-3005', 'That time can’t be booked: outside hours, too soon or too far ahead'],
   [409, 'AVA-3007', 'That booking was cancelled, so it can’t be moved'],
+  [409, 'AVA-3009', 'Booking is paused: your Google Calendar connection has been broken for 48 hours. Reconnect it on Home'],
   [429, 'AVA-3004', 'Too many requests; wait and try again'],
 ]

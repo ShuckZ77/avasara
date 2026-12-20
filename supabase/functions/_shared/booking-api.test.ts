@@ -301,3 +301,35 @@ describe('with the host\'s Google Calendar', () => {
     expect((await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).meetUrl).toBe('https://meet.google.com/abc-defg-hij')
   })
 })
+
+describe('booking pauses 48 hours after the Google connection broke', () => {
+  const H47 = new Date(NOW.getTime() - 47 * 3_600_000)
+  const H48 = new Date(NOW.getTime() - 48 * 3_600_000)
+  const brokenAt = (since: Date | null, fails = false): Calendars => ({ forHost: async () => null, brokenSince: async () => { if (fails) throw new Error('db'); return since } })
+
+  it('under 48 hours: everything still works (without the calendar)', async () => {
+    const { db } = memoryDb()
+    const c = brokenAt(H47)
+    expect((await page({ handle: 'anita', from: week.from, to: week.to }, db, clock, c)).paused).toBeUndefined()
+    expect((await slots(week, db, clock, c)).slots.length).toBeGreaterThan(0)
+    expect((await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, c)).id).toBeTruthy()
+  })
+  it('from 48 hours: no times, booking and moving refused with AVA-3009, cancelling still works', async () => {
+    const { db } = memoryDb()
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock)
+    const c = brokenAt(H48)
+    const p = await page({ handle: 'anita', from: week.from, to: week.to }, db, clock, c)
+    expect(p).toMatchObject({ paused: true, free: {} })
+    expect(p.eventTypes).toHaveLength(1) // the page still says who and what, just not when
+    expect(await slots(week, db, clock, c)).toEqual({ slots: [], paused: true })
+    expect(await code(book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T05:30:00Z', guest: { name: 'Other', email: 'o@x.io' } }, db, clock, c))).toBe('AVA-3009')
+    expect(await code(manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-04T05:00:00Z' }, db, clock, c))).toBe('AVA-3009')
+    expect((await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock, c)).status).toBe('cancelled')
+  })
+  it('healthy, never connected, or the check itself failing: booking stays open', async () => {
+    const { db } = memoryDb()
+    for (const c of [brokenAt(null), brokenAt(H48, true), { forHost: async () => null }]) {
+      expect((await slots(week, db, clock, c)).slots.length).toBeGreaterThan(0)
+    }
+  })
+})

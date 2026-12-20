@@ -23,6 +23,7 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-3005 | Booking | Outside notice window or daily cap | "That time can't be booked anymore." | Event rules |
 | AVA-3006 | Booking | Manage link invalid (wrong id or token) | "This booking link isn't valid. Check the link in your confirmation." | Token hash does not match; never reveal whether the id exists |
 | AVA-3007 | Booking | Booking already cancelled | "This booking was cancelled." | Reschedule attempted after cancel |
+| AVA-3009 | Booking | Booking paused: the host's Google connection has been broken for 48 hours (HTTP 409) | "Booking is paused for now: the host's calendar needs reconnecting. Please try again later." | `google_tokens.status = 'broken'`, `updated_at` older than 48 h; reconnecting clears it. Cancel still works |
 | AVA-3008 | Booking | Bot check failed or missing (HTTP 403) | "We couldn't check that you're human. Try again, or use another browser if it keeps happening." | Turnstile; function log `bot`: no-token / refused + Cloudflare's error codes |
 | AVA-4001 | Google | Google rate limit (429 / 403 usageLimits) | "Busy right now, try again in a minute." | Back-off and retry |
 | AVA-4002 | Google | Google server error | Same as above | Retry with back-off |

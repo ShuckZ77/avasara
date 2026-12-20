@@ -26,7 +26,7 @@ export interface CalendarStatus { connected: boolean; healthy: boolean; email?: 
 export interface ApiKey { id: string; name: string; scope: 'read' | 'full'; hint: string; createdAt: string; lastUsedAt: string | null }
 type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: string }
 /** The `slots` function's "page" answer (supabase/functions/_shared/booking-api.ts PageView). */
-interface PageReply { profile: Omit<ProfileRow, 'role' | 'created_at'>; eventTypes: EventTypeRow[]; free: Record<string, string[]> }
+interface PageReply { profile: Omit<ProfileRow, 'role' | 'created_at'>; eventTypes: EventTypeRow[]; free: Record<string, string[]>; paused?: true }
 const DAY = 86_400_000
 const FIRST_VIEW_MS = 60_000 // free times that came with the page are shown for up to a minute
 /** The first call, sent by index.html before this code had loaded (vite.config.ts earlyPage). */
@@ -185,7 +185,7 @@ export class SupabaseStore implements DataStore {
       throw e
     }
     this.firstView = { handle: h, from, to, at: Date.now(), free: r.free }
-    return { profile: profileFromRow({ ...r.profile, role: 'host', created_at: '' }), eventTypes: r.eventTypes.map(eventTypeFromRow) }
+    return { profile: profileFromRow({ ...r.profile, role: 'host', created_at: '' }), eventTypes: r.eventTypes.map(eventTypeFromRow), ...(r.paused ? { paused: true } : {}) }
   }
 
   async getFreeSlots(q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]> {

@@ -128,6 +128,10 @@
                         "type": "string",
                         "format": "date-time"
                       }
+                    },
+                    "paused": {
+                      "type": "boolean",
+                      "description": "Present and true when booking is paused (your Google Calendar connection has been broken for 48 hours); free is then empty."
                     }
                   }
                 }

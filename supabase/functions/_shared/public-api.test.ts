@@ -12,6 +12,7 @@ const FULL = `avk_${'a'.repeat(64)}`, READ = `avk_${'b'.repeat(64)}`
 const sha = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('')
 const event = (id: string, host_id: string, slug: string, meeting = 'Google Meet', active = true) => ({ id, host_id, slug, title: slug, description: null, meeting, duration_min: 30, interval_min: null, buffer_before_min: 0, buffer_after_min: 0, min_notice_min: 0, window_days: 60, daily_cap: null, active, created_at: '' })
 
+let makeDeps: () => ApiDeps
 let rows: BookingRecord[], logs: object[], guard: Guard, call: (method: string, path: string, body?: unknown, key?: string | null) => Promise<{ status: number; body: any; headers: Headers }> // eslint-disable-line @typescript-eslint/no-explicit-any
 let calendarCalls: string[]
 beforeEach(async () => {
@@ -36,6 +37,7 @@ beforeEach(async () => {
     listBookings: async (id, q) => rows.filter((r) => r.host_id === id && new Date(r.start_utc) >= q.from && new Date(r.start_utc) < q.to && (!q.status || r.status === q.status)).slice(0, q.limit),
     joinLinks: async () => new Map([[`z-${A}`, 'https://zoom.us/j/1']]),
   })
+  makeDeps = deps
   const api = publicApi(deps, (l) => logs.push(l))
   call = async (method, path, body, key = FULL) => {
     const r = await api(new Request(`https://x.supabase.co/api/v1${path}`, { method, headers: key ? { Authorization: `Bearer ${key}` } : {}, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) }))
@@ -54,6 +56,17 @@ describe('public API', () => {
     expect((await call('GET', '/free-times?meeting=paused')).body.error.code).toBe('AVA-2002')
     expect((await call('GET', '/free-times?meeting=intro&to=2028-01-01T00:00:00Z')).body.error.message).toContain('31 days')
     expect((await call('GET', '/free-times?meeting=intro&from=tomorrow')).status).toBe(400)
+  })
+
+  it('paused (Google connection broken 48 hours): no free times, and booking is refused with AVA-3009', async () => {
+    const paused = publicApi(() => ({ ...makeDeps(), calendars: { forHost: async () => null, brokenSince: async () => new Date(NOW.getTime() - 49 * 3_600_000) } }), () => {})
+    const ask = async (method: string, path: string, body?: unknown) => {
+      const r = await paused(new Request(`https://x.supabase.co/api/v1${path}`, { method, headers: { Authorization: `Bearer ${FULL}` }, ...(body ? { body: JSON.stringify(body) } : {}) }))
+      return { status: r.status, body: await r.json() }
+    }
+    expect((await ask('GET', '/free-times?meeting=intro')).body).toMatchObject({ free: [], paused: true })
+    const refused = await ask('POST', '/bookings', { meeting: 'intro', start: at, guest })
+    expect([refused.status, refused.body.error.code]).toEqual([409, 'AVA-3009'])
   })
 
   it('books, reads, moves and cancels; the guest gets a working private link', async () => {

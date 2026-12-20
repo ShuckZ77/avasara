@@ -23,7 +23,7 @@ export const STATUS: Record<string, number> = {
   'AVA-2001': 404, 'AVA-2002': 404, 'AVA-2007': 404, 'AVA-3006': 404,
   'AVA-6001': 401, 'AVA-6002': 403, 'AVA-6003': 404,
   'AVA-3004': 429, 'AVA-3008': 403,
-  'AVA-3001': 409, 'AVA-3005': 409, 'AVA-3007': 409,
+  'AVA-3001': 409, 'AVA-3005': 409, 'AVA-3007': 409, 'AVA-3009': 409,
 }
 
 type Log = (line: Record<string, unknown>) => void

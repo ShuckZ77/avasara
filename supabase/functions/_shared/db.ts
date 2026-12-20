@@ -130,6 +130,14 @@ export const protection = async () => ({
   botCheck: Deno.env.get('TURNSTILE_SECRET_KEY')?.trim() ? 'on' as const : 'off' as const,
 })
 
+/** For the health check: how many Google connections are marked broken. A count only, no ids.
+ *  https://supabase.com/docs/reference/javascript/select (count, head) */
+export const brokenCalendars = async () => {
+  const { count, error } = await sb.from('google_tokens').select('host_id', { count: 'exact', head: true }).eq('status', 'broken')
+  if (error) throw error
+  return count ?? 0
+}
+
 // ---------------- Google Calendar (only when the three secrets are set) ----------------
 const googleCfg: GoogleDeps | null = Deno.env.get('GOOGLE_CLIENT_ID') && Deno.env.get('GOOGLE_CLIENT_SECRET')
   ? { clientId: Deno.env.get('GOOGLE_CLIENT_ID')!, clientSecret: Deno.env.get('GOOGLE_CLIENT_SECRET')!, fetch: (...a) => fetch(...a) }
@@ -151,6 +159,12 @@ export function calendars(): Calendars {
         move: (id, start, end) => g.use(() => moveEvent(googleCfg, at, id, start, end)),
         cancel: (id) => g.use(() => cancelEvent(googleCfg, at, id)),
       }
+    },
+    // updated_at is set when the connection is marked broken (googleFor below); a reconnect makes it 'ok' again.
+    async brokenSince(hostId) {
+      const { data, error } = await sb.from('google_tokens').select('status,updated_at').eq('host_id', hostId).maybeSingle()
+      if (error) throw error
+      return data?.status === 'broken' ? new Date(data.updated_at) : null
     },
   }
 }

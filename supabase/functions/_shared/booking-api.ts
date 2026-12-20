@@ -8,6 +8,7 @@ import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
 import { fillNote } from './core/invite.ts'
+import { PAUSE_AFTER_BROKEN_MS } from './core/limits.ts'
 import { noGuard, type Guard } from './guard.ts'
 import type { SheetBooking } from './sheet-row.ts'
 
@@ -22,7 +23,11 @@ export interface HostCalendar {
   cancel(eventId: string): Promise<void>
 }
 /** Null when the host hasn't connected Google (or must reconnect): booking then works without the calendar. */
-export interface Calendars { forHost(hostId: string): Promise<HostCalendar | null> }
+export interface Calendars {
+  forHost(hostId: string): Promise<HostCalendar | null>
+  /** When the host's Google connection was marked broken (revoked or expired); null when healthy or never connected. */
+  brokenSince?(hostId: string): Promise<Date | null>
+}
 const noCalendars: Calendars = { forHost: async () => null }
 
 /** The host's "Avasara bookings" sheet, when they turned it on. */
@@ -40,6 +45,13 @@ const noLog: Log = () => {}
 /** Google trouble never blocks a booking: we log it and carry on without the calendar for this request. */
 async function soft<T>(what: string, log: Log, f: () => Promise<T>, fallback: T): Promise<T> {
   try { return await f() } catch (e) { log({ calendar: what, failed: e instanceof Error ? e.name : 'error' }); return fallback }
+}
+
+/** Broken for 48 hours or more: guests see no times and can't book or move until the host reconnects.
+ *  If the check itself fails, booking stays open (a database hiccup must not close every page). */
+export async function isPaused(calendars: Calendars, hostId: string, now: Date, log: Log): Promise<boolean> {
+  const since = calendars.brokenSince ? await soft('paused', log, () => calendars.brokenSince!(hostId), null) : null
+  return !!since && now.getTime() - since.getTime() >= PAUSE_AFTER_BROKEN_MS
 }
 
 export interface Db {
@@ -84,6 +96,7 @@ const MESSAGES: Record<string, string> = {
   'AVA-3005': "That time can't be booked anymore.",
   'AVA-3006': "This booking link isn't valid. Check the link in your confirmation.",
   'AVA-3007': 'This booking was cancelled.',
+  'AVA-3009': "Booking is paused for now: the host's calendar needs reconnecting. Please try again later.",
 }
 const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code] ?? 'Something went wrong. Try again.') }
 
@@ -132,7 +145,7 @@ const dbCode = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? Stri
 // ---------------- the three endpoints ----------------
 
 /** POST slots { handle, eventSlug, from, to } -> { slots: ISO[] }. Times only; never who booked. */
-export async function slots(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, guard: Guard = noGuard): Promise<{ slots: string[] }> {
+export async function slots(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, guard: Guard = noGuard): Promise<{ slots: string[]; paused?: true }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -144,6 +157,7 @@ export async function slots(input: unknown, db: Db, clock: Clock, calendars: Cal
   const [found] = await Promise.all([db.hostByHandle(handle, sinceFor(now)), guard.visitor('slots')])
   const host = found ?? fail('AVA-2001')
   const ctx = schedulingContext(host, eventSlug)
+  if (await isPaused(calendars, ctx.profile.id, now, log)) return { slots: [], paused: true }
   // The host's real busy times (titles never leave Google); Google trouble shows times without them.
   const cal = await soft('connect', log, () => calendars.forHost(ctx.profile.id), null)
   const busy = cal ? await soft('busy', log, () => cal.busy(from, to), []) : []
@@ -156,6 +170,8 @@ export interface PageView {
   eventTypes: EventTypeRow[]
   /** Free start times in [from, to) per meeting type (the first few types; others are asked for when picked). */
   free: Record<string, string[]>
+  /** Booking is paused: the host's Google connection has been broken for 48 hours. */
+  paused?: true
 }
 const PAGE_TYPES = 5
 
@@ -172,15 +188,17 @@ export async function page(input: unknown, db: Db, clock: Clock, calendars: Cale
   const host = found ?? fail('AVA-2001')
   const { id, name, headline, place, time_zone } = host.profile
   const eventTypes = host.eventTypes.filter((e) => e.active).sort((a, z) => a.created_at.localeCompare(z.created_at))
+  const shown = { id, handle: host.profile.handle, name, headline, place, time_zone }
+  if (eventTypes.length && await isPaused(calendars, id, now, log)) return { profile: shown, eventTypes, free: {}, paused: true }
   const cal = eventTypes.length ? await soft('connect', log, () => calendars.forHost(id), null) : null
   const busy = cal ? await soft('busy', log, () => cal.busy(from, to), []) : []
   const free = Object.fromEntries(eventTypes.slice(0, PAGE_TYPES).map((e) =>
     [e.slug, freeStarts(schedulingContext(host, e.slug), from, to, now, busy).map((d) => d.toISOString())]))
-  return { profile: { id, handle: host.profile.handle, name, headline, place, time_zone }, eventTypes, free }
+  return { profile: shown, eventTypes, free }
 }
 
 /** The `slots` function: a guest's first view (action "page") or one meeting type's free times. */
-export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log?, Guard?]): Promise<PageView | { slots: string[] }> =>
+export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log?, Guard?]): Promise<PageView | { slots: string[]; paused?: true }> =>
   ((input as Body | null)?.action === 'page' ? page(input, ...rest) : slots(input, ...rest))
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
@@ -204,6 +222,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const ctx = schedulingContext(host, eventSlug)
   const byPhone = hostCalls(ctx.eventType.meeting)
   if (byPhone && !phone) fail('AVA-2005') // the host calls the guest, so a number is needed
+  if (await isPaused(calendars, ctx.profile.id, now, log)) fail('AVA-3009')
   const [cal, details] = await Promise.all([
     soft('connect', log, () => calendars.forHost(ctx.profile.id), null),
     soft('details', log, async () => (await db.meetingDetails?.(ctx.eventType.id)) ?? null, null),
@@ -294,6 +313,7 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     if (cal && eventId) await soft('cancel', log, () => cal.cancel(eventId), undefined)
   } else if (action === 'reschedule') {
     if (row.status === 'cancelled' || row.status === 'failed') fail('AVA-3007')
+    if (await isPaused(calendars, host.profile.id, now, log)) fail('AVA-3009') // cancelling still works
     const start = newStart()
     const DAY_MS = 86_400_000
     const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []

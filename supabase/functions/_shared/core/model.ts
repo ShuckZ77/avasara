@@ -80,6 +80,8 @@ export function handleProblem(handle: string): string | null {
 export interface PublicHost {
   profile: Profile
   eventTypes: EventType[]
+  /** Booking is paused: the host's Google connection has been broken for 48 hours (server: isPaused). */
+  paused?: boolean
 }
 
 /** Errors carry an AVA code from docs/errors.md and a message safe to show users. */
