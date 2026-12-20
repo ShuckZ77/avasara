@@ -1,65 +1,140 @@
-# Avasara
+<p align="center">
+  <img src="apps/web/public/og.png" alt="Avasara: your booking link that lives in your own Google. Share on WhatsApp, pick a time, in your calendar." width="720">
+</p>
 
-**Your booking link that lives in your own Google, works on WhatsApp, and lets AI assistants book you.**
+<h1 align="center">Avasara</h1>
 
-*Avasara* (Sanskrit: "the right moment") is a free, open-source alternative to Calendly for anyone who sells or shares their time one-to-one.
+<p align="center">
+  <b>A free, open-source booking link for Google Calendar and WhatsApp.</b><br>
+  Share one link, people pick a time you're free, and it lands in your Google Calendar with a Meet link.<br>
+  "Does Tuesday work?" can retire.
+</p>
 
-| Your data in your Google | WhatsApp-first | AI can book you |
+<p align="center">
+  <a href="https://bookavasara.pages.dev/">Live site</a> ·
+  <a href="https://bookavasara.pages.dev/demo">Try the demo</a> ·
+  <a href="https://bookavasara.pages.dev/developers">Developer guide</a> ·
+  <a href="docs/README.md">Docs</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ShuckZ77/avasara/actions/workflows/deploy.yml"><img src="https://github.com/ShuckZ77/avasara/actions/workflows/deploy.yml/badge.svg" alt="Tests and deploy"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+*Avasara* is Sanskrit for "the right moment". It is a free alternative to Calendly for anyone who shares their time one-to-one: tutors, coaches, doctors, consultants, founders, salespeople.
+
+## Why Avasara
+
+| Your data stays in your Google | Made for WhatsApp | Free and open |
 | --- | --- | --- |
-| Bookings land in your Google Calendar and a Google Sheet in your own Drive. Leave any time with all your data. | Share your link and send ready-written reminders on WhatsApp in one tap. | Assistants like Claude and ChatGPT can find a time and book you (planned), with the guest confirming. |
+| Bookings go into your own Google Calendar and a Google Sheet in your own Drive. Leave any time with all of it. | Share your link where people already talk, and send ready-written reminders in one tap. | MIT licence and no paid plan. It runs on free tiers, and you can host your own copy. |
 
-**Open source, MIT.** Runs on free tiers: Cloudflare Pages (clean links) + Supabase; GitHub Pages works too (`#` links).
+> **Status (Dec 2026): live.** Hosts sign in with Google and set up a link, and guests book, move and cancel for real. Google Calendar, Meet invites and the bookings sheet all work. Google is still reviewing the calendar permission, so connecting the calendar shows a warning for now. Details: [docs/progress.md](docs/progress.md).
 
-> Status (Dec 2026): **live.** Hosts sign in with Google, set up a link, and guests book, reschedule and cancel for real. Google Calendar, Meet invites and the bookings sheet work; Google's review of the calendar permission is pending. See `docs/progress.md`.
+## Highlights
 
-## Try it
-- Live site: https://bookavasara.pages.dev/ (the old https://shuckz77.github.io/avasara/ links forward here)
-- Demo booking page (sample data, stays in your browser): https://bookavasara.pages.dev/demo
-- Your own link: sign in with Google on the live site (connecting Google Calendar shows a warning until Google finishes its review)
+### For you, the host
+- **Ready in three steps:** sign in with Google and pick ready-made meetings. You get your link, a QR code and texts to paste.
+- **Your hours, your rules:** weekly hours, days off, notice time, and how far ahead people can book.
+- **Meet anywhere:** Google Meet, phone, WhatsApp call, your own Zoom or Teams link, or in person.
+- **Bookings in one place:** one-tap WhatsApp reminders and private notes only you can see. The **I'm attending** tab lists meetings you booked with others.
+- **Insights:** which meetings and which places (WhatsApp, website, QR) bring bookings. No cookies.
 
-## What works today
-- Hosts: Google sign-in, 3-step setup with ready-made meetings, link + QR code + texts to paste, hours and days off, bookings with one-tap reminders, Insights
-- Meeting places: Google Meet, phone, WhatsApp call, your own link (Zoom, Teams...), in person
-- For websites and developers: embed the booking page on any site, REST API with keys, guide at https://bookavasara.pages.dev/developers
-- Google: busy times hidden, events with Meet, invites with your own message and a change/cancel link, a bookings sheet
-- Guests: pick a meeting, day and time (Morning / Afternoon / Evening, in their own time zone), book; a private link to reschedule or cancel; Google Calendar link and .ics file
-- Server: `slots` / `book` / `manage` functions re-check every booking with the same scheduling code as the app; the database itself refuses overlapping bookings
-- Security: row-level security and exact grants per role, tested on real Postgres and attacked from outside; booking limits and a bot check; no secret ever reaches the browser
-- Operations: 6-hourly health check that emails the owner on failure
-- Privacy-first analytics: no cookies, no personal data, honours Do Not Track
+### For your guests
+- **No account needed.** They pick a meeting, a day and a time, shown in their own time zone, and book.
+- **A private link** to move or cancel, plus an "add to calendar" link for Google and an .ics file for other calendars.
+- **Phone-first pages** that load fast on slow networks.
+
+### Google, done properly
+- **Your busy times stay hidden:** guests only see that you're free, never what you're busy with.
+- **Real calendar events:** each booking becomes an event with a Meet link, and the invite carries your own message and a change/cancel link.
+- **A bookings sheet in your Drive:** every booking is written there, with retries if Google is slow.
+
+### For websites and developers
+- **Embed:** paste two lines to put your booking page on any website, inline or as a pop-up button.
+- **REST API with keys:** read free times and bookings, and book, move or cancel from your own server. See the API below.
+- **Open source:** read the code, run your own copy, change anything.
+
+### Safe by design
+- The server checks every booking with the same scheduling code as the app, and **the database itself refuses overlapping bookings**.
+- **Row-level security** with exact permissions for each role, tested on real Postgres and probed from outside.
+- **Abuse limits and a bot check** on booking. No secret ever reaches the browser.
+- **Privacy-first analytics:** no cookies and no personal data, and Do Not Track is honoured.
+- **A health check every 6 hours** emails the owner if anything fails.
+
+## The API at a glance
+
+Make a key in the dashboard (**Website and API**). Read-only keys can see; full-access keys can also book. Keys belong on your server: browsers can't call the API, on purpose.
+
+```bash
+curl "https://osltydpcgirnqtygvcxa.supabase.co/functions/v1/api/v1/free-times?meeting=intro-call" \
+  -H "Authorization: Bearer $AVASARA_KEY"
+```
+
+| Call | What it does | Key |
+| --- | --- | --- |
+| `GET /me` | Whose key this is | Read |
+| `GET /meetings` | Your meeting types and their names | Read |
+| `GET /free-times` | Free start times for a meeting (up to 31 days) | Read |
+| `GET /bookings` | Your bookings by date and status, 100 at a time | Read |
+| `GET /bookings/{id}` | One booking | Read |
+| `POST /bookings` | Book a free time; the answer includes the guest's change link | Full |
+| `POST /bookings/{id}/move` | Move it to another free time | Full |
+| `POST /bookings/{id}/cancel` | Cancel it | Full |
+
+Bookings made through the API follow the same rules as the booking page: same free times, Google Calendar event, invite and limits. Errors come back as JSON with an `AVA-` code and a plain message.
+
+Full guide with Node.js and Python examples: **[/developers](https://bookavasara.pages.dev/developers)** · Machine-readable: **[openapi.json](https://bookavasara.pages.dev/openapi.json)** · Error codes: [docs/errors.md](docs/errors.md)
+
+## Coming next
+- **AI assistants that book you:** Claude, ChatGPT and others will find a time and book through an MCP server, with the guest confirming.
+- **Webhooks:** your program gets told about new, moved and cancelled bookings, so it doesn't need to keep asking.
+- **Form questions** on the booking page, automatic reminders, team accounts, Hindi, and a self-host Docker image.
+
+The full plan is in [docs/progress.md](docs/progress.md).
 
 ## Run it locally
-Needs Node 22+ and pnpm (`npm i -g pnpm`).
+Needs Node 22+ and pnpm (`npm i -g pnpm`). With no settings, the app runs in demo mode and keeps its data in your browser.
 
 ```bash
 pnpm install
 pnpm dev     # http://localhost:5173/avasara/
-pnpm test    # unit tests (Vitest): web app + booking core
+pnpm test    # unit and database tests (Vitest)
 pnpm e2e     # end-to-end tests (Playwright, uses your installed Chrome)
+pnpm tour    # every key screen on iPhone (Safari's engine) and Android
 pnpm build   # production build in apps/web/dist
 pnpm lint    # oxlint
 ```
 
-Every push to `main` runs unit tests, end-to-end tests (both link styles), the size budget and a dependency audit, then deploys to GitHub Pages (and to Cloudflare once its token is set).
+To run your own live copy, you need your own Supabase project and Google client: start with [docs/setup/day-0-accounts.md](docs/setup/day-0-accounts.md).
 
-## Project layout
+Every push to `main` runs the unit and end-to-end tests (both link styles), a size budget and a dependency audit. It then deploys the server functions to Supabase and the site to Cloudflare Pages, and runs a health check.
+
+## How it's built
+- **Web app:** React, Vite, TypeScript (strict), Tailwind, shadcn/ui. Hosted on Cloudflare Pages.
+- **Server:** Supabase: Google sign-in, Postgres with row-level security, and Edge Functions (Deno).
+- **Shared booking engine:** plain TypeScript with no dependencies, used by the app, the server and the tests alike.
+
 ```
 apps/web/src/
-  pages/            Landing, BookingPage (/u/:handle), Demo (/demo), ManageBooking (/b/...), Login, Setup,
-                    Dashboard + host/ (Bookings, Meetings, Hours, Insights, Profile), legal/, Stats, NotFound
+  pages/            Landing, BookingPage (/u/:name), Demo, ManageBooking (/b/...), Embed, Developers, Attending,
+                    Login, Dashboard + host/ (Setup, Bookings, Meetings, Hours, Insights, Profile, Connect), guides/, legal/
   components/       booking/, host/, landing/, layout/, brand/, ui/ (shadcn/ui, themed)
   data/             DataStore contract; LocalStore (demo, IndexedDB) and SupabaseStore (cloud)
-  lib/              routing (link styles), analytics, theme, ics, format, links
+  lib/              routing (link styles), SEO, analytics, theme, ics, format, links
   styles/tokens.css design tokens (light + dark)
+apps/web/public/    embed.js, openapi.json, icons
 supabase/
   migrations/       numbered SQL files + schema tests (real Postgres via PGlite)
-  functions/        slots, book, manage, track, google-calendar, host-actions, health; _shared/ (core scheduling, booking API, HTTP, DB)
+  functions/        slots, book, manage, track, api, google-calendar, host-actions, health
+                    _shared/: core scheduling, booking API, public API, HTTP, database
 e2e/                Playwright tests (# links + clean links)
-docs/               product, design, module docs; start at docs/README.md
+docs/               product, design and module docs; start at docs/README.md
 ```
 
-## For contributors and AI agents
-Start with `AGENTS.md`, then `docs/README.md`.
+## Contributing
+Issues and pull requests are welcome. Start with [AGENTS.md](AGENTS.md) (the project's rules, for people and AI agents alike), then [docs/README.md](docs/README.md).
 
 ## License
-MIT
+[MIT](LICENSE)
