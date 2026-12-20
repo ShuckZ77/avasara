@@ -48,11 +48,21 @@ test('a guest books; the host sees it on Home and in Bookings, cancels it, and t
   await expect(page.getByRole('button', { name: 'Edit note for Rahul Verma' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('link', { name: 'https://example.com/plan' })).toHaveAttribute('rel', /noopener/)
+  // The host moves it: the guest's time picker, then a ready message to the guest on WhatsApp.
+  await page.getByRole('link', { name: 'Move booking with Rahul Verma' }).click()
+  await expect(page.getByRole('heading', { name: 'Move Rahul Verma’s booking' })).toBeVisible()
+  await page.getByRole('group', { name: /times$/ }).getByRole('button').first().click()
+  await page.getByRole('button', { name: /^Move to/ }).click()
+  await expect(page.getByRole('heading', { name: /^Moved to/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Tell Rahul on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/919876543210\?text=.*Reason/)
+  await page.getByRole('link', { name: 'Back to Bookings' }).click()
+
   await page.getByRole('button', { name: 'Cancel booking with Rahul Verma' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
   await expect(page.getByText('No upcoming bookings')).toBeVisible()
+  await expect(page.getByRole('status').getByRole('link', { name: 'Tell Rahul on WhatsApp' })).toHaveAttribute('href', /pick%20another%20time/)
   await page.getByRole('tab', { name: /cancelled/i }).click()
-  await expect(page.getByText('Rahul Verma')).toBeVisible()
+  await expect(page.getByText('Rahul Verma', { exact: true })).toBeVisible()
 
   // The time is bookable again.
   await page.goto('#/u/anita')

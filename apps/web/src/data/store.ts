@@ -70,6 +70,10 @@ export interface DataStore {
   listMyBookings(): Promise<HostBooking[]>
   /** Host cancels a booking (status -> cancelled; the time becomes free again). */
   cancelBooking(id: string): Promise<void>
+  /** One of the host's own bookings, shaped like the guest's view (meeting name, link name), for moving it. */
+  myBooking(id: string): Promise<GuestBooking>
+  /** The host moves their own booking to another free time (same checks as the guest's move; Google tells the guest). */
+  moveMyBooking(id: string, start: Date): Promise<GuestBooking>
   /** The host's private note on a booking (empty text removes it). Guests never see it. */
   saveBookingNote(id: string, note: string): Promise<void>
   // ---- "I'm attending": meetings this signed-in person booked with others (matched by their confirmed email) ----

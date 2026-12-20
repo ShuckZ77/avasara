@@ -153,7 +153,7 @@ export function ManageBooking() {
   )
 }
 
-function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking; tz: string; id: string; token: string; onDone: (b: GuestBooking) => void }) {
+export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking; tz: string; id: string; token: string; onDone: (b: GuestBooking) => void }) {
   const { store } = useGuestStore()
   const [now] = useState(() => new Date())
   const [week, setWeek] = useState(0)

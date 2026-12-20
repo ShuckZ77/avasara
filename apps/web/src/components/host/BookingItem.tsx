@@ -1,4 +1,5 @@
-import { BellRing, Mail, MessageCircle, StickyNote, X } from 'lucide-react'
+import { BellRing, CalendarClock, Mail, MessageCircle, StickyNote, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { HostNote } from '@/components/host/HostNote'
 import { Button } from '@/components/ui/button'
 import type { HostBooking } from '@/data/store'
@@ -15,7 +16,7 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, compact
   const digits = b.guestPhone?.replace(/\D/g, '') ?? ''
   const reminder = remindAs && !cancelled ? reminderText(b, remindAs, timeZone) : ''
   return (
-    // Phones: time + Cancel on top, details full width below. Wider: time | details | Cancel in one row.
+    // Phones: time on top, details full width, then Move and Cancel in a row. Wider: time | details | Move, Cancel.
     <li className={cn('grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-xl border bg-surface px-4 py-3 sm:grid-cols-[6.5rem_1fr_auto]', cancelled ? 'border-dashed border-line opacity-70' : 'border-line')}>
       <div className="tabular order-1 text-[14px] font-semibold">
         {t.format(b.start)}
@@ -45,9 +46,14 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, compact
         {!compact && <HostNote b={b} lastTime={lastTime} />}
       </div>
       {onCancel && !cancelled && (
-        <Tip text="Free this time again. We ask first." className="order-2 -my-1.5 sm:order-3"><Button variant="ghost" onClick={() => onCancel(b)} aria-label={`Cancel booking with ${b.guestName}`} className="text-danger">
-          <X className="size-4" aria-hidden="true" />Cancel
-        </Button></Tip>
+        <div className="order-4 col-span-2 -mx-3 -mb-1.5 flex items-start gap-0.5 sm:order-3 sm:col-span-1 sm:mx-0 sm:-my-1.5">
+          <Tip text="Pick another free time. Google moves the event and tells the guest."><Button variant="ghost" asChild>
+            <Link to={`/app/bookings/${b.id}/move`} aria-label={`Move booking with ${b.guestName}`} className="text-ink no-underline"><CalendarClock className="size-4" aria-hidden="true" />Move</Link>
+          </Button></Tip>
+          <Tip text="Free this time again. We ask first."><Button variant="ghost" onClick={() => onCancel(b)} aria-label={`Cancel booking with ${b.guestName}`} className="text-danger">
+            <X className="size-4" aria-hidden="true" />Cancel
+          </Button></Tip>
+        </div>
       )}
     </li>
   )

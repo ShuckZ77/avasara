@@ -466,6 +466,17 @@ export class SupabaseStore implements DataStore {
     return ((await this.run((await this.client()).rpc('my_page_views'))) ?? []) as PageViews[]
   }
 
+  async myBooking(id: string): Promise<GuestBooking> {
+    await this.requireUser()
+    return withDates(await this.hostFn<GuestView>('host-actions', { action: 'host-get', id }))
+  }
+  /** Through the server, so the Google Calendar event moves too (and Google tells the guest). */
+  async moveMyBooking(id: string, start: Date): Promise<GuestBooking> {
+    await this.requireUser()
+    this.firstView = null // the free times just changed
+    return withDates(await this.hostFn<GuestView>('host-actions', { action: 'host-move', id, start: start.toISOString() }))
+  }
+
   /** Through the server, so the Google Calendar event is removed too (and Google tells the guest). */
   async cancelBooking(bookingId: string): Promise<void> {
     await this.requireUser()

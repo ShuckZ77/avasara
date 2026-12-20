@@ -2,7 +2,8 @@
 // Called with the host's own Supabase session token; the booking must belong to that host.
 import { NOTE_MAX } from './core/limits.ts'
 import { AvasaraError } from './core/model.ts'
-import type { BookingRecord, Calendars, Sheets } from './booking-api.ts'
+import { changeBooking, type BookingRecord, type Calendars, type Clock, type Db, type GuestView, type Sheets } from './booking-api.ts'
+import type { Guard } from './guard.ts'
 
 export interface HostDeps {
   userFromJwt(jwt: string): Promise<string | null>
@@ -55,4 +56,31 @@ export async function hostActions(input: unknown, authHeader: string | null, dep
     deps.log({ calendar: 'sheet', failed: e instanceof Error ? e.name : 'error' })
   }
   return { ok: true }
+}
+
+/** What the host's own open and move need: who is signed in, plus the same parts as the guest's private link. */
+export interface HostChangeDeps {
+  userFromJwt(jwt: string): Promise<string | null>
+  db: Db
+  clock: Clock
+  calendars: Calendars
+  sheets: Sheets
+  guard: Guard
+  log: (line: Record<string, unknown>) => void
+}
+
+/** POST host-actions { action: 'host-get', id } | { action: 'host-move', id, start }
+ *  The host opens or moves one of their OWN bookings. Same path as the guest's move (changeBooking): the same free-time
+ *  check, Google moves the event and tells the guest, the sheet follows, and the move limit per booking applies. */
+export async function hostChange(input: unknown, authHeader: string | null, d: HostChangeDeps): Promise<GuestView> {
+  const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const jwt = /^Bearer (.+)$/.exec(authHeader ?? '')?.[1]
+  const hostId = (jwt && (await d.userFromJwt(jwt))) || fail('AVA-1001', 'Please sign in again.')
+  const id = typeof body.id === 'string' && UUID.test(body.id) ? body.id : fail('AVA-2007', 'That booking was not found.')
+  const b = await d.db.bookingById(id)
+  if (!b || b.host_id !== hostId) return fail('AVA-2007', 'That booking was not found.') // another host's looks missing
+  return changeBooking(body.action === 'host-move' ? 'reschedule' : 'get', b, () => {
+    const start = typeof body.start === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(body.start) ? new Date(body.start) : null
+    return start && !Number.isNaN(start.getTime()) ? start : fail('AVA-2005', 'Check the details and try again.')
+  }, d.db, d.clock, d.calendars, d.log, d.sheets, d.guard)
 }

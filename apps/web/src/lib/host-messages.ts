@@ -17,6 +17,19 @@ export function reminderText(b: HostBooking, hostName: string, timeZone: string)
   return [`Hi ${first(b.guestName)}, a reminder about our ${b.eventTitle} on ${day} at ${timeFormatter(timeZone).format(b.start)} (${zoneLongName(timeZone, b.start)}).`, where, `See you then!\n${first(hostName)}`].filter(Boolean).join('\n\n')
 }
 
+const dayAt = (d: Date, timeZone: string) =>
+  `${new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(d)} at ${timeFormatter(timeZone).format(d)} (${zoneLongName(timeZone, d)})`
+
+/** After the host moved a booking. "[Reason]" is left for the host to fill in or delete before sending. */
+export function movedText(b: Pick<HostBooking, 'guestName' | 'eventTitle'>, to: Date, hostName: string, timeZone: string): string {
+  return [`Hi ${first(b.guestName)}, I had to move our ${b.eventTitle} to ${dayAt(to, timeZone)}.`, '[Reason, or delete this line]', `Sorry for the change. If the new time doesn't suit you, just reply here.\n${first(hostName)}`].join('\n\n')
+}
+
+/** After the host cancelled a booking, with their booking link so the guest can pick another time. */
+export function cancelledText(b: Pick<HostBooking, 'guestName' | 'eventTitle' | 'start'>, hostName: string, timeZone: string, link: string): string {
+  return [`Hi ${first(b.guestName)}, I'm sorry, I had to cancel our ${b.eventTitle} on ${dayAt(b.start, timeZone)}.`, '[Reason, or delete this line]', `Please pick another time here: ${link}\n${first(hostName)}`].join('\n\n')
+}
+
 /** WhatsApp click-to-chat: https://faq.whatsapp.com/5913398998672934 */
 export const whatsAppTo = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
 export const emailTo = (to: string, subject: string, body: string) => `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`

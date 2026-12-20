@@ -1,12 +1,18 @@
-import { useState } from 'react'
-import { CalendarDays } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, CalendarDays, Check, Mail, MessageCircle } from 'lucide-react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { toZoned } from '@core/tz.ts'
 import { AttendingList } from '@/components/host/AttendingList'
 import { BookingItem } from '@/components/host/BookingItem'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
-import { getStore, type HostBooking } from '@/data/store'
+import { getStore, type DataStore, type GuestBooking, type HostBooking } from '@/data/store'
+import { GuestStoreContext, type GuestStore } from '@/data/guest-store'
+import { Button } from '@/components/ui/button'
+import { timeFormatter } from '@/lib/format'
+import { cancelledText, emailTo, movedText, whatsAppTo } from '@/lib/host-messages'
+import { linkFor } from '@/lib/links'
+import { Reschedule } from '@/pages/ManageBooking'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
@@ -43,6 +49,7 @@ function BookedWithMe() {
   const [cancelling, setCancelling] = useState<string | null>(null)
   const [ask, question] = useConfirm()
   const [cancelError, setCancelError] = useState('')
+  const [justCancelled, setJustCancelled] = useState<HostBooking | null>(null)
   const [now] = useState(() => Date.now())
   const tz = host.profile.timeZone
 
@@ -74,6 +81,7 @@ function BookedWithMe() {
     setCancelError('')
     try {
       await getStore().cancelBooking(b.id)
+      setJustCancelled(b)
     } catch (e) {
       setCancelError(messageOf(e))
     } finally {
@@ -86,15 +94,21 @@ function BookedWithMe() {
     <div>
       <p className="mt-3 text-[14.5px] text-muted-foreground">People who booked you. To change what they can choose, go to <Link to="/app/meetings">Meetings</Link>.</p>
       {question}
-      <div role="tablist" aria-label="Bookings" className="mt-4 flex gap-1.5">
+      <div role="tablist" aria-label="Bookings" className="mt-4 flex flex-wrap gap-1.5">
         {(['upcoming', 'past', 'cancelled'] as Tab[]).map((t) => (
           <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={cn('rounded-full border px-3.5 py-1.5 pointer-coarse:py-2.5 text-[14px] capitalize transition-colors', tab === t ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong text-muted-foreground hover:text-ink')}>
+            className={cn('whitespace-nowrap rounded-full border px-3.5 py-1.5 pointer-coarse:py-2.5 text-[14px] capitalize transition-colors', tab === t ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong text-muted-foreground hover:text-ink')}>
             {t} <span className="tabular opacity-70">{items ? lists[t].length : ''}</span>
           </button>
         ))}
       </div>
 
+      {justCancelled && (
+        <div role="status" className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-[14px]">
+          <p className="font-medium">Cancelled {justCancelled.guestName}’s {justCancelled.eventTitle}. The time is free again.</p>
+          <TellGuest b={justCancelled} text={cancelledText(justCancelled, host.profile.name, tz, linkFor(host.profile.handle))} subject={`Cancelled: ${justCancelled.eventTitle}`} />
+        </div>
+      )}
       {/* A failed cancel, or a failed refresh of a list we already show. */}
       {(cancelError || (items !== null && error)) && <p role="alert" className="mt-4 text-[14px] text-danger">{cancelError || error}</p>}
 
@@ -119,5 +133,73 @@ function BookedWithMe() {
         </div>
       )}
     </div>
+  )
+}
+
+/** The host moves one of their own bookings: the guest's time picker, in the host's time zone, saved through
+ *  host-actions "host-move" (same checks as the guest's move; Google moves the event and tells the guest). */
+export function MoveBooking() {
+  const { id = '' } = useParams()
+  const { host } = useHostArea()
+  const { items } = useMyBookings()
+  const tz = host.profile.timeZone
+  const [state, setState] = useState<{ b?: GuestBooking; error?: string }>({})
+  const [moved, setMoved] = useState<GuestBooking | null>(null)
+  const [tries, setTries] = useState(0)
+  useEffect(() => {
+    let alive = true
+    getStore().myBooking(id).then((b) => { if (alive) setState({ b }) }, (e) => { if (alive) setState({ error: messageOf(e) }) })
+    return () => { alive = false }
+  }, [id, tries])
+  // The guest's time picker asks its store for free times and for the move; here the move is the host's.
+  const value = useMemo<GuestStore>(() => {
+    const s = getStore()
+    const asHost: Pick<DataStore, 'kind' | 'getFreeSlots' | 'guestReschedule'> = {
+      kind: s.kind, getFreeSlots: (q) => s.getFreeSlots(q), guestReschedule: (bid, _token, start) => s.moveMyBooking(bid, start),
+    }
+    return { store: asHost as DataStore, base: '', signedIn: true }
+  }, [])
+  const hb = items?.find((x) => x.id === id) // the guest's contact details, for the message
+  const when = (d: Date) => `${new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz }).format(d)}, ${timeFormatter(tz).format(d)}`
+  const b = state.b
+
+  return (
+    <div className="enter max-w-2xl">
+      <Link to="/app/bookings" className="tap mb-4 inline-flex items-center gap-1 text-[13.5px]"><ArrowLeft className="size-4" aria-hidden="true" />Bookings</Link>
+      {state.error ? (
+        <LoadError message={state.error} onRetry={() => setTries((n) => n + 1)} />
+      ) : !b ? (
+        <div aria-busy="true" className="h-48 animate-pulse rounded-2xl bg-muted" />
+      ) : moved ? (
+        <div role="status" className="rounded-2xl border border-line bg-surface p-5">
+          <h1 className="flex items-center gap-2 text-2xl"><Check className="size-5 text-success" aria-hidden="true" />Moved to {when(moved.start)}</h1>
+          <p className="mt-2 text-[14.5px] text-muted-foreground">{moved.invited ? `Google is emailing ${hb?.guestName.split(' ')[0] ?? 'your guest'} the new time.` : 'Your guest is not told automatically: send them a message.'}</p>
+          {hb && <TellGuest b={hb} text={movedText(hb, moved.start, host.profile.name, tz)} subject={`New time: ${hb.eventTitle}`} />}
+          <Button variant="outline" asChild className="mt-5"><Link to="/app/bookings" className="text-ink no-underline">Back to Bookings</Link></Button>
+        </div>
+      ) : (
+        <>
+          <h1 className="text-2xl">Move {hb ? `${hb.guestName}’s` : 'this'} booking</h1>
+          <p className="mt-1 text-[14px] text-muted-foreground">{b.eventTitle} · now {when(b.start)}</p>
+          <GuestStoreContext.Provider value={value}>
+            <Reschedule booking={b} tz={tz} id={id} token="" onDone={setMoved} />
+          </GuestStoreContext.Provider>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Ready-written message to the guest (WhatsApp when we have their number, else their email). The host presses Send. */
+function TellGuest({ b, text, subject }: { b: HostBooking; text: string; subject: string }) {
+  const digits = b.guestPhone?.replace(/\D/g, '') ?? ''
+  const wa = digits.length >= 8
+  return (
+    <p className="mt-3 text-[14px]">
+      <a href={wa ? whatsAppTo(digits, text) : emailTo(b.guestEmail, subject, text)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium">
+        {wa ? <MessageCircle className="size-4" aria-hidden="true" /> : <Mail className="size-4" aria-hidden="true" />}Tell {b.guestName.split(' ')[0]} {wa ? 'on WhatsApp' : 'by email'}
+      </a>
+      <span className="text-muted-foreground"> · opens with a message ready, with a line for your reason. You press Send.</span>
+    </p>
   )
 }

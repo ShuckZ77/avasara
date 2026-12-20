@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { book, manage, page, slots, slotsOrPage, type BookingRecord, type Calendars, type Db, type HostCalendar } from './booking-api.ts'
 import type { EventTypeRow } from './core/rows.ts'
 import type { HostData } from './core/scheduling.ts'
+import { noGuard } from './guard.ts'
 import { jsonEndpoint } from './http.ts'
 
 const H = '11111111-1111-4111-8111-111111111111'
@@ -331,5 +332,22 @@ describe('booking pauses 48 hours after the Google connection broke', () => {
     for (const c of [brokenAt(null), brokenAt(H48, true), { forHost: async () => null }]) {
       expect((await slots(week, db, clock, c)).slots.length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('the host moves their own booking (host-actions host-get / host-move)', () => {
+  it('opens and moves it through the same path as the guest; other hosts and no sign-in are refused', async () => {
+    const { hostChange } = await import('./host-api.ts')
+    const { db } = memoryDb()
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock)
+    await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T05:30:00Z', guest: { name: 'Other', email: 'o@x.io' } }, db, clock)
+    const deps = (who: string) => ({ userFromJwt: async (jwt: string) => (jwt === 'good' ? who : null), db, clock, calendars: { forHost: async () => null }, sheets: { forHost: async () => null }, guard: noGuard, log: () => {} })
+    const mine = deps(H)
+    expect(await hostChange({ action: 'host-get', id: r.id }, 'Bearer good', mine)).toMatchObject({ eventSlug: 'intro', hostHandle: 'anita', start: '2027-01-04T04:30:00.000Z' })
+    expect(await code(hostChange({ action: 'host-move', id: r.id, start: '2027-01-04T05:30:00Z' }, 'Bearer good', mine))).toBe('AVA-3001') // taken
+    expect(await hostChange({ action: 'host-move', id: r.id, start: '2027-01-04T05:00:00Z' }, 'Bearer good', mine)).toMatchObject({ start: '2027-01-04T05:00:00.000Z' })
+    expect(await code(hostChange({ action: 'host-get', id: r.id }, 'Bearer good', deps('someone-else')))).toBe('AVA-2007')
+    expect(await code(hostChange({ action: 'host-get', id: r.id }, 'Bearer bad', mine))).toBe('AVA-1001')
+    expect(await code(hostChange({ action: 'host-move', id: r.id, start: 'tomorrow' }, 'Bearer good', mine))).toBe('AVA-2005')
   })
 })
