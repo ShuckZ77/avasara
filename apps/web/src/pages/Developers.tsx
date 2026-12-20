@@ -99,7 +99,8 @@ export function Developers() {
           </ul>
           <ul className="grid list-disc gap-2 pl-5">
             <li>Times need a time zone: <C>2027-01-04T10:00:00+05:30</C> or <C>2027-01-04T04:30:00Z</C>. Answers are always in UTC.</li>
-            <li>Lost the connection while booking? Send it again. The same time can’t be booked twice, so at worst you get <C>AVA-3001</C>.</li>
+            <li>Lost the connection while booking? Send it again. The same time can’t be booked twice, so at worst you get <C>AVA-3001</C>. Then ask for <C>GET /bookings?from=</C> that start time: if the guest email matches, the first try worked. Its <C>change_link</C> came only in the lost answer, but if your Google Calendar is connected, the guest’s invite has it too.</li>
+            <li>More than 100 bookings? When the answer has <C>"more": true</C>, ask again with <C>from</C> set to the last booking’s <C>start</C>. That booking comes again, so skip any <C>id</C> you already have.</li>
             <li>For tools and code generators: <a href={`${SITE}/openapi.json`}>openapi.json</a>.</li>
             <li>For faster answers, add the header <C>x-region: ap-northeast-1</C>. The API then runs next to its database.</li>
           </ul>
