@@ -11,9 +11,9 @@ export interface PageInfo {
 
 export const PUBLIC_PAGES: Record<string, PageInfo> = {
   '/': {
-    title: 'Avasara: free booking link for Google Calendar',
-    description: 'Avasara is a free, open-source booking link. Share it on WhatsApp or anywhere, people pick a time you are free, and the meeting lands in your own Google Calendar.',
-    updated: '2026-12-15',
+    title: 'Avasara: free booking link for Google Calendar and WhatsApp',
+    description: "Share one link and people pick a time you're free. It lands in your Google Calendar with a Meet link, so “Does Tuesday work?” can retire. Free and open source.",
+    updated: '2026-12-21',
   },
   '/guides/calendly-alternative': {
     title: 'Free, open-source Calendly alternative | Avasara',
