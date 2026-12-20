@@ -6,7 +6,7 @@ const REPO = 'https://github.com/ShuckZ77/avasara'
 /** Plain-language privacy policy, written from what the app actually does. Review with a lawyer before launch. */
 export function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="15 December 2026">
+    <LegalLayout title="Privacy Policy" updated="21 December 2026">
       <p>
         Avasara is a booking link: hosts share it, and guests use it to book a time. This page explains what information we
         handle, why, and your choices. In short: <b>we collect only what a booking needs, we never sell it, and we don’t track
@@ -34,12 +34,12 @@ export function Privacy() {
       <h2>Google user data</h2>
       <p>This applies to hosts who sign in with Google or connect a Google feature. Each feature is optional and asks for your permission on its own.</p>
       <ul>
-        <li><b>What we access</b>: your name, email address and profile photo when you sign in. If you connect Google Calendar: when you are busy, and permission to manage events on calendars you own. If you turn on the bookings sheet: only the files Avasara creates in your Drive.</li>
-        <li><b>How we use it</b>: to hide the times you are busy from guests; to add, move or cancel the meetings guests book, with a Google Meet link and an invite; and to keep your bookings sheet up to date. Avasara changes only the events it created.</li>
-        <li><b>What we store</b>: your Google email address, an encrypted access key (token), the ID and Meet link of events we create, and the ID of your bookings sheet. We check your busy times when they are needed and don’t save them.</li>
+        <li><b>What we access</b>: your name, email address and profile photo when you sign in. If you connect Google Calendar: when you are busy, and permission to manage events on calendars you own. If you turn on the bookings sheet: only the files Avasara creates in your Drive. If you turn on booking emails: permission to send email as you, and nothing else in Gmail. Avasara can’t read, search or delete your mail.</li>
+        <li><b>How we use it</b>: to hide the times you are busy from guests; to add, move or cancel the meetings guests book, with a Google Meet link and an invite; and to keep your bookings sheet up to date. With booking emails on, Avasara sends one email to your own address when someone books, moves or cancels; it never emails anyone else from your account. Avasara changes only the events it created.</li>
+        <li><b>What we store</b>: your Google email address, an encrypted access key (token) (and a second one for booking emails, if you turn them on), the ID and Meet link of events we create, and the ID of your bookings sheet. We check your busy times when they are needed and don’t save them.</li>
         <li><b>How we protect it</b>: the token is encrypted before it is saved, the encryption key is kept apart from the database, and only our server can use it. It is never sent to a browser. Connections use HTTPS.</li>
         <li><b>Who receives it</b>: guests see your free times and receive the invite for the meeting they book. Our hosting provider stores the data for us. We don’t share Google data with anyone else.</li>
-        <li><b>How long we keep it, and deleting it</b>: until you disconnect. “Disconnect Google” on your dashboard deletes the token and cancels our access at Google. You can also remove Avasara at any time in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account</a>. Events and sheets already made stay in your own Google account.</li>
+        <li><b>How long we keep it, and deleting it</b>: until you disconnect. “Disconnect Google” on your dashboard deletes the tokens and cancels our access at Google. “Turn off” under Booking emails stops the emails at once. You can also remove Avasara at any time in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account</a>. Events and sheets already made stay in your own Google account.</li>
         <li><b>AI</b>: we don’t use Google user data, including data from Google Workspace APIs, to develop, improve or train AI or machine learning models.</li>
       </ul>
       <p>

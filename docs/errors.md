@@ -9,6 +9,8 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-1003 | Auth | Google refresh failed (revoked or expired) | "Google access was removed. Reconnect Google." | Host removed access or testing-mode token expired; set `google_tokens.status='broken'` |
 | AVA-1004 | Auth | Missing scope | "Avasara needs calendar access. Reconnect Google." | Host unticked a permission on the consent screen |
 | AVA-1005 | Auth | Sign-in failed or cancelled | "Sign-in didn't finish. Try again." | Google returned `?error=`, the code exchange failed, or the provider is not enabled in Supabase |
+| AVA-1007 | Auth | Booking emails: "send email" not granted, or no address returned | "Avasara needs permission to send you email. Try again and tick the box." | `mail-connect` in connect-api.ts; scopes asked: openid email gmail.send |
+| AVA-1008 | Auth | Booking emails: Google gave no key (already granted before, and ours is gone) | Explains removing Avasara in the Google Account and turning emails on again | Rare: turning emails off keeps the key. Removing access at Google also removes the calendar's |
 | AVA-2001 | Host | Username not found | "This booking link doesn't exist." | Typo or deleted host |
 | AVA-2002 | Host | Event type not found or inactive | "This meeting type isn't available." | Paused or deleted |
 | AVA-2003 | Host | Host has no availability set | "No times are open yet." | Host must set hours |

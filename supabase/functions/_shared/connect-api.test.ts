@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { googleCalendar, type ConnectDeps } from './connect-api.ts'
 import { decrypt, importKey } from './crypto.ts'
-import { CALENDAR_SCOPES } from './google.ts'
+import { CALENDAR_SCOPES, MAIL_SCOPE } from './google.ts'
 
 const idToken = (o: object) => `x.${btoa(JSON.stringify(o)).replace(/=+$/, '')}.y`
 async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boolean; tagged?: string | null } = {}) {
@@ -11,6 +11,7 @@ async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boo
   const googleCalls: string[] = []
   const sheet: { id: string | null } = { id: null }
   const sheetBodies: string[] = []
+  const mail = new Map<string, { enc: string; email: string; notify: boolean }>()
   const deps: ConnectDeps = {
     key,
     google: { clientId: 'cid', clientSecret: 'sec', fetch: (async (u: RequestInfo | URL, init?: RequestInit) => {
@@ -35,8 +36,12 @@ async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boo
     bookingsForSheet: async () => [{ id: 'b1', status: 'confirmed', start: '2027-01-04T04:30:00Z', end: '2027-01-04T05:00:00Z', timeZone: 'Asia/Kolkata',
       meeting: 'Intro call', guestName: '=HYPERLINK("x")', guestEmail: 'r@x.io', guestPhone: null, notes: null, meetUrl: null, source: null,
       createdAt: '2027-01-01T00:00:00Z', updatedAt: '2027-01-01T00:00:00Z' }],
+    loadMail: async (h) => (mail.has(h) ? { enc: mail.get(h)!.enc, email: mail.get(h)!.email } : null),
+    saveMail: async (row) => { mail.set(row.host_id, { enc: row.enc_refresh, email: row.google_email, notify: true }) },
+    setMailNotify: async (h, on) => { mail.get(h)!.notify = on },
+    deleteMail: async (h) => void mail.delete(h),
   }
-  return { deps, store, saved, googleCalls, key, sheet, sheetBodies }
+  return { deps, store, saved, googleCalls, key, sheet, sheetBodies, mail }
 }
 const code = async (p: Promise<unknown>) => { try { await p } catch (e) { return (e as { code?: string }).code } return 'ok' }
 
@@ -98,5 +103,33 @@ describe('connect Google Calendar (server)', () => {
     // A found sheet that already has the booking: rewritten in place, not appended again.
     expect(kept.sheetBodies.some((b) => b.includes('"data"'))).toBe(true)
     expect(kept.googleCalls.some((c) => c.endsWith(':append'))).toBe(false)
+  })
+})
+
+describe('booking emails: their own Google key', () => {
+  const MAIL_REPLY = { access_token: 'at', refresh_token: 'rt-mail', scope: `openid email ${MAIL_SCOPE}`, id_token: idToken({ email: 'anita@gmail.com' }) }
+  it('turning on stores a separate, encrypted key and the address to send to; off and on only pause', async () => {
+    const { deps, mail, store } = await setup(MAIL_REPLY)
+    expect(await googleCalendar({ action: 'mail-connect', code: 'code-0123456789' }, 'Bearer good-session', deps)).toEqual({ mail: { connected: true, notify: true, email: 'anita@gmail.com' } })
+    expect(store.size).toBe(0) // the calendar's key is untouched
+    const m = mail.get('host-1')!
+    expect(m.enc).not.toContain('rt-mail')
+    expect(await decrypt(deps.key, m.enc)).toBe('rt-mail')
+    expect(await googleCalendar({ action: 'mail-off' }, 'Bearer good-session', deps)).toMatchObject({ mail: { notify: false } })
+    expect(mail.get('host-1')?.enc).toBe(m.enc) // kept, so turning on again needs no new key
+    expect(await googleCalendar({ action: 'mail-on' }, 'Bearer good-session', deps)).toMatchObject({ mail: { notify: true } })
+  })
+  it('refuses a missing permission or address, no new key, and unknown hosts', async () => {
+    expect(await code(googleCalendar({ action: 'mail-connect', code: 'code-0123456789' }, 'Bearer good-session', (await setup({ ...MAIL_REPLY, scope: 'openid email' })).deps))).toBe('AVA-1007')
+    expect(await code(googleCalendar({ action: 'mail-connect', code: 'code-0123456789' }, 'Bearer good-session', (await setup({ ...MAIL_REPLY, id_token: undefined })).deps))).toBe('AVA-1007')
+    expect(await code(googleCalendar({ action: 'mail-connect', code: 'code-0123456789' }, 'Bearer good-session', (await setup({ ...MAIL_REPLY, refresh_token: undefined })).deps))).toBe('AVA-1008')
+    expect(await code(googleCalendar({ action: 'mail-on' }, 'Bearer good-session', (await setup(MAIL_REPLY)).deps))).toBe('AVA-1002')
+    expect(await code(googleCalendar({ action: 'mail-connect', code: 'code-0123456789' }, 'Bearer bad', (await setup(MAIL_REPLY)).deps))).toBe('AVA-1001')
+  })
+  it('disconnecting Google removes the email key too (Google revokes everything at once)', async () => {
+    const { deps, mail } = await setup(MAIL_REPLY)
+    await googleCalendar({ action: 'mail-connect', code: 'code-0123456789' }, 'Bearer good-session', deps)
+    await googleCalendar({ action: 'disconnect' }, 'Bearer good-session', deps)
+    expect(mail.size).toBe(0)
   })
 })

@@ -82,5 +82,5 @@ export async function hostChange(input: unknown, authHeader: string | null, d: H
   return changeBooking(body.action === 'host-move' ? 'reschedule' : 'get', b, () => {
     const start = typeof body.start === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(body.start) ? new Date(body.start) : null
     return start && !Number.isNaN(start.getTime()) ? start : fail('AVA-2005', 'Check the details and try again.')
-  }, d.db, d.clock, d.calendars, d.log, d.sheets, d.guard)
+  }, d.db, d.clock, d.calendars, d.log, { forHost: (h) => d.sheets.forHost(h) }, d.guard) // the host's own change: the sheet follows, no email to themselves
 }

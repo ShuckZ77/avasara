@@ -3,7 +3,7 @@
 // client secret (server only), check the granted scopes, encrypt the refresh token and store it (service role).
 import { AvasaraError } from './core/model.ts'
 import { encrypt } from './crypto.ts'
-import { accessToken, appendSheetRows, CALENDAR_SCOPES, createSheet, exchangeCode, findAvasaraSheet, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
+import { accessToken, appendSheetRows, CALENDAR_SCOPES, createSheet, exchangeCode, findAvasaraSheet, MAIL_SCOPE, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
 import { sheetRow, type SheetBooking } from './sheet-row.ts'
 
 export interface ConnectDeps {
@@ -19,9 +19,15 @@ export interface ConnectDeps {
   saveSheetId(hostId: string, sheetId: string | null): Promise<void>
   /** All of the host's bookings, for the one-time copy into a new sheet. */
   bookingsForSheet(hostId: string): Promise<SheetBooking[]>
+  /** Booking emails: their own key (gmail.send only), in table google_mail. */
+  loadMail(hostId: string): Promise<{ enc: string; email: string } | null>
+  saveMail(row: { host_id: string; enc_refresh: string; google_email: string }): Promise<void>
+  setMailNotify(hostId: string, on: boolean): Promise<void>
+  deleteMail(hostId: string): Promise<void>
 }
 
 export interface GoogleStatusReply { connected: boolean; email?: string | null; calendar: boolean; sheetId: string | null }
+export interface MailReply { mail: { connected: boolean; notify: boolean; email?: string } }
 const FEATURES = { calendar: CALENDAR_SCOPES, sheet: [SHEET_SCOPE] } as const
 type Feature = keyof typeof FEATURES
 
@@ -29,6 +35,8 @@ const MESSAGES: Record<string, string> = {
   'AVA-1001': 'Please sign in again.',
   'AVA-1002': 'Reconnect Google to continue.',
   'AVA-1004': 'Avasara needs calendar access. Reconnect Google and tick both boxes.',
+  'AVA-1007': 'Avasara needs permission to send you email. Try again and tick the box.',
+  'AVA-1008': "Google didn't hand Avasara a new key for email. In your Google Account, open Security, then Your connections to third-party apps, remove Avasara, and turn this on again. You'll need to reconnect Google Calendar too.",
   'AVA-2005': 'Check the details and try again.',
 }
 const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code]) }
@@ -39,8 +47,9 @@ async function hostFrom(authHeader: string | null, deps: ConnectDeps): Promise<s
 }
 
 /** POST google-calendar { action: 'connect', code, features?: ['calendar' | 'sheet'] } | { action: 'sheet-off' } | { action: 'sheet-sync' } | { action: 'disconnect' }
- *  (with the host's session token). One Google connection per host covers the features they turned on. */
-export async function googleCalendar(input: unknown, authHeader: string | null, deps: ConnectDeps): Promise<GoogleStatusReply> {
+ *  | { action: 'mail-connect', code } | { action: 'mail-on' | 'mail-off' }
+ *  (with the host's session token). The calendar connection covers calendar and sheet; booking emails have their own. */
+export async function googleCalendar(input: unknown, authHeader: string | null, deps: ConnectDeps): Promise<GoogleStatusReply | MailReply> {
   const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   const hostId = await hostFrom(authHeader, deps)
 
@@ -51,7 +60,26 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
       try { await revoke(deps.google, await deps.decrypt(enc)) } catch { /* already gone at Google */ }
       await deps.deleteToken(hostId)
     }
+    // Google's revoke removes everything this app was granted, so the email key stopped working too.
+    await deps.deleteMail(hostId)
     return { connected: false, calendar: false, sheetId: null }
+  }
+
+  if (body.action === 'mail-connect') {
+    if (typeof body.code !== 'string' || body.code.length < 10 || body.code.length > 512) return fail('AVA-2005')
+    const t = await exchangeCode(deps.google, body.code)
+    if (!t.scopes.includes(MAIL_SCOPE) || !t.email) return fail('AVA-1007') // box unticked, or no address to send to
+    // Google returns a key on first consent only. Turning emails off keeps ours, so this is rare: see AVA-1008.
+    const enc = t.refreshToken ? await encrypt(deps.key, t.refreshToken) : (await deps.loadMail(hostId))?.enc
+    if (!enc) return fail('AVA-1008')
+    await deps.saveMail({ host_id: hostId, enc_refresh: enc, google_email: t.email })
+    return { mail: { connected: true, notify: true, email: t.email } }
+  }
+  if (body.action === 'mail-on' || body.action === 'mail-off') {
+    // Off only pauses (no revoke): Google's revoke would also remove the calendar's access.
+    const m = (await deps.loadMail(hostId)) ?? fail('AVA-1002')
+    await deps.setMailNotify(hostId, body.action === 'mail-on')
+    return { mail: { connected: true, notify: body.action === 'mail-on', email: m.email } }
   }
 
   if (body.action === 'sheet-off') {

@@ -12,7 +12,8 @@ import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
-import { accessToken, appendSheetRows, busy, CALENDAR_SCOPES, cancelEvent, createEvent, GoogleRevoked, moveEvent, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
+import { accessToken, appendSheetRows, busy, CALENDAR_SCOPES, cancelEvent, createEvent, GoogleRevoked, moveEvent, sendMail, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
+import { hostMail, mimeRaw, type HostMailEvent } from './host-mail.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import { tokenCache } from './token-cache.ts'
 import type { HostData } from './core/scheduling.ts'
@@ -187,8 +188,32 @@ async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string
       use: async (call) => { try { return await call() } catch (e) { if (e instanceof GoogleRevoked) tokens.drop(grant); throw e } },
     }
   } catch (e) {
-    if (e instanceof GoogleRevoked) await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId)
+    if (e instanceof GoogleRevoked) {
+      // Only the request that flips it to broken sends the email, so the host gets it once.
+      const { data: flipped } = await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId).eq('status', 'ok').select('host_id')
+      if (flipped?.length) later('mail-broken', () => emailHost(hostId, { kind: 'calendar-broken' }))
+    }
     throw e
+  }
+}
+
+/** Emails the host from their own Gmail, to themselves, when booking emails are on (table google_mail, own key).
+ *  Google refusing the key marks it broken; Home then asks to turn emails on again. */
+async function emailHost(hostId: string, e: HostMailEvent): Promise<void> {
+  if (!googleCfg || !keyP) return
+  const { data } = await sb.from('google_mail').select('enc_refresh,google_email,notify,status').eq('host_id', hostId).maybeSingle()
+  if (!data || !data.notify || data.status !== 'ok') return
+  const grant = String(data.enc_refresh)
+  const m = hostMail(e, SITE_URL)
+  try {
+    const at = await tokens.get(grant, async () => accessToken(googleCfg, await decrypt(await keyP, grant)))
+    await sendMail(googleCfg, at, mimeRaw(String(data.google_email), m.subject, m.text))
+  } catch (err) {
+    if (err instanceof GoogleRevoked) {
+      tokens.drop(grant)
+      await sb.from('google_mail').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId)
+    }
+    throw err
   }
 }
 
@@ -223,6 +248,8 @@ export function sheets(): Sheets {
         setNote: async (id, note) => write('sheet-note', async (s) => { await s.setNote?.(id, note) }),
       }
     },
+    // After the answer, like the sheet; up to 3 tries (a revoked key stops at once).
+    notify: async (hostId, kind, b) => later('mail', () => emailHost(hostId, { kind, b })),
   }
 }
 
@@ -270,6 +297,22 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
       if (error) throw error
     },
     decrypt: (value) => decrypt(key, value),
+    async loadMail(hostId) {
+      const { data } = await sb.from('google_mail').select('enc_refresh,google_email').eq('host_id', hostId).maybeSingle()
+      return data ? { enc: String(data.enc_refresh), email: String(data.google_email) } : null
+    },
+    async saveMail(row) {
+      const { error } = await sb.from('google_mail').upsert({ ...row, notify: true, status: 'ok', updated_at: new Date().toISOString() }, { onConflict: 'host_id' })
+      if (error) throw error
+    },
+    async setMailNotify(hostId, on) {
+      const { error } = await sb.from('google_mail').update({ notify: on, updated_at: new Date().toISOString() }).eq('host_id', hostId)
+      if (error) throw error
+    },
+    async deleteMail(hostId) {
+      const { error } = await sb.from('google_mail').delete().eq('host_id', hostId)
+      if (error) throw error
+    },
     async getSheetId(hostId) {
       const { data } = await sb.from('google_tokens').select('sheet_id').eq('host_id', hostId).maybeSingle()
       return data?.sheet_id ?? null

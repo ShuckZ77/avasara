@@ -389,25 +389,22 @@ export class LocalStore implements DataStore {
   }
 
   // ---------------- The host's own booking (Move) ----------------
-  private ownRow(t: Tables, id: string): BookingRow {
-    const me = this.sessionHostId() ?? fail('AVA-1001')
-    return t.bookings.find((b) => b.id === id && b.host_id === me) ?? fail('AVA-2007')
-  }
   async myBooking(id: string): Promise<GuestBooking> {
     const t = await this.tables()
-    return this.guestView(t, this.ownRow(t, id))
+    return this.guestView(t, this.attendingRow(t, id, true))
   }
   async moveMyBooking(id: string, start: Date): Promise<GuestBooking> {
     await this.init()
-    return this.backend.write((t) => this.moveRow(t, this.ownRow(t, id), start))
+    return this.backend.write((t) => this.moveRow(t, this.attendingRow(t, id, true), start))
   }
 
   // ---------------- "I'm attending" ----------------
   // Local accounts have no email, so this is every booking made in this browser with someone else.
 
-  private attendingRow(t: Tables, id: string): BookingRow {
+  /** A booking made with someone else, or (`mine`) one of this host's own. */
+  private attendingRow(t: Tables, id: string, mine = false): BookingRow {
     const me = this.sessionHostId() ?? fail('AVA-1001')
-    return t.bookings.find((b) => b.id === id && b.host_id !== me) ?? fail('AVA-2007')
+    return t.bookings.find((b) => b.id === id && (b.host_id === me) === mine) ?? fail('AVA-2007')
   }
   async listAttending(): Promise<GuestBooking[]> {
     const me = this.sessionHostId() ?? fail('AVA-1001')

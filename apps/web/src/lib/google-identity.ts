@@ -12,7 +12,7 @@ interface GoogleId {
 interface CodeClient { requestCode(): void }
 interface GoogleOAuth2 {
   initCodeClient(opts: {
-    client_id: string; scope: string; ux_mode: 'popup'; select_account?: boolean
+    client_id: string; scope: string; ux_mode: 'popup'; select_account?: boolean; include_granted_scopes?: boolean
     callback: (r: { code?: string; error?: string }) => void
     error_callback?: (e: { type: string }) => void
   }): CodeClient
@@ -27,14 +27,19 @@ export const CALENDAR_SCOPES = 'https://www.googleapis.com/auth/calendar.freebus
  *  https://developers.google.com/identity/oauth2/web/guides/use-code-model */
 /** Only files Avasara creates in the host's Drive (non-sensitive). */
 export const SHEET_SCOPES = 'https://www.googleapis.com/auth/drive.file'
+/** Booking emails: send as you (to yourself), plus your address. A connection of its own (see requestCalendarCode).
+ *  https://developers.google.com/workspace/gmail/api/auth/scopes (must match the server's MAIL_SCOPE) */
+export const MAIL_SCOPES = 'openid email https://www.googleapis.com/auth/gmail.send'
 
-export async function requestCalendarCode(clientId: string, scope: string = CALENDAR_SCOPES): Promise<string> {
+/** `keepEarlier` false: the key covers only `scope`, not everything granted before. Booking emails use that, so their
+ *  key holds only Gmail access. https://developers.google.com/identity/oauth2/web/reference/js-reference (include_granted_scopes) */
+export async function requestCalendarCode(clientId: string, scope: string = CALENDAR_SCOPES, keepEarlier = true): Promise<string> {
   await loadGoogleIdentity()
   const oauth2 = window.google?.accounts?.oauth2
   if (!oauth2) throw new Error('Google sign-in unavailable')
   return new Promise<string>((resolve, reject) => {
     oauth2.initCodeClient({
-      client_id: clientId, scope, ux_mode: 'popup', // include_granted_scopes (default true) keeps earlier permissions
+      client_id: clientId, scope, ux_mode: 'popup', include_granted_scopes: keepEarlier, // true keeps earlier permissions
       callback: (r) => (r.code ? resolve(r.code) : reject(new Error(r.error ?? 'no code'))),
       error_callback: (e) => reject(new Error(e.type)), // popup_closed, popup_failed_to_open
     }).requestCode()

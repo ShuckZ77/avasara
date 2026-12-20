@@ -16,6 +16,12 @@ All Google calls live in `supabase/functions/_shared/google.ts`. Tests pass in a
 
 Meet links: set `conferenceData.createRequest.requestId` to the booking id and `conferenceSolutionKey.type = 'hangoutsMeet'`.
 
+## Booking emails (from the host's own Gmail, to the host)
+- Turned on under Home -> Google -> Booking emails. A separate Google key with only `gmail.send` (plus `openid email` for the address), asked with `include_granted_scopes: false`, stored encrypted in `google_mail` (migration 0012). Plan and reasons: `plans/booking-emails-plan.md` in the PM workspace.
+- Sent after a guest (or the host's API program) books, moves or cancels: `Sheets.notify` in booking-api.ts -> `emailHost` in db.ts, in the background with 3 tries; texts in `host-mail.ts`. The host's own changes in the app send nothing. Also "your Google Calendar connection stopped", once, when the calendar key is first marked broken.
+- "Turn off" only pauses (`notify = false`): Google's revoke removes everything the app was granted, the calendar's access too, so we never revoke for email alone. "Disconnect Google" revokes and deletes both keys.
+- Known edge: reconnecting the calendar while emails are on gives a calendar key that also covers Gmail (incremental authorisation); a password change then stops the calendar too. Home, the health check and the 48-hour pause cover it.
+
 ## What can go wrong
 
 | Risk | Example |

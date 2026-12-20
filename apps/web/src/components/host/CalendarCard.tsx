@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { CalendarCheck2, CalendarX2, ExternalLink, Sheet } from 'lucide-react'
+import { CalendarCheck2, CalendarX2, ExternalLink, Mail, Sheet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/hooks/useConfirm'
 import { Tip } from '@/components/ui/tip'
 import { GoogleG } from '@/components/brand/GoogleG'
 import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
-import type { CalendarStatus, SupabaseStore } from '@/data/supabase-store'
-import { CALENDAR_SCOPES, requestCalendarCode, SHEET_SCOPES } from '@/lib/google-identity'
+import type { CalendarStatus, MailStatus, SupabaseStore } from '@/data/supabase-store'
+import { CALENDAR_SCOPES, MAIL_SCOPES, requestCalendarCode, SHEET_SCOPES } from '@/lib/google-identity'
 
 const googleBtn = 'flex h-11 items-center gap-3 rounded-full border border-[#747775] bg-white px-5 text-[15px] font-medium text-[#1F1F1F] transition-[background-color,box-shadow] hover:bg-[#F8F8F8] hover:shadow-sm disabled:opacity-60 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]'
 
@@ -17,7 +17,8 @@ export function CalendarCard() {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
   const cloud = store.kind === 'supabase' && !!clientId
   const [status, setStatus] = useState<CalendarStatus | null>(null)
-  const [busy, setBusy] = useState<'' | 'calendar' | 'sheet' | 'off' | 'sync'>('')
+  const [busy, setBusy] = useState<'' | 'calendar' | 'sheet' | 'off' | 'sync' | 'mail'>('')
+  const [mail, setMail] = useState<MailStatus | null>(null)
   const [synced, setSynced] = useState(false)
   const [error, setError] = useState('')
   const [ask, question] = useConfirm()
@@ -26,6 +27,8 @@ export function CalendarCard() {
     if (!cloud) return
     let alive = true
     ;(store as SupabaseStore).calendarStatus().then((s) => { if (alive) setStatus(s) }, (e) => { if (alive) setError(messageOf(e)) })
+    // Before migration 0012 is run this answers "not set up", so the rest of the card still works.
+    ;(store as SupabaseStore).mailStatus().then((m) => { if (alive) setMail(m) }, () => { if (alive) setMail({ connected: false, notify: false, healthy: false }) })
     return () => { alive = false }
   }, [cloud, store])
 
@@ -34,6 +37,18 @@ export function CalendarCard() {
     try {
       const code = await requestCalendarCode(clientId!, feature === 'calendar' ? CALENDAR_SCOPES : SHEET_SCOPES)
       setStatus(await (store as SupabaseStore).connectCalendar(code, [feature]))
+    } catch (e) {
+      const m = e instanceof Error ? e.message : ''
+      if (m !== 'popup_closed') setError(m === 'popup_failed_to_open' ? 'Your browser blocked the Google window. Allow pop-ups for this site and try again.' : messageOf(e))
+    } finally { setBusy('') }
+  }
+  /** Booking emails: a Google window only the first time (or to repair); after that, on and off are instant. */
+  async function mailSwitch(on: boolean) {
+    setBusy('mail'); setError('')
+    try {
+      const s = store as SupabaseStore
+      if (on && (!mail?.connected || !mail.healthy)) setMail(await s.connectMail(await requestCalendarCode(clientId!, MAIL_SCOPES, false)))
+      else setMail(await s.setMailNotify(on))
     } catch (e) {
       const m = e instanceof Error ? e.message : ''
       if (m !== 'popup_closed') setError(m === 'popup_failed_to_open' ? 'Your browser blocked the Google window. Allow pop-ups for this site and try again.' : messageOf(e))
@@ -75,7 +90,7 @@ export function CalendarCard() {
             ) : (
               <>
                 <p className="mt-1 text-sm text-muted-foreground">Guests only see times you are free; each booking lands in your calendar with a Meet link and an invite to the guest. Avasara sees only when you are busy, never titles or details.</p>
-                <p className="mt-2 text-sm"><span className="font-medium">Until you connect, nobody gets an email, not even you.</span> <span className="text-muted-foreground">New bookings still show here under Upcoming.</span></p>
+                <p className="mt-2 text-sm"><span className="font-medium">Until you connect, guests get no calendar invite.</span> <span className="text-muted-foreground">New bookings still show here under Upcoming.</span></p>
                 <button type="button" onClick={() => connect('calendar')} disabled={!!busy} className={`mt-3 ${googleBtn}`}>
                   <GoogleG className="size-5" />{busy === 'calendar' ? 'Connecting…' : needsReconnect ? 'Reconnect Google Calendar' : 'Connect Google Calendar'}
                 </button>
@@ -112,12 +127,36 @@ export function CalendarCard() {
             )}
           </div>
 
+          <div className="border-t border-line pt-4">
+            <p className="flex items-center gap-2 text-[14px] font-medium"><Mail className="size-4 text-accent-ink" aria-hidden="true" />Booking emails</p>
+            {mail === null ? (
+              <div aria-busy="true" className="loading-in mt-2 h-10 rounded-xl bg-muted/60" />
+            ) : mail.connected && !mail.healthy ? (
+              <>
+                <p className="mt-1 text-sm text-danger">Google stopped Avasara sending your booking emails (access removed, or your password changed). Turn them on again.</p>
+                <button type="button" onClick={() => mailSwitch(true)} disabled={!!busy} className={`mt-3 ${googleBtn}`}><GoogleG className="size-5" />{busy === 'mail' ? 'Turning on…' : 'Turn on booking emails'}</button>
+              </>
+            ) : mail.connected && mail.notify ? (
+              <>
+                <p className="mt-1 text-sm text-muted-foreground">On. When someone books, moves or cancels, you get an email{mail.email ? <> at <span className="font-medium text-ink">{mail.email}</span></> : null}, sent from your own Gmail to yourself.</p>
+                <Tip text="Pauses them. Turning them on again is instant."><button type="button" disabled={!!busy} onClick={() => mailSwitch(false)} className="tap mt-1 text-[14px] font-medium text-muted-foreground hover:text-ink">{busy === 'mail' ? 'Turning off…' : 'Turn off'}</button></Tip>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-muted-foreground">An email to you each time someone books, moves or cancels, with their details and the Meet link. Sent from your own Gmail to yourself: Avasara can only send, never read your mail.</p>
+                {mail.connected
+                  ? <Button variant="outline" className="mt-3" disabled={!!busy} onClick={() => mailSwitch(true)}>{busy === 'mail' ? 'Turning on…' : 'Turn on booking emails'}</Button>
+                  : <button type="button" onClick={() => mailSwitch(true)} disabled={!!busy} className={`mt-3 ${googleBtn}`}><GoogleG className="size-5" />{busy === 'mail' ? 'Turning on…' : 'Turn on booking emails'}</button>}
+              </>
+            )}
+          </div>
+
           {/* For the whole connection, so it shows whichever feature is on (the privacy policy promises it). */}
           {status?.connected && (
             <div className="border-t border-line pt-2">
               <Button variant="ghost" className="-ml-3" disabled={!!busy} onClick={async () => {
-                if (await ask({ title: 'Disconnect Google?', body: 'New bookings will stop checking your calendar, adding events, sending invites and updating your sheet. Events already there stay.', yes: 'Disconnect', no: 'Stay connected', danger: true }))
-                  void run('off', () => (store as SupabaseStore).disconnectCalendar(), { connected: false, healthy: false, calendar: false })
+                if (await ask({ title: 'Disconnect Google?', body: 'New bookings will stop checking your calendar, adding events, sending invites, updating your sheet and emailing you. Events already there stay.', yes: 'Disconnect', no: 'Stay connected', danger: true }))
+                  void run('off', async () => { await (store as SupabaseStore).disconnectCalendar(); setMail({ connected: false, notify: false, healthy: false }) }, { connected: false, healthy: false, calendar: false })
               }}>Disconnect Google</Button>
             </div>
           )}

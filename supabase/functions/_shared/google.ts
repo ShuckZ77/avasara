@@ -6,6 +6,10 @@ import { FIXED_COLS, NOTE_COL, SHEET_HEADER, STATUS_COL, UPDATED_COL } from './s
 
 export const CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.freebusy', 'https://www.googleapis.com/auth/calendar.events.owned']
 
+/** Booking emails: a SEPARATE grant with only "send email as you", plus who you are (to send to yourself).
+ *  Sensitive scope, not restricted: https://developers.google.com/workspace/gmail/api/auth/scopes */
+export const MAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send'
+
 export interface GoogleDeps { clientId: string; clientSecret: string; fetch: typeof fetch }
 /** Google says the grant is gone (access removed in the Google account, or expired): ask the host to reconnect. */
 export class GoogleRevoked extends Error {}
@@ -19,6 +23,12 @@ async function json(res: Response) {
   if (res.ok) return body
   if (body?.error === 'invalid_grant' || res.status === 401) throw new GoogleRevoked(body?.error ?? 'revoked')
   throw new GoogleError(String(body?.error?.message ?? body?.error ?? res.status), res.status)
+}
+
+/** Sends one email from the account the token belongs to. `raw`: see host-mail.ts mimeRaw.
+ *  https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send */
+export async function sendMail(g: GoogleDeps, token: string, raw: string): Promise<void> {
+  await json(await g.fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', headers: auth(token), body: JSON.stringify({ raw }) }))
 }
 
 /** Popup code from Google Identity Services -> tokens. Popup mode uses redirect_uri 'postmessage'.

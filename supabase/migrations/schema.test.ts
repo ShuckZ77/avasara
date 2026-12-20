@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -77,7 +77,7 @@ describe.each([
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     )
-    expect(r.rows.map((x) => x.relname)).toEqual(['api_keys', 'availability_overrides', 'availability_weekly', 'booking_notes', 'bookings', 'event_types', 'events', 'google_tokens', 'meeting_details', 'profiles', 'rate_limits'])
+    expect(r.rows.map((x) => x.relname)).toEqual(['api_keys', 'availability_overrides', 'availability_weekly', 'booking_notes', 'bookings', 'event_types', 'events', 'google_mail', 'google_tokens', 'meeting_details', 'profiles', 'rate_limits'])
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true)
   })
 
@@ -412,6 +412,20 @@ describe.each([
     expect((await db.query(`select count(*)::int as n from public.google_tokens`)).rows[0]).toEqual({ n: 1 })
     await as('authenticated', A, `select public.disconnect_my_calendar()`)
     expect((await db.query(`select count(*)::int as n from public.google_tokens`)).rows[0]).toEqual({ n: 0 })
+  })
+
+  it('booking-email keys: only the server reads them; a host sees just their own on/off status', async () => {
+    await db.query(`insert into public.google_mail (host_id, enc_refresh, google_email) values ($1, 'ENCRYPTED', 'anita@gmail.com')`, [A])
+    await expect(as('anon', null, `select * from public.google_mail`)).rejects.toThrow(/permission denied/)
+    await expect(as('authenticated', A, `select enc_refresh from public.google_mail`)).rejects.toThrow(/permission denied/)
+    await expect(as('authenticated', A, `update public.google_mail set notify = false`)).rejects.toThrow(/permission denied/)
+    const mine = await as('authenticated', A, `select * from public.my_mail_status()`)
+    expect(mine.rows).toEqual([{ connected: true, notify: true, status: 'ok', google_email: 'anita@gmail.com' }])
+    expect((await as('authenticated', B, `select * from public.my_mail_status()`)).rows).toEqual([expect.objectContaining({ connected: false })])
+    await expect(as('anon', null, `select * from public.my_mail_status()`)).rejects.toThrow(/permission denied/)
+    expect((await as<{ enc_refresh: string }>('service_role', null, `select enc_refresh from public.google_mail where host_id = $1`, [A])).rows[0]?.enc_refresh).toBe('ENCRYPTED')
+    await expect(db.query(`update public.google_mail set status = 'maybe' where host_id = $1`, [A])).rejects.toThrow(/check/)
+    await db.query(`delete from public.google_mail`)
   })
 
   it('Meet links: the server sets them, hosts read them, nobody else changes them', async () => {

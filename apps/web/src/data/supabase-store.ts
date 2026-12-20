@@ -22,6 +22,8 @@ const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,inter
 /** One request for the whole host account (embedded via the foreign keys to profiles). */
 const ACCOUNT_QUERY = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)`
 
+/** Booking emails: set up or not, on (notify) or paused, healthy or needing a new Google window. */
+export interface MailStatus { connected: boolean; notify: boolean; healthy: boolean; email?: string }
 export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string; calendar: boolean; sheetId?: string }
 export interface ApiKey { id: string; name: string; scope: 'read' | 'full'; hint: string; createdAt: string; lastUsedAt: string | null }
 type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: string }
@@ -297,6 +299,20 @@ export class SupabaseStore implements DataStore {
     await this.run((await this.client()).from('api_keys').delete().eq('id', id))
   }
 
+  // ---------------- Booking emails (cloud only): from the host's own Gmail to the host ----------------
+
+  async mailStatus(): Promise<MailStatus> {
+    await this.requireUser()
+    const r = (await this.run((await this.client()).rpc('my_mail_status')) as { connected: boolean; notify: boolean; status: string | null; google_email: string | null }[] | null)?.[0]
+    return { connected: !!r?.connected, notify: !!r?.notify, healthy: r?.status === 'ok', email: r?.google_email ?? undefined }
+  }
+  connectMail(code: string): Promise<MailStatus> { return this.mailFn({ action: 'mail-connect', code }) }
+  /** Off only pauses them (the key is kept), so turning them on again needs no Google window. */
+  setMailNotify(on: boolean): Promise<MailStatus> { return this.mailFn({ action: on ? 'mail-on' : 'mail-off' }) }
+  private async mailFn(body: object): Promise<MailStatus> {
+    return { ...(await this.hostFn<{ mail: Omit<MailStatus, 'healthy'> }>('google-calendar', body)).mail, healthy: true }
+  }
+
   /** Bring the sheet fully up to date now (also adds anything a past Google hiccup missed). */
   async sheetSync(): Promise<string> {
     return (await this.hostFn<{ sheetId: string }>('google-calendar', { action: 'sheet-sync' })).sheetId
@@ -455,6 +471,7 @@ export class SupabaseStore implements DataStore {
   async attendingBooking(id: string): Promise<GuestBooking> { return this.attendingAction('attending-get', id) }
   async cancelAttending(id: string): Promise<void> { await this.attendingAction('attending-cancel', id) }
   async moveAttending(id: string, start: Date): Promise<GuestBooking> { return this.attendingAction('attending-move', id, start) }
+  /** One booking through host-actions: as its guest (attending-*) or as its host (host-*). */
   private async attendingAction(action: string, id: string, start?: Date) {
     await this.requireUser()
     this.firstView = null
@@ -466,16 +483,9 @@ export class SupabaseStore implements DataStore {
     return ((await this.run((await this.client()).rpc('my_page_views'))) ?? []) as PageViews[]
   }
 
-  async myBooking(id: string): Promise<GuestBooking> {
-    await this.requireUser()
-    return withDates(await this.hostFn<GuestView>('host-actions', { action: 'host-get', id }))
-  }
+  async myBooking(id: string): Promise<GuestBooking> { return this.attendingAction('host-get', id) }
   /** Through the server, so the Google Calendar event moves too (and Google tells the guest). */
-  async moveMyBooking(id: string, start: Date): Promise<GuestBooking> {
-    await this.requireUser()
-    this.firstView = null // the free times just changed
-    return withDates(await this.hostFn<GuestView>('host-actions', { action: 'host-move', id, start: start.toISOString() }))
-  }
+  async moveMyBooking(id: string, start: Date): Promise<GuestBooking> { return this.attendingAction('host-move', id, start) }
 
   /** Through the server, so the Google Calendar event is removed too (and Google tells the guest). */
   async cancelBooking(bookingId: string): Promise<void> {

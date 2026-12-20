@@ -351,3 +351,28 @@ describe('the host moves their own booking (host-actions host-get / host-move)',
     expect(await code(hostChange({ action: 'host-move', id: r.id, start: 'tomorrow' }, 'Bearer good', mine))).toBe('AVA-2005')
   })
 })
+
+describe('booking emails to the host (sheets.notify)', () => {
+  it('a guest books, moves and cancels: one email each; cancelling twice and the host\'s own move send none', async () => {
+    const { hostChange } = await import('./host-api.ts')
+    const { db } = memoryDb()
+    const sent: string[] = []
+    const sheets = { forHost: async () => null, notify: async (_h: string, kind: string, b: { guestName: string; start: string }) => { sent.push(`${kind} ${b.guestName} ${b.start}`) } }
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, undefined, undefined, sheets)
+    await manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-04T05:00:00Z' }, db, clock, undefined, undefined, sheets)
+    await hostChange({ action: 'host-move', id: r.id, start: '2027-01-04T05:30:00Z' }, 'Bearer good', { userFromJwt: async () => H, db, clock, calendars: { forHost: async () => null }, sheets, guard: noGuard, log: () => {} })
+    await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock, undefined, undefined, sheets)
+    await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock, undefined, undefined, sheets)
+    expect(sent).toEqual([
+      'new Rahul Verma 2027-01-04T04:30:00.000Z',
+      'moved Rahul Verma 2027-01-04T05:00:00.000Z',
+      'cancelled Rahul Verma 2027-01-04T05:30:00.000Z',
+    ])
+  })
+  it('an email that fails never fails the booking', async () => {
+    const { db, rows } = memoryDb()
+    const sheets = { forHost: async () => null, notify: async () => { throw new Error('gmail down') } }
+    expect((await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, undefined, undefined, sheets)).id).toBeTruthy()
+    expect(rows).toHaveLength(1)
+  })
+})

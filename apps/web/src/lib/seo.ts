@@ -43,7 +43,7 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
   '/privacy': {
     title: 'Privacy Policy | Avasara',
     description: 'What Avasara collects, why, how Google data is used and protected, and your choices.',
-    updated: '2026-12-15',
+    updated: '2026-12-21',
   },
   '/terms': {
     title: 'Terms of Use | Avasara',

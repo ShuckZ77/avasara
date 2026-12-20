@@ -37,7 +37,12 @@ export interface SheetSink {
   setStatus(bookingId: string, status: string): Promise<void>
   setNote?(bookingId: string, note: string): Promise<void>
 }
-export interface Sheets { forHost(hostId: string): Promise<SheetSink | null> }
+export interface Sheets {
+  forHost(hostId: string): Promise<SheetSink | null>
+  /** Emails the host about a booking a guest (or the host's own program) made, moved or cancelled, when booking
+   *  emails are on (host-mail.ts). Runs after the answer, never blocks it. Absent for the host's own changes in the app. */
+  notify?(hostId: string, kind: 'new' | 'moved' | 'cancelled', b: SheetBooking): Promise<void>
+}
 const noSheets: Sheets = { forHost: async () => null }
 type Log = (line: Record<string, unknown>) => void
 const noLog: Log = () => {}
@@ -270,15 +275,15 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
       await soft('save-event', log, () => db.updateBooking(id, { google_event_id: created.id, meet_url: created.meetUrl }), undefined)
     }
   }
-  // The host's sheet mirror (if on): one row per booking.
-  const sheet = await soft('sheet-connect', log, () => sheets.forHost(ctx.profile.id), null)
-  if (sheet) {
-    await soft('sheet', log, () => sheet.upsert({
-      id, status: 'confirmed', start: start.toISOString(), end: check.end.toISOString(), timeZone: ctx.profile.timeZone, meeting: ctx.eventType.title,
-      guestName: name, guestEmail: email, guestPhone: phone ?? null, notes: notes || null, meetUrl: meetUrl ?? joinUrl, source: source ?? null,
-      createdAt: now.toISOString(), updatedAt: now.toISOString(),
-    }, true), undefined)
+  // The host's sheet mirror (if on): one row per booking. And the email to the host (if on).
+  const row: SheetBooking = {
+    id, status: 'confirmed', start: start.toISOString(), end: check.end.toISOString(), timeZone: ctx.profile.timeZone, meeting: ctx.eventType.title,
+    guestName: name, guestEmail: email, guestPhone: phone ?? null, notes: notes || null, meetUrl: meetUrl ?? joinUrl, source: source ?? null,
+    createdAt: now.toISOString(), updatedAt: now.toISOString(),
   }
+  const sheet = await soft('sheet-connect', log, () => sheets.forHost(ctx.profile.id), null)
+  if (sheet) await soft('sheet', log, () => sheet.upsert(row, true), undefined)
+  if (sheets.notify) await soft('mail', log, () => sheets.notify!(ctx.profile.id, 'new', row), undefined)
   return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, joinUrl, invited }
 }
 
@@ -307,6 +312,7 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
   const eventId = row.google_event_id
   const cal = action === 'get' ? null : await soft('connect', log, () => calendars.forHost(host.profile.id), null)
 
+  const changed = action === 'reschedule' || (action === 'cancel' && row.status !== 'cancelled')
   if (action === 'cancel' && row.status !== 'cancelled') {
     await db.updateBooking(id, { status: 'cancelled' })
     row = { ...row, status: 'cancelled' }
@@ -335,12 +341,15 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
 
   const own = erow.meeting === ONLINE_LINK ? await soft('details', log, async () => (await db.meetingDetails?.(erow.id)) ?? null, null) : null
   if (action !== 'get') {
-    const sheet = await soft('sheet-connect', log, () => sheets.forHost(host.profile.id), null)
-    if (sheet) await soft('sheet', log, () => sheet.upsert({
+    const sheetRow: SheetBooking = {
       id, status: row.status, start: row.start_utc, end: row.end_utc, timeZone: host.profile.time_zone, meeting: erow.title,
       guestName: row.guest_name, guestEmail: row.guest_email, guestPhone: row.guest_phone, notes: row.notes, meetUrl: row.meet_url ?? own?.join_link ?? null,
       source: row.source, createdAt: row.created_at, updatedAt: now.toISOString(),
-    }), undefined)
+    }
+    const sheet = await soft('sheet-connect', log, () => sheets.forHost(host.profile.id), null)
+    if (sheet) await soft('sheet', log, () => sheet.upsert(sheetRow), undefined)
+    // Only a real change is worth an email (cancelling twice changes nothing).
+    if (sheets.notify && changed) await soft('mail', log, () => sheets.notify!(host.profile.id, action === 'cancel' ? 'cancelled' : 'moved', sheetRow), undefined)
   }
 
   return {
