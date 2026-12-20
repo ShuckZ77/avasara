@@ -1,0 +1,4 @@
+# Cloudflare Pages rules. https://developers.cloudflare.com/pages/configuration/redirects/
+# Google Search Console ownership file. Cloudflare redirects every address ending in .html to the same address without
+# it, and Google wants this exact address, so serve the file's text here directly (200 = show, don't redirect).
+/google5d9403b24a254fae.html /verify/google5d9403b24a254fae.txt 200
