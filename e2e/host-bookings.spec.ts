@@ -29,6 +29,9 @@ test('a guest books; the host sees it on Home and in Bookings, cancels it, and t
   // Host Home shows it.
   await page.goto('#/app')
   await expect(page.getByRole('region', { name: 'Upcoming' }).or(page.locator('section[aria-labelledby="h-bookings"]'))).toContainText('Rahul Verma')
+  // A returning host sees the next meetings above the link.
+  const top = async (sel: string) => (await page.locator(sel).boundingBox())!.y
+  expect(await top('section[aria-labelledby="h-bookings"]')).toBeLessThan(await top('section[aria-labelledby="h-link"]'))
 
   // The host's own page is not something they attend.
   await page.goto('#/app/bookings?show=attending')

@@ -14,6 +14,7 @@ import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
 import { tagged } from '@/lib/source'
 import { LoadError } from '@/components/layout/LoadError'
+import { cn } from '@/lib/utils'
 import { CalendarCard } from '@/components/host/CalendarCard'
 import { RoomCard } from '@/components/host/RoomCard'
 import { ShareKit } from '@/components/host/ShareKit'
@@ -25,7 +26,8 @@ const fmt = (t: string) => {
   return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h % 24, m)))
 }
 
-/** Host home: the link first (it is the product), then meeting types and hours at a glance. */
+/** Host home. Right after setup: the link first (it is the product). Every visit after that: the next meetings first,
+ *  because that is what a returning host comes for; then the link, meeting types and hours at a glance. */
 export function Dashboard() {
   const { host } = useHostArea()
   const location = useLocation()
@@ -43,6 +45,7 @@ export function Dashboard() {
           <h1 className="mb-6 text-3xl">Hi {host.profile.name.split(' ')[0]}</h1>
         )}
 
+        {!welcome && <UpcomingPreview {...bookings} className="mb-6" />}
         <LinkCard host={host} />
         <Link to="/app/connect" className="lift group mt-6 flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-ink no-underline sm:p-5">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-action-tint text-accent-ink"><Code className="size-5" aria-hidden="true" /></span>
@@ -84,7 +87,7 @@ export function Dashboard() {
           </section>
         </div>
 
-        <UpcomingPreview {...bookings} />
+        {welcome && <UpcomingPreview {...bookings} className="mt-6" />}
         <RoomCard bookings={bookings.items} meetingTypes={host.eventTypes.length} />
     </div>
   )
@@ -139,7 +142,7 @@ function LinkCard({ host }: { host: HostAccount }) {
 }
 
 /** Next three bookings, with a link to the full list. */
-function UpcomingPreview({ items, error, reload }: ReturnType<typeof useMyBookings>) {
+function UpcomingPreview({ items, error, reload, className }: ReturnType<typeof useMyBookings> & { className?: string }) {
   const { host } = useHostArea()
   const emptyLine = useFunLine(EMPTY_UPCOMING)
   const [now] = useState(() => Date.now())
@@ -148,7 +151,7 @@ function UpcomingPreview({ items, error, reload }: ReturnType<typeof useMyBookin
   const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })
   const today = toZoned(new Date(now), tz).date
   return (
-    <section aria-labelledby="h-bookings" className="mt-6 rounded-2xl border border-line bg-surface p-5">
+    <section aria-labelledby="h-bookings" className={cn('rounded-2xl border border-line bg-surface p-5', className)}>
       <h2 id="h-bookings" className="flex items-center gap-2 font-sans text-[16px] font-semibold">
         <CalendarDays className="size-4 text-accent-ink" aria-hidden="true" />Upcoming
         {next.length > 0 && <span className="tabular rounded-full bg-action-tint px-2 text-[12.5px]">{next.length}</span>}
