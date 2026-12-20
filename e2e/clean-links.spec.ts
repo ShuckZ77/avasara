@@ -96,12 +96,15 @@ async function shop(page: import('@playwright/test').Page, site: string, body: s
   await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`)
 }
 
+// A page inside a frame loads its own copy of the app; on a busy machine (a full local run) that can take over 5 s.
+const FRAME_LOAD = { timeout: 20_000 }
+
 test('embed: books inside another website, grows to fit, reports the booking without guest details', async ({ page, baseURL }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await shop(page, baseURL!, '<div data-avasara="priya" data-meeting="intro"></div>')
   const f = page.frameLocator('iframe[title="Book a time"]')
-  await expect(f.getByRole('heading', { name: 'Pick a time' })).toBeVisible() // data-meeting went straight to its times
+  await expect(f.getByRole('heading', { name: 'Pick a time' })).toBeVisible(FRAME_LOAD) // data-meeting went straight to its times
   const fits = () => page.locator('iframe').evaluate((el) => (el as HTMLIFrameElement).getBoundingClientRect().height)
   await f.getByRole('group', { name: /times$/ }).getByRole('button').first().click()
   await f.getByRole('button', { name: /^Continue/ }).click()
@@ -121,7 +124,7 @@ test('embed: books inside another website, grows to fit, reports the booking wit
 test('embed: the pop-up opens from a button and closes with Escape', async ({ page, baseURL }) => {
   await shop(page, baseURL!, `<a href="${baseURL}u/priya" data-avasara-popup="priya">Book a time</a>`)
   await page.getByRole('link', { name: 'Book a time' }).click()
-  await expect(page.frameLocator('dialog iframe').getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.frameLocator('dialog iframe').getByRole('heading', { level: 1 })).toBeVisible(FRAME_LOAD)
   await page.getByRole('button', { name: 'Close' }).focus()
   await page.keyboard.press('Escape')
   await expect(page.locator('dialog')).toHaveCount(0)
