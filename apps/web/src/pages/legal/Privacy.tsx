@@ -6,7 +6,7 @@ const REPO = 'https://github.com/ShuckZ77/avasara'
 /** Plain-language privacy policy, written from what the app actually does. Review with a lawyer before launch. */
 export function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="21 December 2026">
+    <LegalLayout title="Privacy Policy" updated="22 December 2026">
       <p>
         Avasara is a booking link: hosts share it, and guests use it to book a time. This page explains what information we
         handle, why, and your choices. In short: <b>we collect only what a booking needs, we never sell it, and we don’t track
@@ -100,7 +100,8 @@ export function Privacy() {
       <h2>Changes and contact</h2>
       <p>
         If we change this policy we’ll update the date above and, for important changes, tell hosts in the app. Questions or
-        requests: reach the maintainer through <a href={REPO}>GitHub</a>. See also our <Link to="/terms">Terms</Link>.
+        requests, including deleting your data: email <a href="mailto:iitbhu.rishish7@gmail.com" className="break-all">iitbhu.rishish7@gmail.com</a>, or reach the maintainer
+        through <a href={REPO}>GitHub</a>. See also our <Link to="/terms">Terms</Link>.
       </p>
     </LegalLayout>
   )
