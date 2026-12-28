@@ -1,11 +1,11 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Last task (21 Dec): end-to-end review fixes; health check + 48-hour pause for a broken Google connection; host can Move a booking (+ ready message to the guest); Home shows Upcoming first; booking emails from the host's own Gmail (code done, off until 0012 is run)
-- State: 336 unit, 28 + 14 e2e, phone tour green; migrations 0001-0012 applied (0012 on 21 Dec); Gmail API + gmail.send scope set by the owner; store chunk budget 42 KB
-- Next: build the host's "guests sign in with Google to book" switch, then the real WhatsApp icon (PM workspace plans/next-up-2026-12-22.md). Owner: turn on booking emails and test with a second Gmail; one video for Calendar + Gmail. Follow-up: keep the demo's local store out of the live bundle
-- Owner setup done: Sheets + Drive + Calendar APIs enabled, scopes freebusy + events.owned (+ drive.file optional), secrets set, VITE_GOOGLE_CLIENT_ID variable, Search Console verified
-- Agent used: Claude Code (Opus 5.5), 2026-12-21
+- Version **v0.10.0** (28 Dec 2026): end-to-end review fixes; host Move + ready message; Upcoming first; booking emails from the host's own Gmail; broken-calendar health alert (only when it breaks and when booking pauses) + 48-hour pause; privacy contact; jsdom 29; all Dependabot updates merged
+- State: 345 unit, 28 + 14 e2e, phone tour green; migrations 0001-0012 applied; Google review: video recorded, Branding appeal + scopes go in one submission (owner)
+- Next: build queue in the PM workspace plans/next-up-2026-12-22.md (guest sign-in switch, WhatsApp icon, "also email me" prompt, Microsoft phase 0, two time ranges, ...)
+- Owner setup done: Calendar, Sheets, Drive, Gmail APIs; scopes freebusy, events.owned, drive.file, gmail.send; secrets; VITE_GOOGLE_CLIENT_ID; Search Console verified; app In production
+- Agent used: Claude Code (Opus 5.5), 2026-12-28
 
 ## What is built
 - [x] MVP (days 1-8): setup, booking page, real accounts, Google Calendar + Meet, bookings list, tests and CI

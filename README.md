@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | Bookings go into your own Google Calendar and a Google Sheet in your own Drive. Leave any time with all of it. | Share your link where people already talk, and send ready-written reminders in one tap. | MIT licence and no paid plan. It runs on free tiers, and you can host your own copy. |
 
-> **Status (Dec 2026): live.** Hosts sign in with Google and set up a link, and guests book, move and cancel for real. Google Calendar, Meet invites and the bookings sheet all work. Google is still reviewing the calendar permission, so connecting the calendar shows a warning for now. Details: [docs/progress.md](docs/progress.md).
+> **Status (Dec 2026): live.** Hosts sign in with Google and set up a link, and guests book, move and cancel for real. Google Calendar, Meet invites and the bookings sheet all work. Google's review of the calendar and email permissions is under way, so connecting them shows a warning for now. Details: [docs/progress.md](docs/progress.md).
 
 ## Highlights
 
