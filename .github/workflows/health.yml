@@ -27,8 +27,10 @@ jobs:
       - name: Google Calendar connections
         run: |
           # "broken" = a host's Google access was removed or expired. Booking pauses 48 hours later, so reconnect: Home -> Reconnect.
+          # Fails (so GitHub emails the owner) only when it first breaks and when booking pauses; otherwise a warning, no email.
           body=$(curl -sS --max-time 20 --retry 2 https://osltydpcgirnqtygvcxa.supabase.co/functions/v1/health)
-          if echo "$body" | grep -q '"calendars":"broken"'; then echo "::error::A Google Calendar connection is broken. Open Avasara, Home, and press Reconnect."; exit 1; fi
+          if echo "$body" | grep -q '"calendarsAlert":true'; then echo "::error::A Google Calendar connection is broken (booking pauses 48 hours after it broke). Open Avasara, Home, and press Reconnect."; exit 1; fi
+          if echo "$body" | grep -q '"calendars":"broken"'; then echo "::warning::A Google Calendar connection is still broken. Open Avasara, Home, and press Reconnect."; exit 0; fi
           echo "calendars: ok"
       - name: Live site (main) and the old address (forwarder)
         run: |

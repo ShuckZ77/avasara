@@ -131,12 +131,12 @@ export const protection = async () => ({
   botCheck: Deno.env.get('TURNSTILE_SECRET_KEY')?.trim() ? 'on' as const : 'off' as const,
 })
 
-/** For the health check: how many Google connections are marked broken. A count only, no ids.
- *  https://supabase.com/docs/reference/javascript/select (count, head) */
+/** For the health check: when each broken Google connection broke (updated_at is set when it is marked broken).
+ *  Only the times are read, no ids. https://supabase.com/docs/reference/javascript/select */
 export const brokenCalendars = async () => {
-  const { count, error } = await sb.from('google_tokens').select('host_id', { count: 'exact', head: true }).eq('status', 'broken')
+  const { data, error } = await sb.from('google_tokens').select('updated_at').eq('status', 'broken').limit(1000)
   if (error) throw error
-  return count ?? 0
+  return (data ?? []).map((r: { updated_at: string }) => new Date(r.updated_at))
 }
 
 // ---------------- Google Calendar (only when the three secrets are set) ----------------
