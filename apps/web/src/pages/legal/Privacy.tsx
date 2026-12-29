@@ -6,7 +6,7 @@ const REPO = 'https://github.com/ShuckZ77/avasara'
 /** Plain-language privacy policy, written from what the app actually does. Review with a lawyer before launch. */
 export function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="22 December 2026">
+    <LegalLayout title="Privacy Policy" updated="29 December 2026">
       <p>
         Avasara is a booking link: hosts share it, and guests use it to book a time. This page explains what information we
         handle, why, and your choices. In short: <b>we collect only what a booking needs, we never sell it, and we don’t track
@@ -38,8 +38,8 @@ export function Privacy() {
         <li><b>How we use it</b>: to hide the times you are busy from guests; to add, move or cancel the meetings guests book, with a Google Meet link and an invite; and to keep your bookings sheet up to date. With booking emails on, Avasara sends one email to your own address when someone books, moves or cancels; it never emails anyone else from your account. Avasara changes only the events it created.</li>
         <li><b>What we store</b>: your Google email address, an encrypted access key (token) (and a second one for booking emails, if you turn them on), the ID and Meet link of events we create, and the ID of your bookings sheet. We check your busy times when they are needed and don’t save them.</li>
         <li><b>How we protect it</b>: the token is encrypted before it is saved, the encryption key is kept apart from the database, and only our server can use it. It is never sent to a browser. Connections use HTTPS.</li>
-        <li><b>Who receives it</b>: guests see your free times and receive the invite for the meeting they book. Our hosting provider stores the data for us. We don’t share Google data with anyone else.</li>
-        <li><b>How long we keep it, and deleting it</b>: until you disconnect. “Disconnect Google” on your dashboard deletes the tokens and cancels our access at Google. “Turn off” under Booking emails stops the emails at once. You can also remove Avasara at any time in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account</a>. Events and sheets already made stay in your own Google account.</li>
+        <li><b>Who receives it</b>: guests see your free times and receive the invite for the meeting they book. Two service providers process it only to run Avasara: Supabase (our database and server, in Tokyo, Japan) and Cloudflare (website hosting). We don’t share Google data with anyone else: no advertisers, data brokers or AI providers, and we never sell it.</li>
+        <li><b>How long we keep it, and deleting it</b>: your busy times are used for that one request and never stored. Event IDs and Meet links stay with the booking they belong to. The encrypted keys are kept until you disconnect. “Disconnect Google” on your dashboard deletes the tokens and cancels our access at Google. “Turn off” under Booking emails stops the emails at once. You can also remove Avasara at any time in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account</a>. Events and sheets already made stay in your own Google account.</li>
         <li><b>AI</b>: we don’t use Google user data, including data from Google Workspace APIs, to develop, improve or train AI or machine learning models.</li>
       </ul>
       <p>
@@ -60,7 +60,7 @@ export function Privacy() {
       <ul>
         <li><b>The host you book</b> sees the details you enter for that booking. A host can also connect their own programs (for example a customer list) with a key they create; those programs then see that host’s bookings.</li>
         <li><b>Websites that show a booking page</b>: if you book on a host’s own website, our page runs inside it. We tell that website only which meeting and time were booked, never who booked.</li>
-        <li><b>Service providers</b> that run Avasara for us (database hosting, website hosting and bot protection by Cloudflare, email delivery, and Google when you connect it), only to provide the service.</li>
+        <li><b>Service providers</b> that run Avasara for us, only to provide the service: Supabase (database and server), Cloudflare (website hosting and bot protection) and Google (sign-in, and Calendar, Sheets and Gmail when you connect them). Booking emails go from the host’s own Gmail; we use no other email service.</li>
         <li>We don’t sell or rent personal data, and we don’t share it for advertising.</li>
       </ul>
 
@@ -77,7 +77,8 @@ export function Privacy() {
       <h2>How long we keep it</h2>
       <p>
         Bookings are kept while the host’s account is active so they can see their history. Hosts can ask us to delete
-        their account (see contact below); we then delete their profile, meeting types, bookings and Google connection. Anonymous analytics are deleted after about 13 months.
+        their account (see contact below); we then delete their profile, meeting types, bookings and Google connection within 30 days. Server logs hold no
+        names, emails or notes and are kept for about a day. Anonymous analytics are deleted after about 13 months.
       </p>
 
       <h2>Your rights</h2>
