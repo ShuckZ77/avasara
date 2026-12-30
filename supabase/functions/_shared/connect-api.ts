@@ -3,7 +3,7 @@
 // client secret (server only), check the granted scopes, encrypt the refresh token and store it (service role).
 import { AvasaraError } from './core/model.ts'
 import { encrypt } from './crypto.ts'
-import { accessToken, appendSheetRows, CALENDAR_SCOPES, createSheet, exchangeCode, findAvasaraSheet, MAIL_SCOPE, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
+import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, CALENDAR_SCOPES, createCalendar, createSheet, exchangeCode, findAvasaraSheet, MAIL_SCOPE, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
 import { sheetRow, type SheetBooking } from './sheet-row.ts'
 
 export interface ConnectDeps {
@@ -24,12 +24,17 @@ export interface ConnectDeps {
   saveMail(row: { host_id: string; enc_refresh: string; google_email: string }): Promise<void>
   setMailNotify(hostId: string, on: boolean): Promise<void>
   deleteMail(hostId: string): Promise<void>
+  /** The host's calendar mode (owner's switch, migration 0013), their Avasara calendar if made, and time zone. */
+  calendarSetup(hostId: string): Promise<{ mode: 'primary' | 'avasara'; calendarId: string | null; timeZone: string }>
+  saveAvasaraCalendarId(hostId: string, calendarId: string): Promise<void>
 }
 
 export interface GoogleStatusReply { connected: boolean; email?: string | null; calendar: boolean; sheetId: string | null }
 export interface MailReply { mail: { connected: boolean; notify: boolean; email?: string } }
 const FEATURES = { calendar: CALENDAR_SCOPES, sheet: [SHEET_SCOPE] } as const
 type Feature = keyof typeof FEATURES
+/** The calendar permissions a host's mode needs: main calendar (events.owned) or the Avasara calendar (app.created). */
+const calendarScopes = (mode: 'primary' | 'avasara'): readonly string[] => (mode === 'avasara' ? APP_CALENDAR_SCOPES : CALENDAR_SCOPES)
 
 const MESSAGES: Record<string, string> = {
   'AVA-1001': 'Please sign in again.',
@@ -98,7 +103,8 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
   if (!features.every((f) => f in FEATURES)) return fail('AVA-2005')
   if (body.action !== 'connect' || typeof body.code !== 'string' || body.code.length < 10 || body.code.length > 512) return fail('AVA-2005')
   const t = await exchangeCode(deps.google, body.code)
-  const needed = features.flatMap((f) => FEATURES[f])
+  const setup = await deps.calendarSetup(hostId)
+  const needed = features.flatMap((f) => (f === 'calendar' ? calendarScopes(setup.mode) : FEATURES[f]))
   if (!needed.every((s) => t.scopes.includes(s))) return fail('AVA-1004') // a box was unticked
   // Google returns a refresh token on first consent; when a feature is added later it may not. The stored one then
   // covers the newly granted scopes too (incremental authorisation), so keep it.
@@ -111,7 +117,12 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
   if (features.includes('sheet')) {
     sheetId = await bringSheetUpToDate(t.accessToken, hostId, deps)
   }
-  return { connected: true, email: t.email, calendar: CALENDAR_SCOPES.every((s) => t.scopes.includes(s)), sheetId }
+  const calendarOn = calendarScopes(setup.mode).every((s) => t.scopes.includes(s))
+  // Avasara mode: make the calendar now, so the host sees it in Google Calendar straight away (kept for reconnects).
+  if (calendarOn && setup.mode === 'avasara' && !setup.calendarId) {
+    await deps.saveAvasaraCalendarId(hostId, await createCalendar(deps.google, t.accessToken, setup.timeZone))
+  }
+  return { connected: true, email: t.email, calendar: calendarOn, sheetId }
 }
 
 /** Always the same sheet: the one we remember if it still exists, else Avasara's tagged sheet in this Drive (even renamed

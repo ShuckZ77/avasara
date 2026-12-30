@@ -24,7 +24,9 @@ const ACCOUNT_QUERY = `id,handle,name,headline,time_zone,place,role,created_at,e
 
 /** Booking emails: set up or not, on (notify) or paused, healthy or needing a new Google window. */
 export interface MailStatus { connected: boolean; notify: boolean; healthy: boolean; email?: string }
-export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string; calendar: boolean; sheetId?: string }
+export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string; calendar: boolean; sheetId?: string
+  /** Where bookings go: the main calendar, or the Avasara calendar (owner's switch). */
+  mode?: 'primary' | 'avasara' }
 export interface ApiKey { id: string; name: string; scope: 'read' | 'full'; hint: string; createdAt: string; lastUsedAt: string | null }
 type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: string }
 /** The `slots` function's "page" answer (supabase/functions/_shared/booking-api.ts PageView). */
@@ -268,11 +270,12 @@ export class SupabaseStore implements DataStore {
   /** Connected or not, healthy or not, which Google account. Never the token (the server keeps it encrypted). */
   async calendarStatus(): Promise<CalendarStatus> {
     await this.requireUser()
-    const rows = await this.run((await this.client()).rpc('my_google_status')) as { connected: boolean; status: string | null; google_email: string | null; calendar: boolean; sheet_id: string | null }[]
+    const rows = await this.run((await this.client()).rpc('my_google_status')) as { connected: boolean; status: string | null; google_email: string | null; calendar: boolean; sheet_id: string | null; calendar_mode?: string | null }[]
     const r = rows?.[0]
+    const mode = r?.calendar_mode === 'avasara' ? 'avasara' as const : 'primary' as const
     return r?.connected
-      ? { connected: true, healthy: r.status === 'ok', email: r.google_email ?? undefined, calendar: r.calendar, sheetId: r.sheet_id ?? undefined }
-      : { connected: false, healthy: false, calendar: false }
+      ? { connected: true, healthy: r.status === 'ok', email: r.google_email ?? undefined, calendar: r.calendar, sheetId: r.sheet_id ?? undefined, mode }
+      : { connected: false, healthy: false, calendar: false, mode }
   }
 
   /** Hand Google's one-time code to our server with this host's own session (the server exchanges and encrypts it).

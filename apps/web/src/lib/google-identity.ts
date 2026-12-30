@@ -27,6 +27,8 @@ export const CALENDAR_SCOPES = 'https://www.googleapis.com/auth/calendar.freebus
  *  https://developers.google.com/identity/oauth2/web/guides/use-code-model */
 /** Only files Avasara creates in the host's Drive (non-sensitive). */
 export const SHEET_SCOPES = 'https://www.googleapis.com/auth/drive.file'
+/** Avasara calendar mode: busy times + a calendar the app creates (both non-sensitive). Must match the server's APP_CALENDAR_SCOPES. */
+export const APP_CALENDAR_SCOPES = 'https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.app.created'
 /** Booking emails: send as you (to yourself), plus your address. A connection of its own (see requestCalendarCode).
  *  https://developers.google.com/workspace/gmail/api/auth/scopes (must match the server's MAIL_SCOPE) */
 export const MAIL_SCOPES = 'openid email https://www.googleapis.com/auth/gmail.send'

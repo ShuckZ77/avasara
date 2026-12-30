@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { googleCalendar, type ConnectDeps } from './connect-api.ts'
 import { decrypt, importKey } from './crypto.ts'
-import { CALENDAR_SCOPES, MAIL_SCOPE } from './google.ts'
+import { APP_CALENDAR_SCOPES, CALENDAR_SCOPES, MAIL_SCOPE } from './google.ts'
 
 const idToken = (o: object) => `x.${btoa(JSON.stringify(o)).replace(/=+$/, '')}.y`
 async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boolean; tagged?: string | null } = {}) {
@@ -12,6 +12,7 @@ async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boo
   const sheet: { id: string | null } = { id: null }
   const sheetBodies: string[] = []
   const mail = new Map<string, { enc: string; email: string; notify: boolean }>()
+  const setupMode: { mode: 'primary' | 'avasara'; calendarId: string | null } = { mode: 'primary', calendarId: null }
   const deps: ConnectDeps = {
     key,
     google: { clientId: 'cid', clientSecret: 'sec', fetch: (async (u: RequestInfo | URL, init?: RequestInit) => {
@@ -40,8 +41,10 @@ async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boo
     saveMail: async (row) => { mail.set(row.host_id, { enc: row.enc_refresh, email: row.google_email, notify: true }) },
     setMailNotify: async (h, on) => { mail.get(h)!.notify = on },
     deleteMail: async (h) => void mail.delete(h),
+    calendarSetup: async () => ({ mode: setupMode.mode, calendarId: setupMode.calendarId, timeZone: 'Asia/Kolkata' }),
+    saveAvasaraCalendarId: async (_h, id) => { setupMode.calendarId = id },
   }
-  return { deps, store, saved, googleCalls, key, sheet, sheetBodies, mail }
+  return { deps, store, saved, googleCalls, key, sheet, sheetBodies, mail, setupMode }
 }
 const code = async (p: Promise<unknown>) => { try { await p } catch (e) { return (e as { code?: string }).code } return 'ok' }
 
@@ -131,5 +134,33 @@ describe('booking emails: their own Google key', () => {
     await googleCalendar({ action: 'mail-connect', code: 'code-0123456789' }, 'Bearer good-session', deps)
     await googleCalendar({ action: 'disconnect' }, 'Bearer good-session', deps)
     expect(mail.size).toBe(0)
+  })
+})
+
+describe('Avasara calendar mode', () => {
+  it('asks for the non-sensitive calendar permission, makes the calendar once, and reuses it on reconnect', async () => {
+    const reply = { access_token: 'at', refresh_token: 'rt', scope: APP_CALENDAR_SCOPES.join(' '), id_token: idToken({ email: 'anita@gmail.com' }) }
+    const { deps, setupMode } = await setup(reply)
+    setupMode.mode = 'avasara'
+    // Google's "create calendar" call, answered the way Google does, and counted.
+    const realFetch = deps.google.fetch
+    let made = 0
+    deps.google.fetch = (async (u: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(u)).pathname !== '/calendar/v3/calendars') return realFetch(u, init)
+      made++
+      return new Response(JSON.stringify({ id: 'cal1234@group.calendar.google.com' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }) as typeof fetch
+    const r = await googleCalendar({ action: 'connect', code: 'code-0123456789', features: ['calendar'] }, 'Bearer good-session', deps)
+    expect(r).toMatchObject({ connected: true, calendar: true })
+    expect(setupMode.calendarId).toBe('cal1234@group.calendar.google.com')
+    // Reconnect: the calendar is kept, not made again.
+    await googleCalendar({ action: 'connect', code: 'code-0123456789', features: ['calendar'] }, 'Bearer good-session', deps)
+    expect(made).toBe(1)
+    expect(setupMode.calendarId).toBe('cal1234@group.calendar.google.com')
+  })
+  it('in Avasara mode the old main-calendar permission is not enough (Home asks to reconnect)', async () => {
+    const { deps, setupMode } = await setup({ access_token: 'at', refresh_token: 'rt', scope: CALENDAR_SCOPES.join(' '), id_token: idToken({ email: 'a@gmail.com' }) })
+    setupMode.mode = 'avasara'
+    expect(await code(googleCalendar({ action: 'connect', code: 'code-0123456789', features: ['calendar'] }, 'Bearer good-session', deps))).toBe('AVA-1004')
   })
 })

@@ -36,3 +36,15 @@ test.each([
   expect(await screen.findByText(text)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: button })).toBeInTheDocument()
 })
+
+test.each([
+  ['on', { connected: true, healthy: true, calendar: true, mode: 'avasara' }, /goes into your "Avasara" calendar/, 'Disconnect Google'],
+  ['just switched (old permission)', { connected: true, healthy: true, calendar: false, mode: 'avasara' }, /Reconnect once to allow it/, 'Reconnect Google Calendar'],
+  ['not connected yet', { connected: false, healthy: false, calendar: false, mode: 'avasara' }, /makes a calendar of its own/, 'Connect Google Calendar'],
+])('Avasara calendar mode: %s', async (_name, status, text, button) => {
+  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
+  calendarStatus.mockResolvedValue(status)
+  render(<CalendarCard />)
+  expect(await screen.findByText(text)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: button })).toBeInTheDocument()
+})

@@ -333,6 +333,15 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
       const { error } = await sb.from('google_mail').update({ notify: on, updated_at: new Date().toISOString() }).eq('host_id', hostId)
       if (error) throw error
     },
+    async calendarSetup(hostId) {
+      const { data, error } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone').eq('id', hostId).maybeSingle()
+      if (error) throw error
+      return { mode: data?.calendar_mode === 'avasara' ? 'avasara' : 'primary', calendarId: data?.avasara_calendar_id ?? null, timeZone: data?.time_zone ?? 'UTC' }
+    },
+    async saveAvasaraCalendarId(hostId, calendarId) {
+      const { error } = await sb.from('profiles').update({ avasara_calendar_id: calendarId }).eq('id', hostId)
+      if (error) throw error
+    },
     async deleteMail(hostId) {
       const { error } = await sb.from('google_mail').delete().eq('host_id', hostId)
       if (error) throw error

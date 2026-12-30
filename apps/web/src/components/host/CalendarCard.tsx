@@ -7,7 +7,7 @@ import { GoogleG } from '@/components/brand/GoogleG'
 import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
 import type { CalendarStatus, MailStatus, SupabaseStore } from '@/data/supabase-store'
-import { CALENDAR_SCOPES, MAIL_SCOPES, requestCalendarCode, SHEET_SCOPES } from '@/lib/google-identity'
+import { APP_CALENDAR_SCOPES, CALENDAR_SCOPES, MAIL_SCOPES, requestCalendarCode, SHEET_SCOPES } from '@/lib/google-identity'
 
 const googleBtn = 'flex h-11 items-center gap-3 rounded-full border border-[#747775] bg-white px-5 text-[15px] font-medium text-[#1F1F1F] transition-[background-color,box-shadow] hover:bg-[#F8F8F8] hover:shadow-sm disabled:opacity-60 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]'
 
@@ -35,7 +35,7 @@ export function CalendarCard() {
   async function connect(feature: 'calendar' | 'sheet') {
     setBusy(feature); setError('')
     try {
-      const code = await requestCalendarCode(clientId!, feature === 'calendar' ? CALENDAR_SCOPES : SHEET_SCOPES)
+      const code = await requestCalendarCode(clientId!, feature === 'calendar' ? (own ? APP_CALENDAR_SCOPES : CALENDAR_SCOPES) : SHEET_SCOPES)
       setStatus(await (store as SupabaseStore).connectCalendar(code, [feature]))
     } catch (e) {
       const m = e instanceof Error ? e.message : ''
@@ -68,7 +68,8 @@ export function CalendarCard() {
     )
   }
 
-  const needsReconnect = !!status?.connected && !status.healthy
+  const own = status?.mode === 'avasara'
+  const needsReconnect = !!status?.connected && (!status.healthy || (own && !status.calendar))
   const calendarOn = !!status?.connected && status.healthy && status.calendar
   const sheetOn = !!status?.connected && status.healthy && !!status.sheetId
   return (
@@ -81,15 +82,21 @@ export function CalendarCard() {
         <div aria-busy="true" className="loading-in mt-3 h-24 rounded-xl bg-muted/60" />
       ) : (
         <div className="mt-3 grid gap-4">
-          {needsReconnect && <p className="text-sm text-danger">Google access was removed or expired. Reconnect so bookings check your calendar again: 48 hours after it broke, booking pauses until you do.</p>}
+          {needsReconnect && (status!.healthy
+            ? <p className="text-sm text-accent-ink">Avasara now keeps your bookings in a calendar of its own. Reconnect once to allow it; nothing else in your Google account is touched.</p>
+            : <p className="text-sm text-danger">Google access was removed or expired. Reconnect so bookings check your calendar again: 48 hours after it broke, booking pauses until you do.</p>)}
 
           <div>
             <p className="text-[14px] font-medium">Calendar</p>
             {calendarOn ? (
-              <p className="mt-1 text-sm text-muted-foreground">On. Guests only see times you are free, and each booking is added to your calendar with a Meet link.</p>
+              <p className="mt-1 text-sm text-muted-foreground">{own
+                ? 'On. Guests only see times you are free. Each booking goes into your "Avasara" calendar, shown beside your main one in Google Calendar, with a Meet link, and Google emails you an invitation for it.'
+                : 'On. Guests only see times you are free, and each booking is added to your calendar with a Meet link.'}</p>
             ) : (
               <>
-                <p className="mt-1 text-sm text-muted-foreground">Guests only see times you are free; each booking lands in your calendar with a Meet link and an invite to the guest. Avasara sees only when you are busy, never titles or details.</p>
+                <p className="mt-1 text-sm text-muted-foreground">{own
+                  ? 'Guests only see times you are free. Avasara makes a calendar of its own, called "Avasara", in your Google account and puts each booking there with a Meet link. It sees only when you are busy and can change only its own calendar.'
+                  : 'Guests only see times you are free; each booking lands in your calendar with a Meet link and an invite to the guest. Avasara sees only when you are busy, never titles or details.'}</p>
                 <p className="mt-2 text-sm"><span className="font-medium">Until you connect, guests get no calendar invite.</span> <span className="text-muted-foreground">New bookings still show here under Upcoming.</span></p>
                 <button type="button" onClick={() => connect('calendar')} disabled={!!busy} className={`mt-3 ${googleBtn}`}>
                   <GoogleG className="size-5" />{busy === 'calendar' ? 'Connecting…' : needsReconnect ? 'Reconnect Google Calendar' : 'Connect Google Calendar'}
