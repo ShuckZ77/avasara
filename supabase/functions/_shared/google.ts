@@ -87,7 +87,7 @@ export class GoogleNotFound extends Error {}
 const cal = (calendarId: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`
 
 export interface NewEvent { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; /** false: phone call or in person, so no Meet link. */ meet: boolean; /** The host's own meeting link. */ location?: string
-  /** On the Avasara calendar the host is added as a guest, so Google sends them the invitation too (their booking alert). */
+  /** On the Avasara calendar the host is added as a guest, so it also shows on their main calendar (no email: they created it). */
   hostEmail?: string }
 
 /** Event with a Google Meet link (unless `meet` is false); Google emails the guest the invite (sendUpdates=all).

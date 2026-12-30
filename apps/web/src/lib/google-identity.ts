@@ -26,7 +26,7 @@ export const CALENDAR_SCOPES = 'openid email https://www.googleapis.com/auth/cal
 /** Google's consent popup for calendar access; resolves with a one-time code for our server (never a token).
  *  https://developers.google.com/identity/oauth2/web/guides/use-code-model */
 /** Every connect also asks for the address (openid email, no review): the card shows which account is connected, and in
- *  Avasara calendar mode the host is added to each booking by that address so Google sends them the invite. */
+ *  Avasara calendar mode the host is added to each booking by that address so the booking also shows on their main calendar. */
 /** Only files Avasara creates in the host's Drive (non-sensitive). */
 export const SHEET_SCOPES = 'openid email https://www.googleapis.com/auth/drive.file'
 /** Avasara calendar mode: busy times + a calendar the app creates (both non-sensitive). Must match the server's APP_CALENDAR_SCOPES. */

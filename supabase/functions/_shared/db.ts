@@ -168,7 +168,7 @@ export function calendars(): Calendars {
       }
       const createOwn = async (e: Parameters<typeof createEvent>[2], fresh: boolean) => {
         const id = await ownCalendar(fresh)
-        // The host is a guest on their own booking, so Google sends them the invitation: their booking alert.
+        // The host is a guest on their own booking, so it also shows on their main calendar (Google emails no one who created the event).
         return { ...(await g.use(() => createEvent(googleCfg, at, { ...e, hostEmail: g.email ?? undefined }, id))), calendarId: id }
       }
       return {
