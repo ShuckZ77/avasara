@@ -56,6 +56,11 @@ describe('connect Google Calendar (server)', () => {
     expect(JSON.stringify(saved)).not.toContain('1//rt')
     expect(await decrypt(key, String(saved[0].enc_refresh))).toBe('1//rt')
   })
+  it('keeps the saved address when Google sends none (no openid in the grant)', async () => {
+    const { deps, saved } = await setup({ access_token: 'at', refresh_token: '1//rt', scope: CALENDAR_SCOPES.join(' ') })
+    await googleCalendar({ action: 'connect', code: '4/abcdefghij' }, 'Bearer good-session', deps)
+    expect(saved[0]).not.toHaveProperty('google_email')
+  })
   it('refuses: no session, a bad code, a missing permission (box unticked), no refresh token', async () => {
     const full = { access_token: 'at', refresh_token: 'r', scope: CALENDAR_SCOPES.join(' ') }
     expect(await code(googleCalendar({ action: 'connect', code: '4/abcdefghij' }, null, (await setup(full)).deps))).toBe('AVA-1001')

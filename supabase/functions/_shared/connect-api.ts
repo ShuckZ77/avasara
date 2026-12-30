@@ -11,7 +11,8 @@ export interface ConnectDeps {
   key: CryptoKey
   /** The signed-in host's id from their Supabase session token, or null if it isn't valid. */
   userFromJwt(jwt: string): Promise<string | null>
-  saveToken(row: { host_id: string; enc_refresh: string; scopes: string; google_email: string | null }): Promise<void>
+  /** `google_email` left out: keep the one saved before (Google sent no address this time). */
+  saveToken(row: { host_id: string; enc_refresh: string; scopes: string; google_email?: string }): Promise<void>
   loadToken(hostId: string): Promise<string | null>
   deleteToken(hostId: string): Promise<void>
   decrypt(value: string): Promise<string>
@@ -111,7 +112,7 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
   const existing = await deps.loadToken(hostId)
   const enc = t.refreshToken ? await encrypt(deps.key, t.refreshToken) : existing
   if (!enc) return fail('AVA-1002')
-  await deps.saveToken({ host_id: hostId, enc_refresh: enc, scopes: t.scopes.join(' '), google_email: t.email })
+  await deps.saveToken({ host_id: hostId, enc_refresh: enc, scopes: t.scopes.join(' '), ...(t.email ? { google_email: t.email } : {}) })
 
   let sheetId = await deps.getSheetId(hostId)
   if (features.includes('sheet')) {
