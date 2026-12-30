@@ -9,7 +9,9 @@
 alter table public.profiles add column calendar_mode text not null default 'primary' check (calendar_mode in ('primary', 'avasara'));
 
 -- The Avasara calendar's ID in the host's Google account (set when it is created; recreated if the host deletes it).
-alter table public.google_tokens add column calendar_id text check (calendar_id ~ '^[A-Za-z0-9._@-]{5,200}$');
+-- On the profile, not the Google connection, so a disconnect and reconnect finds the same calendar instead of making a second.
+alter table public.profiles add column avasara_calendar_id text check (avasara_calendar_id ~ '^[A-Za-z0-9._@-]{5,200}$');
+grant update (avasara_calendar_id) on public.profiles to service_role;
 
 -- Which calendar each booking's event lives in. Null = the host's main calendar, as every booking until now.
 alter table public.bookings add column google_calendar_id text check (google_calendar_id ~ '^[A-Za-z0-9._@-]{5,200}$');
