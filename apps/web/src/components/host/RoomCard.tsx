@@ -14,8 +14,8 @@ export function RoomCard({ bookings, meetingTypes }: { bookings: HostBooking[] |
   const [since] = useState(() => Date.now() - 86_400_000)
   const today = bookings?.filter((b) => b.createdAt.getTime() > since).length ?? 0
   return (
-    <section aria-labelledby="h-room" className="mt-6 rounded-2xl border border-line bg-surface p-5">
-      <h2 id="h-room" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><Gauge className="size-4 text-accent-ink" aria-hidden="true" />Room to grow</h2>
+    <section aria-labelledby="h-room" className="rounded-2xl border border-line bg-surface p-5">
+      <h2 id="h-room" className="flex items-center gap-2.5 font-sans text-[16px] font-semibold"><span className="grid size-8 place-items-center rounded-lg bg-action-tint text-accent-ink"><Gauge className="size-4" aria-hidden="true" /></span>Room to grow</h2>
       <div className="mt-3 grid gap-4 sm:grid-cols-2 sm:gap-6">
         <Meter label="Bookings in the last 24 hours" used={today} most={HOST_DAY} line={bookings ? roomLine(today) : ''} />
         <Meter label="Meeting types" used={meetingTypes} most={MAX_MEETING_TYPES} line="Mix short calls, classes and visits." />
