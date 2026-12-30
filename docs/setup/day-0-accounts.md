@@ -16,9 +16,9 @@ An AI agent cannot click through these consoles for you. Do them once, in order,
 
 ## 3. Google Cloud
 - [ ] Create a project at console.cloud.google.com named `avasara-dev`.
-- [ ] APIs & Services → Library: enable **Google Calendar API**. (Gmail API in P1, Drive and Sheets APIs in P2.)
+- [ ] APIs & Services → Library: enable **Google Calendar API**, **Google Drive API** and **Google Sheets API**. (No Gmail API: not used since 30 Dec 2026.)
 - [ ] OAuth consent screen (Google Auth Platform): User type **External**, app name Avasara, your support email, publishing status **Testing**. Add yourself and up to a few friends as **test users**.
-- [ ] Data access / scopes: add `openid`, `email`, `profile`, `.../auth/calendar.freebusy`, `.../auth/calendar.events.owned`.
+- [ ] Data access / scopes: add `openid`, `email`, `profile`, `.../auth/calendar.freebusy`, `.../auth/calendar.app.created`, `.../auth/drive.file`. All non-sensitive, so no Google review is needed.
 - [ ] Clients → Create **OAuth client ID** → type **Web application**.
   - Authorized JavaScript origins: `http://localhost:5173` and `https://shuckz77.github.io`
   - Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`

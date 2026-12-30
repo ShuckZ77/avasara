@@ -41,8 +41,9 @@ export interface SheetSink {
 }
 export interface Sheets {
   forHost(hostId: string): Promise<SheetSink | null>
-  /** Emails the host about a booking a guest (or the host's own program) made, moved or cancelled, when booking
-   *  emails are on (host-mail.ts). Runs after the answer, never blocks it. Absent for the host's own changes in the app. */
+  /** Tells the host about a booking a guest (or the host's own program) made, moved or cancelled. Unused since booking
+   *  emails were removed (30 Dec 2026); kept for phone/browser notifications (PM plans/host-notifications-plan.md).
+   *  Runs after the answer, never blocks it. Absent for the host's own changes in the app. */
   notify?(hostId: string, kind: 'new' | 'moved' | 'cancelled', b: SheetBooking): Promise<void>
 }
 const noSheets: Sheets = { forHost: async () => null }

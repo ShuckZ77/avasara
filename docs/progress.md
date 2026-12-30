@@ -1,10 +1,10 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Version **v0.10.0** (28 Dec 2026), then: Avasara calendar mode behind a per-host switch (migration 0013 run 30 Dec); "My Home" redesign (sections in groups, link as main card, Google card as three feature rows with states)
-- State: 354 unit, e2e + phone tour green; migrations 0001-0013 applied; Google review on hold until step 0.3 (switch everyone to the Avasara calendar)
-- Next: Phase 0.2, a 30-min test with the owner (set calendar_mode = 'avasara' for rishish, reconnect, book, move, cancel); then the queue in the PM workspace plans/next-up-2026-12-22.md
-- Owner setup done: Calendar, Sheets, Drive, Gmail APIs; secrets; VITE_GOOGLE_CLIENT_ID; Search Console verified; app In production
+- Version **v0.10.0** (28 Dec 2026), then 30 Dec: My Home redesign; Avasara calendar (0.1), owner's live test passed (0.2); **Phase 0.3 built**: every host on the Avasara calendar, non-sensitive permissions only, booking emails removed, host-chosen Google reminders, invite "Reschedule or cancel" link
+- State: 350 unit, e2e + phone tour green; migrations 0001-0013 applied, **0014 waiting for the owner** (run after the code is live)
+- Next (owner): run 0014; remove events.owned and gmail.send from Google Cloud Data Access; reply to Google's review (draft in PM plans/). Then 0.4 nightly backups + restore test
+- Owner setup done: Calendar, Sheets, Drive APIs; secrets; VITE_GOOGLE_CLIENT_ID; Search Console verified; app In production
 - Agent used: Claude Code (Opus 5.5), 2026-12-30
 
 ## What is built

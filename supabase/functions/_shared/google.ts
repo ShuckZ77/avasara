@@ -10,9 +10,6 @@ export const CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.freebu
  *  https://developers.google.com/workspace/calendar/api/auth */
 export const APP_CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.freebusy', 'https://www.googleapis.com/auth/calendar.app.created']
 
-/** Booking emails: a SEPARATE grant with only "send email as you", plus who you are (to send to yourself).
- *  Sensitive scope, not restricted: https://developers.google.com/workspace/gmail/api/auth/scopes */
-export const MAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send'
 
 export interface GoogleDeps { clientId: string; clientSecret: string; fetch: typeof fetch }
 /** Google says the grant is gone (access removed in the Google account, or expired): ask the host to reconnect. */
@@ -29,11 +26,6 @@ async function json(res: Response) {
   throw new GoogleError(String(body?.error?.message ?? body?.error ?? res.status), res.status)
 }
 
-/** Sends one email from the account the token belongs to. `raw`: see host-mail.ts mimeRaw.
- *  https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send */
-export async function sendMail(g: GoogleDeps, token: string, raw: string): Promise<void> {
-  await json(await g.fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', headers: auth(token), body: JSON.stringify({ raw }) }))
-}
 
 /** Popup code from Google Identity Services -> tokens. Popup mode uses redirect_uri 'postmessage'.
  *  https://developers.google.com/identity/protocols/oauth2/web-server#exchange-authorization-code */
@@ -88,7 +80,10 @@ const cal = (calendarId: string) => `https://www.googleapis.com/calendar/v3/cale
 
 export interface NewEvent { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; /** false: phone call or in person, so no Meet link. */ meet: boolean; /** The host's own meeting link. */ location?: string
   /** On the Avasara calendar the host is added as a guest, so it also shows on their main calendar (no email: they created it). */
-  hostEmail?: string }
+  hostEmail?: string
+  /** The host's own reminders, minutes before (null = off). Left out: an email an hour before, plus a 10-minute pop-up on
+   *  the main calendar (where there is no invitation copy to bring one). */
+  reminders?: { email: number | null; popup: number | null } }
 
 /** Event with a Google Meet link (unless `meet` is false); Google emails the guest the invite (sendUpdates=all).
  *  https://developers.google.com/calendar/api/v3/reference/events/insert  ·  https://developers.google.com/calendar/api/guides/create-events */
@@ -102,7 +97,9 @@ export async function createEvent(g: GoogleDeps, token: string, e: NewEvent, cal
       // Google never emails the person who made the event, so Avasara asks Google for a reminder email to the host an hour
       // before. On the main calendar also a phone pop-up; on the Avasara calendar the host's invitation copy on the main
       // calendar already brings their usual pop-up, so one is enough. https://developers.google.com/calendar/api/v3/reference/events#reminders
-      reminders: { useDefault: false, overrides: calendarId === 'primary' ? [{ method: 'email', minutes: 60 }, { method: 'popup', minutes: 10 }] : [{ method: 'email', minutes: 60 }] },
+      reminders: { useDefault: false, overrides: e.reminders
+        ? [...(e.reminders.email ? [{ method: 'email', minutes: e.reminders.email }] : []), ...(e.reminders.popup ? [{ method: 'popup', minutes: e.reminders.popup }] : [])]
+        : calendarId === 'primary' ? [{ method: 'email', minutes: 60 }, { method: 'popup', minutes: 10 }] : [{ method: 'email', minutes: 60 }] },
     }),
   })
   if (res.status === 404) throw new GoogleNotFound('calendar') // the calendar is gone: the caller makes a new one

@@ -373,7 +373,7 @@ describe('the host moves their own booking (host-actions host-get / host-move)',
   })
 })
 
-describe('booking emails to the host (sheets.notify)', () => {
+describe('host alerts (sheets.notify, for notifications)', () => {
   it('a guest books, moves and cancels: one email each; cancelling twice and the host\'s own move send none', async () => {
     const { hostChange } = await import('./host-api.ts')
     const { db } = memoryDb()
@@ -392,7 +392,7 @@ describe('booking emails to the host (sheets.notify)', () => {
   })
   it('an email that fails never fails the booking', async () => {
     const { db, rows } = memoryDb()
-    const sheets = { forHost: async () => null, notify: async () => { throw new Error('gmail down') } }
+    const sheets = { forHost: async () => null, notify: async () => { throw new Error('push service down') } }
     expect((await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, undefined, undefined, sheets)).id).toBeTruthy()
     expect(rows).toHaveLength(1)
   })

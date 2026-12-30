@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql', '0013_avasara_calendar.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql', '0013_avasara_calendar.sql', '0014_avasara_calendar_for_all.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -77,7 +77,7 @@ describe.each([
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     )
-    expect(r.rows.map((x) => x.relname)).toEqual(['api_keys', 'availability_overrides', 'availability_weekly', 'booking_notes', 'bookings', 'event_types', 'events', 'google_mail', 'google_tokens', 'meeting_details', 'profiles', 'rate_limits'])
+    expect(r.rows.map((x) => x.relname)).toEqual(['api_keys', 'availability_overrides', 'availability_weekly', 'booking_notes', 'bookings', 'event_types', 'events', 'google_tokens', 'meeting_details', 'profiles', 'rate_limits'])
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true)
   })
 
@@ -414,18 +414,22 @@ describe.each([
     expect((await db.query(`select count(*)::int as n from public.google_tokens`)).rows[0]).toEqual({ n: 0 })
   })
 
-  it('booking-email keys: only the server reads them; a host sees just their own on/off status', async () => {
-    await db.query(`insert into public.google_mail (host_id, enc_refresh, google_email) values ($1, 'ENCRYPTED', 'anita@gmail.com')`, [A])
-    await expect(as('anon', null, `select * from public.google_mail`)).rejects.toThrow(/permission denied/)
-    await expect(as('authenticated', A, `select enc_refresh from public.google_mail`)).rejects.toThrow(/permission denied/)
-    await expect(as('authenticated', A, `update public.google_mail set notify = false`)).rejects.toThrow(/permission denied/)
-    const mine = await as('authenticated', A, `select * from public.my_mail_status()`)
-    expect(mine.rows).toEqual([{ connected: true, notify: true, status: 'ok', google_email: 'anita@gmail.com' }])
-    expect((await as('authenticated', B, `select * from public.my_mail_status()`)).rows).toEqual([expect.objectContaining({ connected: false })])
-    await expect(as('anon', null, `select * from public.my_mail_status()`)).rejects.toThrow(/permission denied/)
-    expect((await as<{ enc_refresh: string }>('service_role', null, `select enc_refresh from public.google_mail where host_id = $1`, [A])).rows[0]?.enc_refresh).toBe('ENCRYPTED')
-    await expect(db.query(`update public.google_mail set status = 'maybe' where host_id = $1`, [A])).rejects.toThrow(/check/)
-    await db.query(`delete from public.google_mail`)
+  it('0014: booking emails removed (no Gmail keys kept); each host sets only their own reminders', async () => {
+    expect((await db.query(`select to_regclass('public.google_mail') as t`)).rows[0]).toEqual({ t: null })
+    await expect(as('authenticated', A, `select * from public.my_mail_status()`)).rejects.toThrow(/does not exist/)
+    // Defaults: an email an hour before, no extra pop-up.
+    const mine = await as<Record<string, unknown>>('authenticated', A, `select remind_email_min, remind_popup_min from public.profiles where id = '${A}'`)
+    expect(mine.rows[0]).toEqual({ remind_email_min: 60, remind_popup_min: null })
+    await as('authenticated', A, `update public.profiles set remind_email_min = 1440, remind_popup_min = 10 where id = '${A}'`)
+    expect((await db.query(`select remind_email_min, remind_popup_min from public.profiles where id = $1`, [A])).rows[0]).toEqual({ remind_email_min: 1440, remind_popup_min: 10 })
+    await as('authenticated', A, `update public.profiles set remind_email_min = null where id = '${A}'`) // off
+    await expect(as('authenticated', A, `update public.profiles set remind_email_min = 7 where id = '${A}'`)).rejects.toThrow(/check/)
+    // Someone else's row: row-level security hides it, so nothing changes.
+    const other = await as('authenticated', B, `update public.profiles set remind_email_min = 15 where id = '${A}'`)
+    expect(other.affectedRows).toBe(0)
+    // The calendar mode stays the server's.
+    await expect(as('authenticated', A, `update public.profiles set calendar_mode = 'primary' where id = '${A}'`)).rejects.toThrow(/permission denied/)
+    await db.query(`update public.profiles set remind_email_min = 60, remind_popup_min = null where id = $1`, [A])
   })
 
   it('Meet links: the server sets them, hosts read them, nobody else changes them', async () => {
@@ -439,7 +443,7 @@ describe.each([
 
   it('Google status: which features are on (calendar by scopes, sheet by id), only for the host themself', async () => {
     await db.query(`insert into public.google_tokens (host_id, enc_refresh, scopes, google_email, sheet_id) values ($1, 'ENC', $2, 'a@gmail.com', $3)`,
-      [A, 'openid https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/drive.file', '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'])
+      [A, 'openid https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/drive.file', '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'])
     const mine = await as<Record<string, unknown>>('authenticated', A, `select * from public.my_google_status()`)
     expect(mine.rows[0]).toMatchObject({ connected: true, calendar: true, sheet_id: '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789' })
     const other = await as<Record<string, unknown>>('authenticated', B, `select * from public.my_google_status()`)
@@ -450,8 +454,9 @@ describe.each([
   })
 
   it('Avasara calendar: per-host mode (owner sets it, host cannot), its calendar id, and which calendar each event is in', async () => {
-    // Default: the main calendar, as before; the status shows the mode even before Google is connected.
-    expect((await as<Record<string, unknown>>('authenticated', A, `select * from public.my_google_status()`)).rows[0]).toMatchObject({ connected: false, calendar_mode: 'primary' })
+    // Default since 0014: the Avasara calendar; the status shows the mode even before Google is connected.
+    expect((await as<Record<string, unknown>>('authenticated', A, `select * from public.my_google_status()`)).rows[0]).toMatchObject({ connected: false, calendar_mode: 'avasara' })
+    await db.query(`update public.profiles set calendar_mode = 'primary' where id = $1`, [A])
     // A host can't switch themselves (column not in their update grant); the owner can, in the SQL editor.
     await expect(as('authenticated', A, `update public.profiles set calendar_mode = 'avasara' where id = '${A}'`)).rejects.toThrow(/permission denied/)
     await db.query(`update public.profiles set calendar_mode = 'avasara' where id = $1`, [A])
@@ -473,6 +478,6 @@ describe.each([
     expect(r.affectedRows).toBeGreaterThan(0)
     await expect(as('authenticated', A, `update public.bookings set google_calendar_id = 'x1234@group.calendar.google.com' where host_id = '${A}'`)).rejects.toThrow(/permission denied/)
     await db.query(`delete from public.google_tokens`)
-    await db.query(`update public.profiles set calendar_mode = 'primary', avasara_calendar_id = null where id = $1`, [A])
+    await db.query(`update public.profiles set calendar_mode = 'avasara', avasara_calendar_id = null where id = $1`, [A])
   })
 })

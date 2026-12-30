@@ -3,9 +3,10 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { CalendarCard } from './CalendarCard'
 
 const calendarStatus = vi.fn()
-const mailStatus = vi.fn().mockResolvedValue({ connected: false, notify: false, healthy: false })
+const reminders = vi.fn().mockResolvedValue({ email: 60, popup: null })
+const saveReminders = vi.fn().mockResolvedValue(undefined)
 vi.mock('@/data/store', () => ({ getStore: () => store }))
-const store = { kind: 'supabase', calendarStatus, mailStatus }
+const store = { kind: 'supabase', calendarStatus, reminders, saveReminders }
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -22,19 +23,41 @@ test.each([
   expect(!!screen.queryByRole('button', { name: 'Disconnect Google' })).toBe(shown)
 })
 
-test.each([
-  ['not set up', { connected: false, notify: false, healthy: false }, /never read your mail/, 'Turn on booking emails'],
-  ['on', { connected: true, notify: true, healthy: true, email: 'anita@gmail.com' }, /anita@gmail\.com/, 'Turn off'],
-  ['paused', { connected: true, notify: false, healthy: true }, /never read your mail/, 'Turn on booking emails'],
-  ['stopped by Google', { connected: true, notify: true, healthy: false }, /Google stopped Avasara/, 'Turn on booking emails'],
-  ['before the database change (error)', null, /never read your mail/, 'Turn on booking emails'],
-])('Booking emails when %s', async (_name, mail, text, button) => {
+test('reminders: shown once the calendar is on, saved as soon as they change', async () => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
-  calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true })
-  if (mail) mailStatus.mockResolvedValueOnce(mail); else mailStatus.mockRejectedValueOnce(new Error('function my_mail_status does not exist'))
+  calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })
   render(<CalendarCard />)
-  expect(await screen.findByText(text)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: button })).toBeInTheDocument()
+  const email = await screen.findByLabelText('Email')
+  expect(email).toHaveValue('60')
+  expect(screen.getByLabelText('Phone and computer alert')).toHaveValue('')
+  fireEvent.change(email, { target: { value: '1440' } })
+  expect(saveReminders).toHaveBeenCalledWith({ email: 1440, popup: null })
+  expect(await screen.findByText(/Saved/)).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Phone and computer alert'), { target: { value: '10' } })
+  expect(saveReminders).toHaveBeenLastCalledWith({ email: 1440, popup: 10 })
+})
+
+test('reminders: hidden while the calendar is off, and before the database change', async () => {
+  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
+  calendarStatus.mockResolvedValue({ connected: false, healthy: false, calendar: false, mode: 'avasara' })
+  const { unmount } = render(<CalendarCard />)
+  await screen.findByText('Bookings sheet')
+  expect(screen.queryByLabelText('Email')).toBeNull()
+  unmount()
+  calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })
+  reminders.mockResolvedValueOnce(undefined)
+  render(<CalendarCard />)
+  await screen.findByText(/goes into your "Avasara" calendar/)
+  expect(screen.queryByLabelText('Email')).toBeNull()
+})
+
+test('no booking emails any more: Avasara never asks for Gmail', async () => {
+  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
+  calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })
+  render(<CalendarCard />)
+  await screen.findByText('Bookings sheet')
+  expect(screen.queryByText('Booking emails')).toBeNull()
+  expect(screen.queryByRole('button', { name: /booking emails/i })).toBeNull()
 })
 
 test.each([

@@ -22,8 +22,8 @@ const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,inter
 /** One request for the whole host account (embedded via the foreign keys to profiles). */
 const ACCOUNT_QUERY = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)`
 
-/** Booking emails: set up or not, on (notify) or paused, healthy or needing a new Google window. */
-export interface MailStatus { connected: boolean; notify: boolean; healthy: boolean; email?: string }
+/** The host's own reminders on each new booking, minutes before; null = off. `undefined` from reminders(): not available yet. */
+export interface Reminders { email: number | null; popup: number | null }
 export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string; calendar: boolean; sheetId?: string
   /** Where bookings go: the main calendar, or the Avasara calendar (owner's switch). */
   mode?: 'primary' | 'avasara' }
@@ -302,18 +302,18 @@ export class SupabaseStore implements DataStore {
     await this.run((await this.client()).from('api_keys').delete().eq('id', id))
   }
 
-  // ---------------- Booking emails (cloud only): from the host's own Gmail to the host ----------------
+  // ---------------- Reminders (cloud only): Google's reminders on each new booking, for the host ----------------
 
-  async mailStatus(): Promise<MailStatus> {
-    await this.requireUser()
-    const r = (await this.run((await this.client()).rpc('my_mail_status')) as { connected: boolean; notify: boolean; status: string | null; google_email: string | null }[] | null)?.[0]
-    return { connected: !!r?.connected, notify: !!r?.notify, healthy: r?.status === 'ok', email: r?.google_email ?? undefined }
+  /** Undefined until migration 0014 is run (the columns don't exist yet), so the card can hide the setting. */
+  async reminders(): Promise<Reminders | undefined> {
+    const id = await this.requireUser()
+    const { data, error } = await (await this.client()).from('profiles').select('remind_email_min,remind_popup_min').eq('id', id).maybeSingle()
+    if (error || !data) return undefined
+    return { email: data.remind_email_min ?? null, popup: data.remind_popup_min ?? null }
   }
-  connectMail(code: string): Promise<MailStatus> { return this.mailFn({ action: 'mail-connect', code }) }
-  /** Off only pauses them (the key is kept), so turning them on again needs no Google window. */
-  setMailNotify(on: boolean): Promise<MailStatus> { return this.mailFn({ action: on ? 'mail-on' : 'mail-off' }) }
-  private async mailFn(body: object): Promise<MailStatus> {
-    return { ...(await this.hostFn<{ mail: Omit<MailStatus, 'healthy'> }>('google-calendar', body)).mail, healthy: true }
+  async saveReminders(r: Reminders): Promise<void> {
+    const id = await this.requireUser()
+    await this.run((await this.client()).from('profiles').update({ remind_email_min: r.email, remind_popup_min: r.popup }).eq('id', id))
   }
 
   /** Bring the sheet fully up to date now (also adds anything a past Google hiccup missed). */

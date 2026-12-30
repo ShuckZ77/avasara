@@ -3,7 +3,7 @@
 ## How it works
 
 1. **Sign in** asks Google only who the host is (`openid email profile`). Google's button returns an ID token; Supabase checks it with a one-time nonce (`lib/google-identity.ts`).
-2. **Connect Calendar or the sheet** is separate, when the host turns it on: a popup asks for just that permission (`calendar.freebusy` + `calendar.events.owned`, or `drive.file`) and returns a one-time code.
+2. **Connect Calendar or the sheet** is separate, when the host turns it on: a popup asks for exactly the permissions of the features that will be on, never old ones (`calendar.freebusy` + `calendar.app.created`, and/or `drive.file`, plus `openid email`; `include_granted_scopes: false`), and returns a one-time code. All non-sensitive since Phase 0.3 (30 Dec 2026).
 3. The `google-calendar` function swaps the code for tokens (the client secret stays on the server), checks the permissions, encrypts the refresh token (AES-GCM, key in the `TOKEN_ENCRYPTION_KEY` secret) and saves it in `google_tokens`.
 4. When a function needs Google, it decrypts that token, gets a one-hour access token and reuses it from memory for 45 minutes (`token-cache.ts`).
 5. **Disconnect** cancels the access at Google and deletes the row.

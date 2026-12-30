@@ -19,25 +19,23 @@ interface GoogleOAuth2 {
 }
 declare global { interface Window { google?: { accounts: { id: GoogleId; oauth2: GoogleOAuth2 } } } }
 
-/** The two calendar permissions, narrowest that work: availability only + events on calendars the host owns.
- *  https://developers.google.com/calendar/api/auth (must match the server's CALENDAR_SCOPES) */
-export const CALENDAR_SCOPES = 'openid email https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.events.owned'
-
 /** Google's consent popup for calendar access; resolves with a one-time code for our server (never a token).
  *  https://developers.google.com/identity/oauth2/web/guides/use-code-model */
 /** Every connect also asks for the address (openid email, no review): the card shows which account is connected, and in
  *  Avasara calendar mode the host is added to each booking by that address so the booking also shows on their main calendar. */
 /** Only files Avasara creates in the host's Drive (non-sensitive). */
 export const SHEET_SCOPES = 'openid email https://www.googleapis.com/auth/drive.file'
-/** Avasara calendar mode: busy times + a calendar the app creates (both non-sensitive). Must match the server's APP_CALENDAR_SCOPES. */
+/** The calendar: busy times + a calendar the app creates, called "Avasara" (both non-sensitive, so no Google review and no
+ *  warning screen). Must match the server's APP_CALENDAR_SCOPES. https://developers.google.com/workspace/calendar/api/auth */
 export const APP_CALENDAR_SCOPES = 'openid email https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.app.created'
-/** Booking emails: send as you (to yourself), plus your address. A connection of its own (see requestCalendarCode).
- *  https://developers.google.com/workspace/gmail/api/auth/scopes (must match the server's MAIL_SCOPE) */
-export const MAIL_SCOPES = 'openid email https://www.googleapis.com/auth/gmail.send'
+/** Everything a host with these features on needs, and nothing more (openid email once). */
+export const scopesFor = (features: { calendar: boolean; sheet: boolean }) =>
+  [...new Set(['openid', 'email', ...(features.calendar ? APP_CALENDAR_SCOPES.split(' ') : []), ...(features.sheet ? SHEET_SCOPES.split(' ') : [])])].join(' ')
 
-/** `keepEarlier` false: the key covers only `scope`, not everything granted before. Booking emails use that, so their
- *  key holds only Gmail access. https://developers.google.com/identity/oauth2/web/reference/js-reference (include_granted_scopes) */
-export async function requestCalendarCode(clientId: string, scope: string = CALENDAR_SCOPES, keepEarlier = true): Promise<string> {
+/** `keepEarlier` false (the default): the key covers only `scope`, not everything granted before. Asking with true bundles
+ *  old grants in (for example the earlier events.owned or gmail.send), and Google then shows its unverified-app screen
+ *  (found in the 0.2 test, 30 Dec 2026). https://developers.google.com/identity/oauth2/web/reference/js-reference (include_granted_scopes) */
+export async function requestCalendarCode(clientId: string, scope: string = APP_CALENDAR_SCOPES, keepEarlier = false): Promise<string> {
   await loadGoogleIdentity()
   const oauth2 = window.google?.accounts?.oauth2
   if (!oauth2) throw new Error('Google sign-in unavailable')

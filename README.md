@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | Bookings go into your own Google Calendar and a Google Sheet in your own Drive. Leave any time with all of it. | Share your link where people already talk, and send ready-written reminders in one tap. | MIT licence and no paid plan. It runs on free tiers, and you can host your own copy. |
 
-> **Status (Dec 2026): live.** Hosts sign in with Google and set up a link, and guests book, move and cancel for real. Google Calendar, Meet invites and the bookings sheet all work. Google's review of the calendar and email permissions is under way, so connecting them shows a warning for now. Details: [docs/progress.md](docs/progress.md).
+> **Status (Dec 2026): live.** Hosts sign in with Google and set up a link, and guests book, move and cancel for real. Google Calendar, Meet invites and the bookings sheet all work. Avasara asks Google only for non-sensitive permissions (busy times, a calendar of its own, files it creates), so connecting shows no warning screen. Details: [docs/progress.md](docs/progress.md).
 
 ## Highlights
 
@@ -48,7 +48,9 @@
 
 ### Google, done properly
 - **Your busy times stay hidden:** guests only see that you're free, never what you're busy with.
-- **Real calendar events:** each booking becomes an event with a Meet link, and the invite carries your own message and a change/cancel link.
+- **Real calendar events, in a calendar of their own:** each booking goes into an "Avasara" calendar in your Google account with a Meet link, and also shows on your main calendar. The invite carries your own message and a reschedule/cancel link.
+- **Reminders you choose:** an email and a pop-up before each meeting, from Google.
+- **Narrow permissions:** Avasara sees only when you're busy and can change only its own calendar and files. No Gmail, no contacts.
 - **A bookings sheet in your Drive:** every booking is written there, with retries if Google is slow.
 
 ### For websites and developers

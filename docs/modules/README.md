@@ -12,7 +12,7 @@ One short doc per module. Each has the same four parts so you (or any AI agent) 
 | Booking engine (slots, rules, double-booking) | [booking-engine.md](booking-engine.md) | MVP days 3 to 6 |
 | Analytics (privacy-first events, booking funnel) | [analytics.md](analytics.md) | Now (local); Supabase sink with Day 2 |
 | Sign-in and Google tokens | [auth-and-tokens.md](auth-and-tokens.md) | MVP days 1 to 2 |
-| Google Calendar, Gmail, Drive calls | [google.md](google.md) | MVP + P1, P2 |
+| Google Calendar (the Avasara calendar), Drive/Sheets calls | [google.md](google.md) | Live |
 | Data, tables and RLS | [data.md](data.md) | MVP day 1 onward |
 | Public API and website embed | [api.md](api.md) | Dec 2026 |
 | AI features | [ai.md](ai.md) | P4, P6 |

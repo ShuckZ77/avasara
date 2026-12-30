@@ -12,8 +12,7 @@ import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
-import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, GoogleNotFound, GoogleRevoked, moveEvent, sendMail, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
-import { hostMail, mimeRaw, type HostMailEvent } from './host-mail.ts'
+import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, GoogleNotFound, GoogleRevoked, moveEvent, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import { tokenCache } from './token-cache.ts'
 import type { HostData } from './core/scheduling.ts'
@@ -152,10 +151,17 @@ export function calendars(): Calendars {
     async forHost(hostId) {
       if (!googleCfg || !keyP) return null
       // The host's mode decides where events go: their main calendar, or the Avasara calendar (owner's switch, 0013).
-      const { data: p } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone').eq('id', hostId).maybeSingle()
-      const own = p?.calendar_mode === 'avasara'
-      const g = await googleFor(hostId, own ? APP_CALENDAR_SCOPES : CALENDAR_SCOPES)
+      // Reminder columns come with migration 0014; until it is run, read the profile without them (defaults apply).
+      let { data: p, error: pe } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone,remind_email_min,remind_popup_min').eq('id', hostId).maybeSingle()
+      if (pe) ({ data: p } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone').eq('id', hostId).maybeSingle())
+      // A host moved to the Avasara calendar (0014) who hasn't reconnected yet still holds only the old permission: keep
+      // booking on their main calendar until they do, so guests never lose the busy-time check.
+      let own = p?.calendar_mode === 'avasara'
+      let g = await googleFor(hostId, own ? APP_CALENDAR_SCOPES : CALENDAR_SCOPES)
+      if (!g && own) { g = await googleFor(hostId, CALENDAR_SCOPES); own = false }
       if (!g) return null
+      // The host's reminder choices (My Home); before 0014 the columns don't exist and the defaults apply.
+      const reminders = p && 'remind_email_min' in p ? { email: p.remind_email_min ?? null, popup: p.remind_popup_min ?? null } : undefined
       const at = g.at
       let calId: string | null = own ? p?.avasara_calendar_id ?? null : null
       // Made the first time it is needed, and again if the host deleted it. Kept on the profile, so a reconnect reuses it.
@@ -169,12 +175,12 @@ export function calendars(): Calendars {
       const createOwn = async (e: Parameters<typeof createEvent>[2], fresh: boolean) => {
         const id = await ownCalendar(fresh)
         // The host is a guest on their own booking, so it also shows on their main calendar (Google emails no one who created the event).
-        return { ...(await g.use(() => createEvent(googleCfg, at, { ...e, hostEmail: g.email ?? undefined }, id))), calendarId: id }
+        return { ...(await g.use(() => createEvent(googleCfg, at, { ...e, hostEmail: g.email ?? undefined, reminders }, id))), calendarId: id }
       }
       return {
         busy: (from, to) => g.use(() => busy(googleCfg, at, from, to, calId ? [calId] : [])),
         create: async (e) => {
-          if (!own) return { ...(await g.use(() => createEvent(googleCfg, at, e))), calendarId: null }
+          if (!own) return { ...(await g.use(() => createEvent(googleCfg, at, { ...e, reminders }))), calendarId: null }
           try { return await createOwn(e, false) } catch (err) {
             if (!(err instanceof GoogleNotFound)) throw err
             return createOwn(e, true) // the Avasara calendar was deleted: make a new one and book there
@@ -213,31 +219,10 @@ async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string
     }
   } catch (e) {
     if (e instanceof GoogleRevoked) {
-      // Only the request that flips it to broken sends the email, so the host gets it once.
-      const { data: flipped } = await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId).eq('status', 'ok').select('host_id')
-      if (flipped?.length) later('mail-broken', () => emailHost(hostId, { kind: 'calendar-broken' }))
+      // My Home shows it, the health check alerts the owner, and booking pauses after 48 hours.
+      await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId).eq('status', 'ok')
     }
     throw e
-  }
-}
-
-/** Emails the host from their own Gmail, to themselves, when booking emails are on (table google_mail, own key).
- *  Google refusing the key marks it broken; Home then asks to turn emails on again. */
-async function emailHost(hostId: string, e: HostMailEvent): Promise<void> {
-  if (!googleCfg || !keyP) return
-  const { data } = await sb.from('google_mail').select('enc_refresh,google_email,notify,status').eq('host_id', hostId).maybeSingle()
-  if (!data || !data.notify || data.status !== 'ok') return
-  const grant = String(data.enc_refresh)
-  const m = hostMail(e, SITE_URL)
-  try {
-    const at = await tokens.get(grant, async () => accessToken(googleCfg, await decrypt(await keyP, grant)))
-    await sendMail(googleCfg, at, mimeRaw(String(data.google_email), m.subject, m.text))
-  } catch (err) {
-    if (err instanceof GoogleRevoked) {
-      tokens.drop(grant)
-      await sb.from('google_mail').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId)
-    }
-    throw err
   }
 }
 
@@ -272,8 +257,6 @@ export function sheets(): Sheets {
         setNote: async (id, note) => write('sheet-note', async (s) => { await s.setNote?.(id, note) }),
       }
     },
-    // After the answer, like the sheet; up to 3 tries (a revoked key stops at once).
-    notify: async (hostId, kind, b) => later('mail', () => emailHost(hostId, { kind, b })),
   }
 }
 
@@ -321,18 +304,6 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
       if (error) throw error
     },
     decrypt: (value) => decrypt(key, value),
-    async loadMail(hostId) {
-      const { data } = await sb.from('google_mail').select('enc_refresh,google_email').eq('host_id', hostId).maybeSingle()
-      return data ? { enc: String(data.enc_refresh), email: String(data.google_email) } : null
-    },
-    async saveMail(row) {
-      const { error } = await sb.from('google_mail').upsert({ ...row, notify: true, status: 'ok', updated_at: new Date().toISOString() }, { onConflict: 'host_id' })
-      if (error) throw error
-    },
-    async setMailNotify(hostId, on) {
-      const { error } = await sb.from('google_mail').update({ notify: on, updated_at: new Date().toISOString() }).eq('host_id', hostId)
-      if (error) throw error
-    },
     async calendarSetup(hostId) {
       const { data, error } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone').eq('id', hostId).maybeSingle()
       if (error) throw error
@@ -340,10 +311,6 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
     },
     async saveAvasaraCalendarId(hostId, calendarId) {
       const { error } = await sb.from('profiles').update({ avasara_calendar_id: calendarId }).eq('id', hostId)
-      if (error) throw error
-    },
-    async deleteMail(hostId) {
-      const { error } = await sb.from('google_mail').delete().eq('host_id', hostId)
       if (error) throw error
     },
     async getSheetId(hostId) {
