@@ -44,7 +44,7 @@ export async function hostActions(input: unknown, authHeader: string | null, dep
   if (b.google_event_id) {
     try {
       const cal = await deps.calendars.forHost(hostId)
-      if (cal) await cal.cancel(b.google_event_id)
+      if (cal) await cal.cancel(b.google_event_id, b.google_calendar_id)
     } catch (e) {
       deps.log({ calendar: 'cancel', failed: e instanceof Error ? e.name : 'error' }) // the booking is cancelled either way
     }

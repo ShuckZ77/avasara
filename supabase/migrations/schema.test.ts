@@ -460,6 +460,9 @@ describe.each([
     await db.query(`insert into public.google_tokens (host_id, enc_refresh, scopes, google_email) values ($1, 'ENC', $2, 'a@gmail.com')`,
       [A, 'https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.app.created'])
     expect((await as<Record<string, unknown>>('authenticated', A, `select * from public.my_google_status()`)).rows[0]).toMatchObject({ connected: true, calendar: true, calendar_mode: 'avasara' })
+    // Connected the old way (events.owned) while in Avasara mode: calendar counts as off, so Home asks to reconnect.
+    await db.query(`update public.google_tokens set scopes = $2 where host_id = $1`, [A, 'https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.events.owned'])
+    expect((await as<Record<string, unknown>>('authenticated', A, `select * from public.my_google_status()`)).rows[0]).toMatchObject({ connected: true, calendar: false })
     // The calendar's id: set by the server (it survives a disconnect), never by the host.
     const set = await as('service_role', null, `update public.profiles set avasara_calendar_id = 'abc123def456@group.calendar.google.com' where id = $1`, [A])
     expect(set.affectedRows).toBe(1)

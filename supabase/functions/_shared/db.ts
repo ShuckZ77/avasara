@@ -12,7 +12,7 @@ import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
-import { accessToken, appendSheetRows, busy, CALENDAR_SCOPES, cancelEvent, createEvent, GoogleRevoked, moveEvent, sendMail, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
+import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, GoogleNotFound, GoogleRevoked, moveEvent, sendMail, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
 import { hostMail, mimeRaw, type HostMailEvent } from './host-mail.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import { tokenCache } from './token-cache.ts'
@@ -41,7 +41,7 @@ export const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://bookavasara.pages.
 
 const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,interval_min,buffer_before_min,buffer_after_min,min_notice_min,window_days,daily_cap,active,created_at'
 const HOST = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min),bookings(id,start_utc,end_utc,status)`
-const BOOKING = 'id,host_id,event_type_id,guest_name,guest_email,guest_phone,notes,start_utc,end_utc,status,source,manage_token_hash,google_event_id,meet_url,created_at'
+const BOOKING = 'id,host_id,event_type_id,guest_name,guest_email,guest_phone,notes,start_utc,end_utc,status,source,manage_token_hash,google_event_id,google_calendar_id,meet_url,created_at'
 
 // deno-lint-ignore no-explicit-any
 function toHostData(r: any): HostData {
@@ -151,14 +151,37 @@ export function calendars(): Calendars {
   return {
     async forHost(hostId) {
       if (!googleCfg || !keyP) return null
-      const g = await googleFor(hostId, CALENDAR_SCOPES)
+      // The host's mode decides where events go: their main calendar, or the Avasara calendar (owner's switch, 0013).
+      const { data: p } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone').eq('id', hostId).maybeSingle()
+      const own = p?.calendar_mode === 'avasara'
+      const g = await googleFor(hostId, own ? APP_CALENDAR_SCOPES : CALENDAR_SCOPES)
       if (!g) return null
       const at = g.at
+      let calId: string | null = own ? p?.avasara_calendar_id ?? null : null
+      // Made the first time it is needed, and again if the host deleted it. Kept on the profile, so a reconnect reuses it.
+      const ownCalendar = async (fresh: boolean) => {
+        if (calId && !fresh) return calId
+        calId = await g.use(() => createCalendar(googleCfg, at, p?.time_zone ?? 'UTC'))
+        const { error } = await sb.from('profiles').update({ avasara_calendar_id: calId }).eq('id', hostId)
+        if (error) throw error
+        return calId
+      }
+      const createOwn = async (e: Parameters<typeof createEvent>[2], fresh: boolean) => {
+        const id = await ownCalendar(fresh)
+        // The host is a guest on their own booking, so Google sends them the invitation: their booking alert.
+        return { ...(await g.use(() => createEvent(googleCfg, at, { ...e, hostEmail: g.email ?? undefined }, id))), calendarId: id }
+      }
       return {
-        busy: (from, to) => g.use(() => busy(googleCfg, at, from, to)),
-        create: (e) => g.use(() => createEvent(googleCfg, at, e)),
-        move: (id, start, end) => g.use(() => moveEvent(googleCfg, at, id, start, end)),
-        cancel: (id) => g.use(() => cancelEvent(googleCfg, at, id)),
+        busy: (from, to) => g.use(() => busy(googleCfg, at, from, to, calId ? [calId] : [])),
+        create: async (e) => {
+          if (!own) return { ...(await g.use(() => createEvent(googleCfg, at, e))), calendarId: null }
+          try { return await createOwn(e, false) } catch (err) {
+            if (!(err instanceof GoogleNotFound)) throw err
+            return createOwn(e, true) // the Avasara calendar was deleted: make a new one and book there
+          }
+        },
+        move: (id, start, end, calendarId) => g.use(() => moveEvent(googleCfg, at, id, start, end, calendarId ?? 'primary')),
+        cancel: (id, calendarId) => g.use(() => cancelEvent(googleCfg, at, id, calendarId ?? 'primary')),
       }
     },
     // updated_at is set when the connection is marked broken (googleFor below); a reconnect makes it 'ok' again.
@@ -174,15 +197,16 @@ const tokens = tokenCache()
 
 /** A short-lived access token for a host whose Google connection is healthy and includes `scopes`.
  *  A removed grant marks the connection 'broken' (Home asks to reconnect). */
-async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string; sheetId: string | null; use: <T>(call: () => Promise<T>) => Promise<T> } | null> {
+async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string; sheetId: string | null; email: string | null; use: <T>(call: () => Promise<T>) => Promise<T> } | null> {
   if (!googleCfg || !keyP) return null
-  const { data } = await sb.from('google_tokens').select('enc_refresh,status,scopes,sheet_id').eq('host_id', hostId).maybeSingle()
+  const { data } = await sb.from('google_tokens').select('enc_refresh,status,scopes,sheet_id,google_email').eq('host_id', hostId).maybeSingle()
   if (!data || data.status !== 'ok' || !scopes.every((s) => String(data.scopes).includes(s))) return null
   try {
     const grant = String(data.enc_refresh)
     return {
       at: await tokens.get(grant, async () => accessToken(googleCfg, await decrypt(await keyP, grant))),
       sheetId: data.sheet_id,
+      email: data.google_email ?? null,
       // Google refused the remembered token (access removed): forget it, so the next request asks again and, if the
       // grant is gone, marks the connection broken.
       use: async (call) => { try { return await call() } catch (e) { if (e instanceof GoogleRevoked) tokens.drop(grant); throw e } },

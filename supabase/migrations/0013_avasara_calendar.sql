@@ -17,17 +17,18 @@ grant update (avasara_calendar_id) on public.profiles to service_role;
 alter table public.bookings add column google_calendar_id text check (google_calendar_id ~ '^[A-Za-z0-9._@-]{5,200}$');
 grant update (google_calendar_id) on public.bookings to service_role;
 
--- What a host may know about their Google connection (never the token). Changes: "calendar" is on with either way of
--- writing events, and the mode is shown, so the app asks Google for the right permission.
+-- What a host may know about their Google connection (never the token). Changes: "calendar" is on only with the permission
+-- the host's mode needs (main calendar: events.owned; Avasara calendar: app.created), so Home asks to reconnect when the
+-- mode changes; and the mode is shown, so the app asks Google for the right permission.
 drop function public.my_google_status();
 create function public.my_google_status()
 returns table (connected boolean, status text, google_email text, calendar boolean, sheet_id text, calendar_mode text)
 language sql stable security definer set search_path = '' as $$
   select true, t.status, t.google_email,
-         t.scopes like '%calendar.freebusy%' and (t.scopes like '%calendar.events.owned%' or t.scopes like '%calendar.app.created%'),
+         t.scopes like '%calendar.freebusy%' and t.scopes like (case p.calendar_mode when 'avasara' then '%calendar.app.created%' else '%calendar.events.owned%' end),
          t.sheet_id,
-         (select p.calendar_mode from public.profiles p where p.id = auth.uid())
-  from public.google_tokens t where t.host_id = auth.uid()
+         p.calendar_mode
+  from public.google_tokens t join public.profiles p on p.id = t.host_id where t.host_id = auth.uid()
   union all
   select false, null, null, false, null, (select p.calendar_mode from public.profiles p where p.id = auth.uid())
   where not exists (select 1 from public.google_tokens t where t.host_id = auth.uid())

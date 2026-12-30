@@ -5,6 +5,10 @@ import type { TimeRange } from './core/types.ts'
 import { FIXED_COLS, NOTE_COL, SHEET_HEADER, STATUS_COL, UPDATED_COL } from './sheet-row.ts'
 
 export const CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.freebusy', 'https://www.googleapis.com/auth/calendar.events.owned']
+/** The "Avasara calendar": busy times as above, plus a calendar the app creates and manages ("Make secondary Google
+ *  calendars, and see, create, change, and delete events on them"). Both non-sensitive, so no Google review.
+ *  https://developers.google.com/workspace/calendar/api/auth */
+export const APP_CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.freebusy', 'https://www.googleapis.com/auth/calendar.app.created']
 
 /** Booking emails: a SEPARATE grant with only "send email as you", plus who you are (to send to yourself).
  *  Sensitive scope, not restricted: https://developers.google.com/workspace/gmail/api/auth/scopes */
@@ -52,45 +56,68 @@ export async function revoke(g: GoogleDeps, token: string): Promise<void> {
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' })
 
-/** Busy blocks on the host's primary calendar (no titles or details). https://developers.google.com/calendar/api/v3/reference/freebusy/query */
-export async function busy(g: GoogleDeps, token: string, from: Date, to: Date): Promise<TimeRange[]> {
+/** Busy blocks on the host's primary calendar, plus any `extra` calendars such as the Avasara one (no titles or details).
+ *  An extra calendar that errors (deleted, say) is skipped; the primary one must answer.
+ *  https://developers.google.com/calendar/api/v3/reference/freebusy/query */
+export async function busy(g: GoogleDeps, token: string, from: Date, to: Date, extra: string[] = []): Promise<TimeRange[]> {
+  const ids = ['primary', ...extra]
   const r = await json(await g.fetch('https://www.googleapis.com/calendar/v3/freeBusy', {
-    method: 'POST', headers: auth(token), body: JSON.stringify({ timeMin: from.toISOString(), timeMax: to.toISOString(), items: [{ id: 'primary' }] }),
+    method: 'POST', headers: auth(token), body: JSON.stringify({ timeMin: from.toISOString(), timeMax: to.toISOString(), items: ids.map((id) => ({ id })) }),
   }))
-  const cal = r?.calendars?.primary
-  if (cal?.errors?.length) throw new GoogleError(`freeBusy: ${cal.errors[0]?.reason ?? 'error'}`, 502)
-  return (cal?.busy ?? []).map((b: { start: string; end: string }) => ({ start: new Date(b.start), end: new Date(b.end) }))
+  const primary = r?.calendars?.primary
+  if (primary?.errors?.length) throw new GoogleError(`freeBusy: ${primary.errors[0]?.reason ?? 'error'}`, 502)
+  return ids.flatMap((id) => {
+    const c = r?.calendars?.[id]
+    return c && !c.errors?.length ? (c.busy ?? []).map((b: { start: string; end: string }) => ({ start: new Date(b.start), end: new Date(b.end) })) : []
+  })
 }
 
-export interface NewEvent { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; /** false: phone call or in person, so no Meet link. */ meet: boolean; /** The host's own meeting link. */ location?: string }
+/** The calendar a host's bookings go into, made once in their own Google account.
+ *  https://developers.google.com/workspace/calendar/api/v3/reference/calendars/insert */
+export async function createCalendar(g: GoogleDeps, token: string, timeZone: string): Promise<string> {
+  const r = await json(await g.fetch('https://www.googleapis.com/calendar/v3/calendars', {
+    method: 'POST', headers: auth(token),
+    body: JSON.stringify({ summary: 'Avasara', description: 'Bookings made through your Avasara link. Created by Avasara; you can rename it or change its colour.', timeZone }),
+  }))
+  return String(r.id)
+}
+
+/** Google answered "not found" (for example the host deleted the Avasara calendar). */
+export class GoogleNotFound extends Error {}
+const cal = (calendarId: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`
+
+export interface NewEvent { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; /** false: phone call or in person, so no Meet link. */ meet: boolean; /** The host's own meeting link. */ location?: string
+  /** On the Avasara calendar the host is added as a guest, so Google sends them the invitation too (their booking alert). */
+  hostEmail?: string }
 
 /** Event with a Google Meet link (unless `meet` is false); Google emails the guest the invite (sendUpdates=all).
  *  https://developers.google.com/calendar/api/v3/reference/events/insert  ·  https://developers.google.com/calendar/api/guides/create-events */
-export async function createEvent(g: GoogleDeps, token: string, e: NewEvent): Promise<{ id: string; meetUrl: string | null }> {
-  const url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all'
-  const r = await json(await g.fetch(url, {
+export async function createEvent(g: GoogleDeps, token: string, e: NewEvent, calendarId = 'primary'): Promise<{ id: string; meetUrl: string | null }> {
+  const res = await g.fetch(`${cal(calendarId)}?conferenceDataVersion=1&sendUpdates=all`, {
     method: 'POST', headers: auth(token), body: JSON.stringify({
       summary: e.summary, description: e.description, ...(e.location ? { location: e.location } : {}),
       start: { dateTime: e.start.toISOString() }, end: { dateTime: e.end.toISOString() },
-      attendees: [{ email: e.guestEmail, displayName: e.guestName }],
+      attendees: [{ email: e.guestEmail, displayName: e.guestName }, ...(e.hostEmail && e.hostEmail.toLowerCase() !== e.guestEmail.toLowerCase() ? [{ email: e.hostEmail }] : [])],
       ...(e.meet ? { conferenceData: { createRequest: { requestId: e.requestId, conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}),
       reminders: { useDefault: true },
     }),
-  }))
+  })
+  if (res.status === 404) throw new GoogleNotFound('calendar') // the calendar is gone: the caller makes a new one
+  const r = await json(res)
   return { id: String(r.id), meetUrl: e.meet ? meetUrlOf(r) : null }
 }
 
 /** Move an event; Google tells the guest. https://developers.google.com/calendar/api/v3/reference/events/patch */
-export async function moveEvent(g: GoogleDeps, token: string, eventId: string, start: Date, end: Date): Promise<void> {
-  await json(await g.fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+export async function moveEvent(g: GoogleDeps, token: string, eventId: string, start: Date, end: Date, calendarId = 'primary'): Promise<void> {
+  await json(await g.fetch(`${cal(calendarId)}/${encodeURIComponent(eventId)}?sendUpdates=all`, {
     method: 'PATCH', headers: auth(token), body: JSON.stringify({ start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } }),
   }))
 }
 
 /** Cancel an event; Google tells the guest. Already gone (404/410) counts as done.
  *  https://developers.google.com/calendar/api/v3/reference/events/delete */
-export async function cancelEvent(g: GoogleDeps, token: string, eventId: string): Promise<void> {
-  const res = await g.fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, { method: 'DELETE', headers: auth(token) })
+export async function cancelEvent(g: GoogleDeps, token: string, eventId: string, calendarId = 'primary'): Promise<void> {
+  const res = await g.fetch(`${cal(calendarId)}/${encodeURIComponent(eventId)}?sendUpdates=all`, { method: 'DELETE', headers: auth(token) })
   if (res.ok || res.status === 404 || res.status === 410) return
   await json(res)
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accessToken, busy, cancelEvent, createEvent, exchangeCode, GoogleRevoked, moveEvent } from './google.ts'
+import { accessToken, busy, cancelEvent, createCalendar, createEvent, exchangeCode, GoogleNotFound, GoogleRevoked, moveEvent } from './google.ts'
 
 function fakeGoogle(reply: (url: URL, init: RequestInit) => { status?: number; body?: unknown }) {
   const calls: { url: URL; method: string; body: string; headers: Headers }[] = []
@@ -50,5 +50,33 @@ describe('Google client', () => {
     const e = await createEvent(g, 'at', { requestId: 'b2', summary: 'Call', description: '', start: new Date('2027-01-04T05:00:00Z'), end: new Date('2027-01-04T05:30:00Z'), guestEmail: 'r@x.io', guestName: 'Rahul', meet: false })
     expect(e).toEqual({ id: 'evt2', meetUrl: null })
     expect(JSON.parse(calls[0].body)).not.toHaveProperty('conferenceData')
+  })
+
+  it('Avasara calendar: made once, busy from both calendars, events on it with the host invited, and a deleted calendar is noticed', async () => {
+    const CAL = 'abc123@group.calendar.google.com'
+    const { g, calls } = fakeGoogle((url, init) => {
+      if (url.pathname === '/calendar/v3/calendars' && init.method === 'POST') return { body: { id: CAL } }
+      if (url.pathname.endsWith('/freeBusy')) return { body: { calendars: { primary: { busy: [{ start: '2027-01-04T05:00:00Z', end: '2027-01-04T06:00:00Z' }] }, [CAL]: { busy: [{ start: '2027-01-04T08:00:00Z', end: '2027-01-04T08:30:00Z' }] } } } }
+      if (url.pathname.includes('gone%40group')) return { status: 404, body: { error: { message: 'Not Found' } } }
+      return init.method === 'DELETE' ? { status: 204 } : { body: { id: 'evt9' } }
+    })
+    expect(await createCalendar(g, 'at', 'Asia/Kolkata')).toBe(CAL)
+    expect(JSON.parse(calls[0].body)).toMatchObject({ summary: 'Avasara', timeZone: 'Asia/Kolkata' })
+    const b = await busy(g, 'at', new Date('2027-01-04T00:00:00Z'), new Date('2027-01-05T00:00:00Z'), [CAL])
+    expect(b).toHaveLength(2)
+    expect(JSON.parse(calls[1].body).items).toEqual([{ id: 'primary' }, { id: CAL }])
+    const e = await createEvent(g, 'at', { requestId: 'b2', summary: 'Intro', description: 'd', start: new Date('2027-01-04T05:00:00Z'), end: new Date('2027-01-04T05:30:00Z'), guestEmail: 'r@x.io', guestName: 'Rahul', meet: false, hostEmail: 'host@gmail.com' }, CAL)
+    expect(e.id).toBe('evt9')
+    expect(calls[2].url.pathname).toBe(`/calendar/v3/calendars/${encodeURIComponent(CAL)}/events`)
+    expect(JSON.parse(calls[2].body).attendees).toEqual([{ email: 'r@x.io', displayName: 'Rahul' }, { email: 'host@gmail.com' }])
+    await moveEvent(g, 'at', 'evt9', new Date('2027-01-04T06:00:00Z'), new Date('2027-01-04T06:30:00Z'), CAL)
+    await cancelEvent(g, 'at', 'evt9', CAL)
+    expect(calls.slice(3).map((c) => [c.method, c.url.pathname])).toEqual([['PATCH', `/calendar/v3/calendars/${encodeURIComponent(CAL)}/events/evt9`], ['DELETE', `/calendar/v3/calendars/${encodeURIComponent(CAL)}/events/evt9`]])
+    await expect(createEvent(g, 'at', { requestId: 'b3', summary: 'x', description: '', start: new Date(), end: new Date(), guestEmail: 'r@x.io', guestName: 'R', meet: false }, 'gone@group.calendar.google.com')).rejects.toBeInstanceOf(GoogleNotFound)
+  })
+  it('the host is not added twice when they book themselves', async () => {
+    const { g, calls } = fakeGoogle(() => ({ body: { id: 'e1' } }))
+    await createEvent(g, 'at', { requestId: 'b4', summary: 'x', description: '', start: new Date(), end: new Date(), guestEmail: 'Host@gmail.com', guestName: 'H', meet: false, hostEmail: 'host@gmail.com' }, 'c1234@group.calendar.google.com')
+    expect(JSON.parse(calls[0].body).attendees).toHaveLength(1)
   })
 })

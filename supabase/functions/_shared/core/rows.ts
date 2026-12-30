@@ -17,6 +17,8 @@ export interface OverrideRow { id?: number; host_id: string; day: string; start_
 export interface BookingRow {
   id: string; host_id: string; event_type_id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null
   start_utc: string; end_utc: string; status: BookingStatus | 'failed'; source: string | null; google_event_id: string | null
+  /** Which calendar the event is in; null = the host's main calendar. Cloud only. */
+  google_calendar_id?: string | null
   manage_token_hash: string; created_at: string
   /** The host's private note, local mode only. In the cloud it lives in booking_notes. */
   host_note?: string | null

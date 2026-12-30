@@ -18,9 +18,11 @@ export type BookingRecord = BookingRow & { meet_url: string | null }
 /** The host's Google Calendar, when connected and healthy (see calendar-access in db.ts). */
 export interface HostCalendar {
   busy(from: Date, to: Date): Promise<TimeRange[]>
-  create(e: { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; meet: boolean; location?: string }): Promise<{ id: string; meetUrl: string | null }>
-  move(eventId: string, start: Date, end: Date): Promise<void>
-  cancel(eventId: string): Promise<void>
+  /** `calendarId`: where the event went (the Avasara calendar), or null for the host's main calendar. */
+  create(e: { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; meet: boolean; location?: string }): Promise<{ id: string; meetUrl: string | null; calendarId?: string | null }>
+  /** `calendarId`: the calendar the event is in, as stored with the booking (null = main calendar). */
+  move(eventId: string, start: Date, end: Date, calendarId?: string | null): Promise<void>
+  cancel(eventId: string, calendarId?: string | null): Promise<void>
 }
 /** Null when the host hasn't connected Google (or must reconnect): booking then works without the calendar. */
 export interface Calendars {
@@ -68,7 +70,7 @@ export interface Db {
   meetingDetails?(eventTypeId: string): Promise<MeetingDetails | null>
   /** Throws { code: '23P01' } when the time overlaps (the database's double-booking guard). */
   insertBooking(row: Omit<BookingRecord, 'created_at' | 'google_event_id' | 'meet_url'>): Promise<void>
-  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url'>>): Promise<void>
+  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url' | 'google_calendar_id'>>): Promise<void>
 }
 
 export interface MeetingDetails { join_link: string | null; invite_note: string | null }
@@ -272,7 +274,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
     if (created) {
       meetUrl = created.meetUrl
       invited = true
-      await soft('save-event', log, () => db.updateBooking(id, { google_event_id: created.id, meet_url: created.meetUrl }), undefined)
+      await soft('save-event', log, () => db.updateBooking(id, { google_event_id: created.id, meet_url: created.meetUrl, ...(created.calendarId ? { google_calendar_id: created.calendarId } : {}) }), undefined)
     }
   }
   // The host's sheet mirror (if on): one row per booking. And the email to the host (if on).
@@ -316,7 +318,7 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
   if (action === 'cancel' && row.status !== 'cancelled') {
     await db.updateBooking(id, { status: 'cancelled' })
     row = { ...row, status: 'cancelled' }
-    if (cal && eventId) await soft('cancel', log, () => cal.cancel(eventId), undefined)
+    if (cal && eventId) await soft('cancel', log, () => cal.cancel(eventId, row.google_calendar_id), undefined)
   } else if (action === 'reschedule') {
     if (row.status === 'cancelled' || row.status === 'failed') fail('AVA-3007')
     if (await isPaused(calendars, host.profile.id, now, log)) fail('AVA-3009') // cancelling still works
@@ -336,7 +338,7 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
       throw e
     }
     row = { ...row, start_utc: start.toISOString(), end_utc: check.end.toISOString() }
-    if (cal && eventId) await soft('move', log, () => cal.move(eventId, start, check.end), undefined)
+    if (cal && eventId) await soft('move', log, () => cal.move(eventId, start, check.end, row.google_calendar_id), undefined)
   }
 
   const own = erow.meeting === ONLINE_LINK ? await soft('details', log, async () => (await db.meetingDetails?.(erow.id)) ?? null, null) : null
