@@ -33,3 +33,4 @@ Running a file twice gives an error such as "already exists". That is harmless: 
 | `0010_api_keys` | A table for API keys. It stores only a fingerprint of each key, so even we can't read them. Also teaches the database to make a key and to recognise one | 15 Dec 2026 |
 | `0011_booking_notes` | A private table for your own notes on bookings. Guests can't see it, and a note disappears with its booking | 15 Dec 2026 |
 | `0012_booking_emails` | A locked table for a second, separate Google key that can only send email, so Avasara can email you about bookings from your own Gmail. Also lets you see whether those emails are on | 21 Dec 2026 |
+| `0013_avasara_calendar` | Lets bookings go into an "Avasara" calendar in the host's own Google account instead of the main one (so Google needs no review). Adds a per-host switch that only the owner can turn on while testing, the calendar's ID, and which calendar each booking's event is in | not yet |

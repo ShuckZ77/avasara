@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql', '0013_avasara_calendar.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -447,5 +447,26 @@ describe.each([
     await expect(as('anon', null, `select * from public.my_google_status()`)).rejects.toThrow(/permission denied/)
     await expect(db.query(`update public.google_tokens set sheet_id = 'bad id!' where host_id = $1`, [A])).rejects.toThrow(/check/)
     await db.query(`delete from public.google_tokens`)
+  })
+
+  it('Avasara calendar: per-host mode (owner sets it, host cannot), its calendar id, and which calendar each event is in', async () => {
+    // Default: the main calendar, as before; the status shows the mode even before Google is connected.
+    expect((await as<Record<string, unknown>>('authenticated', A, `select * from public.my_google_status()`)).rows[0]).toMatchObject({ connected: false, calendar_mode: 'primary' })
+    // A host can't switch themselves (column not in their update grant); the owner can, in the SQL editor.
+    await expect(as('authenticated', A, `update public.profiles set calendar_mode = 'avasara' where id = '${A}'`)).rejects.toThrow(/permission denied/)
+    await db.query(`update public.profiles set calendar_mode = 'avasara' where id = $1`, [A])
+    await expect(db.query(`update public.profiles set calendar_mode = 'other' where id = $1`, [A])).rejects.toThrow(/check/)
+    // Connected with the non-sensitive permission: calendar counts as on.
+    await db.query(`insert into public.google_tokens (host_id, enc_refresh, scopes, google_email, calendar_id) values ($1, 'ENC', $2, 'a@gmail.com', $3)`,
+      [A, 'https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.app.created', 'abc123def456@group.calendar.google.com'])
+    expect((await as<Record<string, unknown>>('authenticated', A, `select * from public.my_google_status()`)).rows[0]).toMatchObject({ connected: true, calendar: true, calendar_mode: 'avasara' })
+    await expect(as('authenticated', A, `select calendar_id from public.google_tokens`)).rejects.toThrow(/permission denied/)
+    await expect(db.query(`update public.google_tokens set calendar_id = 'bad id!' where host_id = $1`, [A])).rejects.toThrow(/check/)
+    // The server records which calendar a booking's event is in; nobody else can.
+    const r = await as('service_role', null, `update public.bookings set google_calendar_id = 'abc123def456@group.calendar.google.com' where host_id = $1`, [A])
+    expect(r.affectedRows).toBeGreaterThan(0)
+    await expect(as('authenticated', A, `update public.bookings set google_calendar_id = 'x1234@group.calendar.google.com' where host_id = '${A}'`)).rejects.toThrow(/permission denied/)
+    await db.query(`delete from public.google_tokens`)
+    await db.query(`update public.profiles set calendar_mode = 'primary' where id = $1`, [A])
   })
 })
