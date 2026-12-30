@@ -99,7 +99,10 @@ export async function createEvent(g: GoogleDeps, token: string, e: NewEvent, cal
       start: { dateTime: e.start.toISOString() }, end: { dateTime: e.end.toISOString() },
       attendees: [{ email: e.guestEmail, displayName: e.guestName }, ...(e.hostEmail && e.hostEmail.toLowerCase() !== e.guestEmail.toLowerCase() ? [{ email: e.hostEmail }] : [])],
       ...(e.meet ? { conferenceData: { createRequest: { requestId: e.requestId, conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}),
-      reminders: { useDefault: true },
+      // Google never emails the person who made the event, so Avasara asks Google for a reminder email to the host an hour
+      // before. On the main calendar also a phone pop-up; on the Avasara calendar the host's invitation copy on the main
+      // calendar already brings their usual pop-up, so one is enough. https://developers.google.com/calendar/api/v3/reference/events#reminders
+      reminders: { useDefault: false, overrides: calendarId === 'primary' ? [{ method: 'email', minutes: 60 }, { method: 'popup', minutes: 10 }] : [{ method: 'email', minutes: 60 }] },
     }),
   })
   if (res.status === 404) throw new GoogleNotFound('calendar') // the calendar is gone: the caller makes a new one

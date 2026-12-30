@@ -210,6 +210,7 @@ export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
 const firstName = (name: string) => name.trim().split(/\s+/)[0]
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** Calendar invite title, read by both people: "Intro call: Anita Rao and Rahul Verma" (owner's choice, 30 Dec 2026). */
 export const inviteTitle = (meeting: string, host: string, guest: string) => `${meeting}: ${host.trim()} and ${guest.trim()}`
 
@@ -265,16 +266,18 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
     const created = await soft('create', log, () => cal.create({
       requestId: id, summary: inviteTitle(ctx.eventType.title, ctx.profile.name, name), start, end: check.end, guestEmail: email, guestName: name, meet: wantsMeet(ctx.eventType.meeting),
       ...(joinUrl ? { location: joinUrl } : {}),
+      // HTML, which Google Calendar shows in the event and its emails (https://developers.google.com/calendar/api/v3/reference/events#description).
+      // Every word a person typed is escaped; only our own links are links.
       description: [
-        details?.invite_note ? fillNote(details.invite_note, { guest: name, host: ctx.profile.name, meeting: ctx.eventType.title }) : '',
-        joinUrl ? `Join: ${joinUrl}` : '',
-        byPhone ? `${ctx.profile.name} will call ${name} ${ctx.eventType.meeting === WHATSAPP_CALL ? 'on WhatsApp, ' : 'on '}${phone}.` : '',
-        // The guest's private link (token after the '#'), so the invite email itself lets them move or cancel. First,
+        details?.invite_note ? esc(fillNote(details.invite_note, { guest: name, host: ctx.profile.name, meeting: ctx.eventType.title })).replace(/\n/g, '<br>') : '',
+        joinUrl ? `Join: <a href="${esc(joinUrl)}">${esc(joinUrl)}</a>` : '',
+        byPhone ? esc(`${ctx.profile.name} will call ${name} ${ctx.eventType.meeting === WHATSAPP_CALL ? 'on WhatsApp, ' : 'on '}${phone}.`) : '',
+        // The guest's private link (token after the '#'), so the invite email itself lets them reschedule or cancel. First,
         // because it is what a guest looks for in the invite; then the guest's details under their own labels.
-        clock.site ? `Need to change it? Move or cancel here, no sign-in:\n${clock.site}/b/${id}#${token}` : '',
-        [notes ? `${firstName(name)}'s notes: ${notes}` : '', phone && !byPhone ? `${firstName(name)}'s phone: ${phone}` : ''].filter(Boolean).join('\n'),
+        clock.site ? `Need to change it? <a href="${esc(`${clock.site}/b/${id}#${token}`)}">Reschedule or cancel</a>` : '',
+        [notes ? esc(`${firstName(name)}'s notes: ${notes}`).replace(/\n/g, '<br>') : '', phone && !byPhone ? esc(`${firstName(name)}'s phone: ${phone}`) : ''].filter(Boolean).join('<br>'),
         'Booked with Avasara, a free booking link.',
-      ].filter(Boolean).join('\n\n'),
+      ].filter(Boolean).join('<br><br>'),
     }), null)
     if (created) {
       meetUrl = created.meetUrl

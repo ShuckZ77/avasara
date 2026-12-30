@@ -119,7 +119,7 @@ function InvitePreview({ v, hostName }: { v: EventTypeInput; hostName: string })
       <p className="mt-1.5 font-semibold break-words">{meeting}: {hostName} and Rahul Verma</p>
       {note && <p className="mt-1.5 break-words whitespace-pre-line">{note}</p>}
       {v.meeting === ONLINE_LINK && v.joinLink && <p className="mt-1.5 break-all">Join: {v.joinLink}</p>}
-      <p className="mt-1.5">Need to change it? Move or cancel here, no sign-in: <span className="text-accent-ink underline">private link</span></p>
+      <p className="mt-1.5">Need to change it? <span className="text-accent-ink underline">Reschedule or cancel</span></p>
       <p className="mt-1.5">Rahul's notes and phone, if given.</p>
       <p className="mt-1.5 text-muted-foreground">Google adds the date, {v.meeting === GOOGLE_MEET ? 'the Meet link, ' : ''}and Yes, No and Maybe buttons.</p>
     </div>

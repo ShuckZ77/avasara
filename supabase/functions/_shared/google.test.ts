@@ -40,6 +40,8 @@ describe('Google client', () => {
     expect(calls[0].url.searchParams.get('conferenceDataVersion')).toBe('1')
     expect(calls[0].url.searchParams.get('sendUpdates')).toBe('all')
     expect(JSON.parse(calls[0].body)).toMatchObject({ attendees: [{ email: 'r@x.io' }], conferenceData: { createRequest: { requestId: 'b1', conferenceSolutionKey: { type: 'hangoutsMeet' } } } })
+    // Google emails no one who made the event: a reminder email an hour before is the host's alert, plus a phone pop-up.
+    expect(JSON.parse(calls[0].body).reminders).toEqual({ useDefault: false, overrides: [{ method: 'email', minutes: 60 }, { method: 'popup', minutes: 10 }] })
     await moveEvent(g, 'at', 'evt1', new Date('2027-01-04T06:00:00Z'), new Date('2027-01-04T06:30:00Z'))
     expect(calls[1]).toMatchObject({ method: 'PATCH' })
     await cancelEvent(g, 'at', 'evt1') // already gone (410) counts as done
@@ -69,6 +71,8 @@ describe('Google client', () => {
     expect(e.id).toBe('evt9')
     expect(calls[2].url.pathname).toBe(`/calendar/v3/calendars/${encodeURIComponent(CAL)}/events`)
     expect(JSON.parse(calls[2].body).attendees).toEqual([{ email: 'r@x.io', displayName: 'Rahul' }, { email: 'host@gmail.com' }])
+    // The invitation copy on the main calendar brings the usual pop-up, so here only the email.
+    expect(JSON.parse(calls[2].body).reminders).toEqual({ useDefault: false, overrides: [{ method: 'email', minutes: 60 }] })
     await moveEvent(g, 'at', 'evt9', new Date('2027-01-04T06:00:00Z'), new Date('2027-01-04T06:30:00Z'), CAL)
     await cancelEvent(g, 'at', 'evt9', CAL)
     expect(calls.slice(3).map((c) => [c.method, c.url.pathname])).toEqual([['PATCH', `/calendar/v3/calendars/${encodeURIComponent(CAL)}/events/evt9`], ['DELETE', `/calendar/v3/calendars/${encodeURIComponent(CAL)}/events/evt9`]])

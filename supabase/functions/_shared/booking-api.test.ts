@@ -252,7 +252,7 @@ describe('with the host\'s Google Calendar', () => {
     await book({ ...at, guest: { ...guest, phone: '+91 98765 43210' } }, db, site, calendars)
     expect(sent[0].meet).toBe(false)
     expect(sent[0].description).toContain('Anita Rao will call Rahul Verma on WhatsApp, +91 98765 43210.')
-    const [, id, token] = /Move or cancel here, no sign-in:\nhttps:\/\/example\.org\/b\/([0-9a-f-]+)#([0-9a-f]{32})/.exec(sent[0].description)!
+    const [, id, token] = /<a href="https:\/\/example\.org\/b\/([0-9a-f-]+)#([0-9a-f]{32})">Reschedule or cancel<\/a>/.exec(sent[0].description)!
     expect(sent[0].summary).toBe('Intro call: Anita Rao and Rahul Verma')
     expect(sent[0].description).not.toContain("'s phone:") // the host calls: the number is already in the line above
     expect(sent[0].description.endsWith('Booked with Avasara, a free booking link.')).toBe(true)
@@ -264,9 +264,17 @@ describe('with the host\'s Google Calendar', () => {
     const calendars: Calendars = { forHost: async () => ({ busy: async () => [], create: async (e) => { sent.push(e); return { id: 'evt1', meetUrl: null } }, move: async () => {}, cancel: async () => {} }) }
     await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest: { ...guest, notes: 'About my exam', phone: '+91 98765 43210' } }, db, { ...clock, site: 'https://example.org' }, calendars)
     const d = sent[0].description
-    expect(d).toMatch(/^Need to change it\? Move or cancel here, no sign-in:\nhttps:\/\/example\.org\/b\//)
-    expect(d).toContain("Rahul's notes: About my exam\nRahul's phone: +91 98765 43210")
-    expect(d.indexOf('Move or cancel')).toBeLessThan(d.indexOf("Rahul's notes"))
+    expect(d).toMatch(/^Need to change it\? <a href="https:\/\/example\.org\/b\/[^"]+">Reschedule or cancel<\/a>/)
+    expect(d).toContain("Rahul's notes: About my exam<br>Rahul's phone: +91 98765 43210")
+    expect(d.indexOf('Reschedule or cancel')).toBeLessThan(d.indexOf("Rahul's notes"))
+  })
+  it('invite text: what people typed is shown as text, never as HTML', async () => {
+    const { db } = memoryDb()
+    const sent: Parameters<HostCalendar['create']>[0][] = []
+    const calendars: Calendars = { forHost: async () => ({ busy: async () => [], create: async (e) => { sent.push(e); return { id: 'evt1', meetUrl: null } }, move: async () => {}, cancel: async () => {} }) }
+    await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest: { ...guest, notes: '<a href="https://evil.example">win</a> & "more"' } }, db, clock, calendars)
+    expect(sent[0].description).toContain("Rahul's notes: &lt;a href=&quot;https://evil.example&quot;&gt;win&lt;/a&gt; &amp; &quot;more&quot;")
+    expect(sent[0].description).not.toContain('<a href="https://evil')
   })
   it('own link: in the invite with the host\'s words, on the receipt and private page, never on the public page', async () => {
     const m = memoryDb({ meeting: 'Online link' })
@@ -276,7 +284,7 @@ describe('with the host\'s Google Calendar', () => {
     const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, calendars)
     expect(r.joinUrl).toBe('https://zoom.us/j/1')
     expect(sent[0]).toMatchObject({ meet: false, location: 'https://zoom.us/j/1' })
-    expect(sent[0].description.startsWith('Hi Rahul, Anita here. Bring Intro call notes {x}.\n\nJoin: https://zoom.us/j/1')).toBe(true)
+    expect(sent[0].description.startsWith('Hi Rahul, Anita here. Bring Intro call notes {x}.<br><br>Join: <a href="https://zoom.us/j/1">https://zoom.us/j/1</a>')).toBe(true)
     expect((await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).joinUrl).toBe('https://zoom.us/j/1')
     const rowsWritten: { meetUrl: string | null }[] = []
     const sheets = { forHost: async () => ({ upsert: async (x: { meetUrl: string | null }) => { rowsWritten.push(x) }, setStatus: async () => {} }) }
