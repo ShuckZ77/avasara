@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { CalendarCheck2, ChevronDown, ExternalLink, Mail, RefreshCw, Sheet, ShieldCheck, TriangleAlert, Unplug } from 'lucide-react'
+import { CalendarCheck2, ChevronDown, ExternalLink, Info, Mail, RefreshCw, Sheet, ShieldCheck, TriangleAlert, Unplug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/hooks/useConfirm'
 import { Tip } from '@/components/ui/tip'
@@ -124,7 +124,12 @@ export function CalendarCard() {
                 <p className="text-muted-foreground">{own
                   ? 'Guests only see times you are free. Each booking goes into your "Avasara" calendar, shown beside your main one in Google Calendar, with a Meet link, and Google emails you an invitation for it.'
                   : 'Guests only see times you are free, and each booking is added to your calendar with a Meet link.'}</p>
-              ) : (
+              ) : null}
+              {calendarOn && own && (
+                <p className="mt-1.5 flex gap-1.5 text-[13px] text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
+                  <span>So each booking also shows on your main calendar, as your invitation. One meeting, two views; untick "Avasara" in Google Calendar to see it once.</span></p>
+              )}
+              {calendarOn ? null : (
                 <>
                   <p className="text-muted-foreground">{own
                     ? 'Guests only see times you are free. Avasara makes a calendar of its own, called "Avasara", in your Google account and puts each booking there with a Meet link. It sees only when you are busy and can change only its own calendar.'

@@ -252,8 +252,21 @@ describe('with the host\'s Google Calendar', () => {
     await book({ ...at, guest: { ...guest, phone: '+91 98765 43210' } }, db, site, calendars)
     expect(sent[0].meet).toBe(false)
     expect(sent[0].description).toContain('Anita Rao will call Rahul Verma on WhatsApp, +91 98765 43210.')
-    const [, id, token] = /Change or cancel: https:\/\/example\.org\/b\/([0-9a-f-]+)#([0-9a-f]{32})/.exec(sent[0].description)!
+    const [, id, token] = /Move or cancel here, no sign-in:\nhttps:\/\/example\.org\/b\/([0-9a-f-]+)#([0-9a-f]{32})/.exec(sent[0].description)!
+    expect(sent[0].summary).toBe('Intro call: Anita Rao and Rahul Verma')
+    expect(sent[0].description).not.toContain("'s phone:") // the host calls: the number is already in the line above
+    expect(sent[0].description.endsWith('Booked with Avasara, a free booking link.')).toBe(true)
     expect((await manage({ action: 'cancel', id, token }, db, clock)).status).toBe('cancelled')
+  })
+  it('invite text: change link first, then the guest\'s notes and phone under their name, then one Avasara line', async () => {
+    const { db } = memoryDb()
+    const sent: Parameters<HostCalendar['create']>[0][] = []
+    const calendars: Calendars = { forHost: async () => ({ busy: async () => [], create: async (e) => { sent.push(e); return { id: 'evt1', meetUrl: null } }, move: async () => {}, cancel: async () => {} }) }
+    await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest: { ...guest, notes: 'About my exam', phone: '+91 98765 43210' } }, db, { ...clock, site: 'https://example.org' }, calendars)
+    const d = sent[0].description
+    expect(d).toMatch(/^Need to change it\? Move or cancel here, no sign-in:\nhttps:\/\/example\.org\/b\//)
+    expect(d).toContain("Rahul's notes: About my exam\nRahul's phone: +91 98765 43210")
+    expect(d.indexOf('Move or cancel')).toBeLessThan(d.indexOf("Rahul's notes"))
   })
   it('own link: in the invite with the host\'s words, on the receipt and private page, never on the public page', async () => {
     const m = memoryDb({ meeting: 'Online link' })

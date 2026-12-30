@@ -209,6 +209,10 @@ export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log
   ((input as Body | null)?.action === 'page' ? page(input, ...rest) : slots(input, ...rest))
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
+const firstName = (name: string) => name.trim().split(/\s+/)[0]
+/** Calendar invite title, read by both people: "Intro call: Anita Rao and Rahul Verma" (owner's choice, 30 Dec 2026). */
+export const inviteTitle = (meeting: string, host: string, guest: string) => `${meeting}: ${host.trim()} and ${guest.trim()}`
+
 export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; invited: boolean }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
@@ -259,16 +263,17 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   let invited = false // Google accepted the event, so it emails the guest
   if (cal) {
     const created = await soft('create', log, () => cal.create({
-      requestId: id, summary: `${ctx.eventType.title}: ${name}`, start, end: check.end, guestEmail: email, guestName: name, meet: wantsMeet(ctx.eventType.meeting),
+      requestId: id, summary: inviteTitle(ctx.eventType.title, ctx.profile.name, name), start, end: check.end, guestEmail: email, guestName: name, meet: wantsMeet(ctx.eventType.meeting),
       ...(joinUrl ? { location: joinUrl } : {}),
       description: [
         details?.invite_note ? fillNote(details.invite_note, { guest: name, host: ctx.profile.name, meeting: ctx.eventType.title }) : '',
         joinUrl ? `Join: ${joinUrl}` : '',
         byPhone ? `${ctx.profile.name} will call ${name} ${ctx.eventType.meeting === WHATSAPP_CALL ? 'on WhatsApp, ' : 'on '}${phone}.` : '',
-        notes ? `Notes from ${name}: ${notes}` : '', phone && !byPhone ? `Phone: ${phone}` : '',
-        // The guest's private link (token after the '#'), so the invite email itself lets them move or cancel.
-        clock.site ? `Change or cancel: ${clock.site}/b/${id}#${token}` : '',
-        'Booked with Avasara.',
+        // The guest's private link (token after the '#'), so the invite email itself lets them move or cancel. First,
+        // because it is what a guest looks for in the invite; then the guest's details under their own labels.
+        clock.site ? `Need to change it? Move or cancel here, no sign-in:\n${clock.site}/b/${id}#${token}` : '',
+        [notes ? `${firstName(name)}'s notes: ${notes}` : '', phone && !byPhone ? `${firstName(name)}'s phone: ${phone}` : ''].filter(Boolean).join('\n'),
+        'Booked with Avasara, a free booking link.',
       ].filter(Boolean).join('\n\n'),
     }), null)
     if (created) {
