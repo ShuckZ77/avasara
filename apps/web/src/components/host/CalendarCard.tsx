@@ -199,7 +199,7 @@ export function CalendarCard() {
               {status?.connected && (
                 <Button variant="ghost" className="-mr-3 text-muted-foreground hover:text-danger" disabled={!!busy} onClick={async () => {
                   if (await ask({ title: 'Disconnect Google?', body: 'New bookings will stop checking your calendar, adding events, sending invites, updating your sheet and emailing you. Events already there stay.', yes: 'Disconnect', no: 'Stay connected', danger: true }))
-                    void run('off', async () => { await (store as SupabaseStore).disconnectCalendar(); setMail({ connected: false, notify: false, healthy: false }) }, { connected: false, healthy: false, calendar: false })
+                    void run('off', async () => { await (store as SupabaseStore).disconnectCalendar(); setMail({ connected: false, notify: false, healthy: false }) }, { connected: false, healthy: false, calendar: false, mode: status?.mode })
                 }}><Unplug className="size-4" aria-hidden="true" />Disconnect Google</Button>
               )}
             </div>

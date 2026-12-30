@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { CalendarCard } from './CalendarCard'
 
@@ -47,4 +47,15 @@ test.each([
   render(<CalendarCard />)
   expect(await screen.findByText(text)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: button })).toBeInTheDocument()
+})
+
+test('after Disconnect, the card still knows the Avasara calendar mode (so Connect asks for the right permission)', async () => {
+  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
+  calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })
+  Object.assign(store, { disconnectCalendar: vi.fn().mockResolvedValue(undefined) })
+  render(<CalendarCard />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Google' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
+  expect(await screen.findByText(/makes a calendar of its own/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Connect Google Calendar' })).toBeInTheDocument()
 })
