@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { EventType } from '@core/model.ts'
@@ -56,7 +56,7 @@ it('asks Google\'s state once for both cards, connects from the top, then moves 
   connectCalendar.mockResolvedValue({ ...ON, mode: 'avasara' })
   fireEvent.click(top.querySelector('button')!)
   expect(await screen.findByText('Send it to one person you already know.')).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Share your link' })).toHaveFocus()
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Share your link' })).toHaveFocus()) // the focus moves just after the words change
   expect(screen.getByText('1 of 2 on')).toBeInTheDocument()
 })
 

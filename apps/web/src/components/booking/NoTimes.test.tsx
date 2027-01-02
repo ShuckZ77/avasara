@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { AvasaraError } from '@core/model.ts'
 import { NoTimes } from './NoTimes'
@@ -26,7 +26,7 @@ it('stops at the window, and says until when it looked', async () => {
   const onFound = show(look, { windowDays: 58 })
   press()
   const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date('2027-03-03'))
-  expect(await screen.findByText(`No free times up to ${day}. Contact Anita.`)).toHaveFocus()
+  await waitFor(() => expect(screen.getByText(`No free times up to ${day}. Contact Anita.`)).toHaveFocus())
   expect(look).toHaveBeenCalledTimes(8)
   expect(onFound).not.toHaveBeenCalled()
   expect(screen.queryByRole('button')).toBeNull()

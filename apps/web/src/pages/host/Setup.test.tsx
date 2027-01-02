@@ -68,7 +68,7 @@ it('connects Google as the last step; Google\'s script is loaded before the tap'
   await toMeeting()
   expect(loadGoogleIdentity).not.toHaveBeenCalled()
   fireEvent.click(button('Create my link'))
-  expect(await screen.findByRole('heading', { name: 'Connect Google Calendar' })).toHaveFocus()
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Connect Google Calendar' })).toHaveFocus())
   expect(button('Getting Google ready…').getAttribute('aria-disabled')).toBe('true')
   expect(screen.getByText('Guests get an invite with the Meet link')).toBeInTheDocument()
   expect((await store.currentHost())!.setupComplete).toBe(true) // nothing is lost from here on
