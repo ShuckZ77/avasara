@@ -88,8 +88,8 @@ describe('answers on the way out', () => {
 })
 
 describe('the sheet\'s answers column (Q)', () => {
-  /** Columns A to Z of a small Google Sheet. An empty cell is undefined; null in a request leaves a cell alone. */
-  function fakeSheet(header: string[]) {
+  /** A small Google Sheet, `width` columns wide. An empty cell is undefined; null in a request leaves a cell alone. */
+  function fakeSheet(header: string[], width = 26) {
     const cells: (string | undefined)[][] = [[...header]]
     const calls: string[] = []
     const put = (range: string, values: (string | null)[][]) => {
@@ -99,7 +99,11 @@ describe('the sheet\'s answers column (Q)', () => {
     const fetch = (async (u: string, init?: RequestInit) => {
       const url = new URL(u), path = decodeURIComponent(url.pathname), body = init?.body ? JSON.parse(String(init.body)) : null
       calls.push(path.split('/values')[1])
-      if (path.endsWith('values:batchGet')) return Response.json({ valueRanges: url.searchParams.getAll('ranges').map((r) => ({ values: r.endsWith('A:A') ? cells.map((x) => [x[0] ?? '']) : [cells[0].slice(15, 17)] })) })
+      // Google refuses to write outside the sheet.
+      const last = (range: string, row: unknown[]) => /!([A-Z])/.exec(range)![1].charCodeAt(0) - 65 + row.length
+      const writes: { range: string; values: unknown[][] }[] = body ? body.data ?? [{ range: 'B!A1', ...body }] : []
+      if (writes.some((w) => w.values.some((row) => last(w.range, row) > width))) return Response.json({ error: { message: 'exceeds grid limits' } }, { status: 400 })
+      if (path.endsWith('values:batchGet')) return Response.json({ valueRanges: url.searchParams.getAll('ranges').map((r) => ({ values: r.endsWith('A:A') ? cells.map((x) => [x[0] ?? '']) : [cells[0]] })) })
       if (path.endsWith('values:batchUpdate')) for (const d of body.data) put(d.range, d.values)
       else if (path.endsWith(':append')) for (const row of body.values) put(`Bookings!A${cells.length + 1}`, [row])
       else put(body.range, body.values)
@@ -144,6 +148,15 @@ describe('the sheet\'s answers column (Q)', () => {
     cells[1][15] = 'yes'
     await syncSheetRows(g, 't', 's', [b('b1', { answers, hostNote: 'n' }), b('b2', { answers, hostNote: 'n' })])
     expect([cells[0][15], cells[0][16], cells[1][15], cells[1][16], cells[2][15], cells[2][16]]).toEqual(['paid', 'answers', 'yes', TEXT, undefined, TEXT])
+  })
+  it('a host who deleted the empty columns still gets every booking, without the answers', async () => {
+    for (const width of [FIXED_COLS, FIXED_COLS + 1]) {
+      const { cells, g } = fakeSheet(OLD, width)
+      await upsertSheetRow(g, 't', 's', b('b1', { answers }))
+      await syncSheetRows(g, 't', 's', [b('b1', { answers, hostNote: 'n', status: 'cancelled' }), b('b2', { answers, hostNote: 'n' })])
+      expect(cells.map((r) => r[0])).toEqual(['booking_id', 'b1', 'b2'])
+      expect([cells[1][9], cells[1][15]]).toEqual(['Cancelled', width > FIXED_COLS ? 'n' : undefined])
+    }
   })
   it('no answers anywhere: nothing about column Q is written', async () => {
     const { cells, g } = fakeSheet(OLD)

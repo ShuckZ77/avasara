@@ -6,8 +6,9 @@
 // Written with valueInputOption USER_ENTERED so dates, times and numbers are real values (sortable, filterable);
 // every free-text cell gets a leading apostrophe, which forces plain text: guest input can never run as a formula.
 // Column names are SQL-style (owner, 14 Dec): easy to import into databases and tools.
-export const SHEET_HEADER = ['booking_id', 'date', 'start_time', 'end_time', 'duration_min', 'meeting', 'guest_name', 'guest_email', 'guest_phone', 'status', 'notes', 'meet_link', 'source', 'booked_at', 'last_updated', 'host_notes', 'answers']
 import { answersText, type Answer } from './core/questions.ts'
+
+export const SHEET_HEADER = ['booking_id', 'date', 'start_time', 'end_time', 'duration_min', 'meeting', 'guest_name', 'guest_email', 'guest_phone', 'status', 'notes', 'meet_link', 'source', 'booked_at', 'last_updated', 'host_notes', 'answers']
 /** Columns Avasara rewrites on every change (A-O). The host's note (P) is written only when the note changes. */
 export const FIXED_COLS = 15
 export const NOTE_COL = 'P'

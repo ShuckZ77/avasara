@@ -238,10 +238,10 @@ export async function findAvasaraSheet(g: GoogleDeps, token: string): Promise<st
 
 /** Bring a found sheet up to date in one go: rows already there are rewritten, missing ones appended (no duplicates). */
 export async function syncSheetRows(g: GoogleDeps, token: string, sheetId: string, rows: string[][]): Promise<void> {
-  const { ids, notes, answers } = await look(g, token, sheetId)
-  if (notes === 'missing') await putRange(g, token, sheetId, `${TAB}!${NOTE_COL}1`, [[SHEET_HEADER[FIXED_COLS]]])
-  if (rows.some((row) => row[FIXED_COLS + 1])) await ownAnswers(g, token, sheetId, answers)
-  const at = new Map(ids.map((id, i) => [id, i + 1]))
+  const found = await look(g, token, sheetId)
+  const notes = await titled(g, token, sheetId, NOTE_COL, found.notes)
+  const answers = rows.some((row) => row[FIXED_COLS + 1]) ? await titled(g, token, sheetId, ANSWERS_COL, found.answers) : found.answers
+  const at = new Map(found.ids.map((id, i) => [id, i + 1]))
   const existing = rows.filter((row) => at.has(row[0].replace(/^'/, '')))
   const missing = rows.filter((row) => !at.has(row[0].replace(/^'/, '')))
   if (existing.length) {
@@ -263,9 +263,17 @@ export async function syncSheetRows(g: GoogleDeps, token: string, sheetId: strin
 type Cells = (string | null)[]
 type Column = 'ours' | 'missing' | 'taken'
 
-/** Titles column Q, unless the host uses it. */
-async function ownAnswers(g: GoogleDeps, token: string, sheetId: string, answers: Column) {
-  if (answers === 'missing') await putRange(g, token, sheetId, `${TAB}!${ANSWERS_COL}1`, [[SHEET_HEADER[FIXED_COLS + 1]]])
+/** Gives an empty column P or Q its title. A host may have deleted the empty columns at the end: Google then answers 400, and
+ *  the bookings must still be written, without that column. */
+async function titled(g: GoogleDeps, token: string, sheetId: string, name: string, column: Column): Promise<Column> {
+  if (column !== 'missing') return column
+  try {
+    await putRange(g, token, sheetId, `${TAB}!${name}1`, [[SHEET_HEADER[name === NOTE_COL ? FIXED_COLS : FIXED_COLS + 1]]])
+    return 'ours'
+  } catch (e) {
+    if (e instanceof GoogleError && e.status === 400) return 'taken'
+    throw e
+  }
 }
 
 /** USER_ENTERED: real dates/times/numbers; free text is apostrophe-prefixed by sheetRow, so it stays text.
@@ -277,12 +285,13 @@ async function putRange(g: GoogleDeps, token: string, sheetId: string, range: st
 }
 
 /** One read: every booking id (column A, in row order) and whether columns P and Q are ours, still empty, or used by the host.
+ *  All of row 1, because asking for a column that was deleted is an error.
  *  https://developers.google.com/sheets/api/reference/rest/v4/spreadsheets.values/batchGet */
 async function look(g: GoogleDeps, token: string, sheetId: string): Promise<{ ids: string[]; notes: Column; answers: Column }> {
-  const q = [`${TAB}!A:A`, `${TAB}!${NOTE_COL}1:${ANSWERS_COL}1`].map((r) => `ranges=${encodeURIComponent(r)}`).join('&')
+  const q = [`${TAB}!A:A`, `${TAB}!1:1`].map((r) => `ranges=${encodeURIComponent(r)}`).join('&')
   const r = await json(await g.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet?${q}`, { headers: auth(token) }))
   const [a, p] = (r.valueRanges ?? []) as { values?: string[][] }[]
-  const [note, answers] = [0, 1].map((i): Column => { const title = p?.values?.[0]?.[i]; return title === SHEET_HEADER[FIXED_COLS + i] ? 'ours' : title ? 'taken' : 'missing' })
+  const [note, answers] = [0, 1].map((i): Column => { const title = p?.values?.[0]?.[FIXED_COLS + i]; return title === SHEET_HEADER[FIXED_COLS + i] ? 'ours' : title ? 'taken' : 'missing' })
   return { ids: (a?.values ?? []).map((row) => row[0] ?? ''), notes: note, answers }
 }
 /** Row number (1-based) of a booking, or null. */
@@ -297,8 +306,7 @@ export async function upsertSheetRow(g: GoogleDeps, token: string, sheetId: stri
   const { ids, answers } = await look(g, token, sheetId)
   const n = ids.indexOf(row[0].replace(/^'/, '')) + 1
   if (n) return putRange(g, token, sheetId, `${TAB}!A${n}`, [row.slice(0, FIXED_COLS)])
-  if (row[FIXED_COLS + 1]) await ownAnswers(g, token, sheetId, answers)
-  if (answers === 'taken') row = row.slice(0, FIXED_COLS + 1)
+  if (row[FIXED_COLS + 1] && await titled(g, token, sheetId, ANSWERS_COL, answers) === 'taken') row = row.slice(0, FIXED_COLS)
   await appendSheetRows(g, token, sheetId, [row])
 }
 
