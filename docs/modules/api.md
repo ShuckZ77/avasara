@@ -6,6 +6,7 @@ User guide: `/developers` (page `apps/web/src/pages/Developers.tsx`). Machine-re
 - **Embed:** `apps/web/public/embed.js` puts `/embed/<name>` (`pages/Embed.tsx`) in an iframe, inline or in a pop-up. The page tells the website around it only its height and, after a booking, the meeting and time.
 - **API:** function `api` -> `_shared/public-api.ts`. The host's key is hashed and looked up by `use_api_key()`; every answer is limited to that host. Bookings go through `book()` and `changeBooking()`, the same code as the booking page.
 - **The host's own questions:** bookings list the answers under `guest.answers`. A booking made through the API is asked none, so its list is empty.
+- **Meetings that ask guests to sign in with Google:** the API may book them without it, because the host's key is trusted; such a booking is not marked as a proven email. In the embed the guest gets a link to a new tab, so the website is not told about that booking.
 - **Keys:** made in the dashboard: My Home -> Your setup -> Website and API (`ApiKeys.tsx`) by `create_api_key()` (migration 0010): shown once, only the SHA-256 is stored, at most 5, read-only or full access, removable at once.
 
 ## What can go wrong

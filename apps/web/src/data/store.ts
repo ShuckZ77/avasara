@@ -14,6 +14,8 @@ export interface GuestDetails {
   notes?: string
   /** Answers to the host's own questions, by question id. */
   answers?: GivenAnswers
+  /** Their Google sign-in, when the meeting asks for it: the server then takes name and email from there. Never stored. */
+  credential?: string
 }
 
 export interface BookingReceipt {
@@ -51,8 +53,9 @@ export interface DataStore {
   getPublicHost(handle: string): Promise<PublicHost | null>
   /** Free start times in [from, to) for one meeting type. Guests never see bookings themselves. */
   getFreeSlots(q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]>
-  /** Re-checks the time on the "server" side; throws AvasaraError AVA-3001/3005 if it is no longer bookable. */
-  createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string; source?: string }): Promise<BookingReceipt>
+  /** Re-checks the time on the "server" side; throws AvasaraError AVA-3001/3005 if it is no longer bookable.
+   *  `asHost`: the signed-in host books for a guest on their own page ("Book next"). Their session decides if they may. */
+  createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string; source?: string; asHost?: boolean }): Promise<BookingReceipt>
 
   // ---- Host side (signed in) ----
   /** The signed-in host, or null. */
@@ -190,8 +193,9 @@ export interface HostBooking {
   source?: string
   /** Private: only the host sees it. */
   hostNote?: string
-  /** These four are missing until the database has them (0016). `attended`: null = not marked. */
+  /** These four are missing until the database has them (0016). `guestVerified`: they signed in with Google to book. `attended`: null = not marked. */
   answers?: Answer[]
+  guestVerified?: boolean
   attended?: boolean | null
   /** The guest said "I can't come" after the time limit. */
   lateCancel?: boolean

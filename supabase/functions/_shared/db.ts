@@ -17,6 +17,7 @@ import { notifier, type PushDeps } from './push-api.ts'
 import { readVapidKey, sendPush } from './web-push.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
+import { googleKeys, googlePerson } from './google-id.ts'
 import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, appSecretOk, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, eventDeleted, GoogleError, GoogleNotFound, GoogleRevoked, GoogleSetup, moveEvent, revoke, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, withLimit, type GoogleDeps } from './google.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import { tokenCache } from './token-cache.ts'
@@ -148,6 +149,13 @@ export const brokenCalendars = async () => {
 const googleCfg: GoogleDeps | null = Deno.env.get('GOOGLE_CLIENT_ID') && Deno.env.get('GOOGLE_CLIENT_SECRET')
   ? { clientId: Deno.env.get('GOOGLE_CLIENT_ID')!, clientSecret: Deno.env.get('GOOGLE_CLIENT_SECRET')!, fetch: withLimit((...a) => fetch(...a)) }
   : null
+const keyOf = googleKeys((...a) => fetch(...a))
+/** A guest's Google sign-in (google-id.ts). Only the public client ID is needed. */
+export function guestGoogle(credential: string) {
+  const clientId = Deno.env.get('GOOGLE_CLIENT_ID')
+  if (!clientId) throw new Error('GOOGLE_CLIENT_ID is not set')
+  return googlePerson(credential, clientId, keyOf)
+}
 let setupCheck: { at: number; ok: Promise<boolean | undefined> } | null = null
 /** For the health check: does Google accept our app secret? Remembered for 5 minutes, so the public page can't flood Google. */
 export async function googleSetup(): Promise<boolean | undefined> {

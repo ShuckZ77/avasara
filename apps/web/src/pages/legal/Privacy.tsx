@@ -23,7 +23,7 @@ export function Privacy() {
       <ul>
         <li><b>Host account</b>: name, email address and profile photo from your sign-in, your link name, headline, place, time zone, working hours, meeting types, and any meeting link, address or invite message you add. Used to run your booking page.</li>
         <li><b>Calendar access (only if you connect Google Calendar)</b>: we check when you are busy so guests only see free times, and we add the meetings guests book (with a video link). We don’t read the titles or details of your other events.</li>
-        <li><b>Guest details</b>: name, email, and optionally phone number, notes and your answers to the host’s own questions. Used to create the booking, send the invite and let the host contact you about the meeting.</li>
+        <li><b>Guest details</b>: name, email, and optionally phone number, notes and your answers to the host’s own questions. Used to create the booking, send the invite and let the host contact you about the meeting. If a host asks for it, we use your name and email from Google for that booking, and note that Google confirmed the email.</li>
         <li><b>Meetings you attend</b>: if you sign in, you can see, move and cancel bookings made with the email address Google confirmed for your account.</li>
         <li><b>Hosts’ private notes</b>: a host can write a note on a booking, for example what to prepare. Only that host sees it, here and in their own Google Sheet if they turned it on. A host can also mark whether someone came; only that host sees the mark.</li>
         <li><b>Booking alerts (only if a host turns them on)</b>: the address and keys of that browser, which its maker gives us to deliver alerts. An alert shows the guest’s name, the meeting and the time on the host’s device, never an email, phone number or note. Deleted when the host turns alerts off or signs out on that device.</li>
@@ -70,7 +70,7 @@ export function Privacy() {
       <h2>Cookies and storage</h2>
       <p>
         We don’t use advertising or tracking cookies, and the site loads no third-party fonts. We use
-        two third-party scripts. Google’s sign-in button loads on the sign-in page and where hosts connect Google (Google’s
+        two third-party scripts. Google’s sign-in button loads on the sign-in page, where hosts connect Google, and on a booking form whose host asks guests to sign in with Google (Google’s
         privacy policy applies to it). Cloudflare Turnstile, our bot check, loads only when you reach the details step of a
         booking; it receives technical details such as your internet address and browser type to tell people from bots, under
         its <a href="https://www.cloudflare.com/turnstile-privacy-policy/" target="_blank" rel="noopener noreferrer">privacy terms</a>. We store a few small

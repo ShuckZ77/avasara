@@ -8,6 +8,19 @@
 4. When a function needs Google, it decrypts that token, gets a one-hour access token and reuses it from memory for 45 minutes (`token-cache.ts`).
 5. **Disconnect** asks Google to cancel the access and deletes the row either way. The answer's `revoked` is false when Google did not confirm (slow, or an error; "already gone" counts as confirmed): the Google card then links to myaccount.google.com/connections.
 
+## Guests who sign in with Google (Phase 2.2)
+
+A host can turn on "Guests must sign in with Google" for a meeting type (Booking rules, `event_types.guest_google`, from 0016). Off by default: it stops fake bookings, and some guests will leave.
+
+1. The booking page shows Google's button in place of Name and Email (`components/booking/GuestGoogle.tsx`, loaded only for such meetings). Basic sign-in: no permission, no account, nothing from Supabase Auth.
+2. The ID token goes to `book` as `guest.credential`. `_shared/google-id.ts` checks the signature with Google's public keys, that it was made for our client ID, by Google, less than an hour ago, and that Google has verified the email. Name and email then come from the token; what the browser typed is ignored.
+3. Saved: name, email and `bookings.guest_verified`. The token itself stays in the page's memory and is never stored or logged. The host reads "· Google email" after the address: the email is proven, not who the person is.
+
+- **Who may skip it** is decided on the server, never by something in the request: an API key (`api`), and the host's own session for "Book next" (`host-actions { action: 'host-book' }`, `hostBook`), only on the host's own page.
+- **Google's keys can't be read:** AVA-9001, try again. Never a booking without the check.
+- **`GOOGLE_CLIENT_ID`** (functions) and `VITE_GOOGLE_CLIENT_ID` (site) must be the same ID, as for the calendar. A build without one hides the switch.
+- **Inside another website** (`/embed`) the guest gets a link to the same meeting in a new tab. **Inside another app's browser**, where Google refuses sign-in, a link to copy (`insideAnApp` in `lib/google-identity.ts`). For an app it doesn't know, the same link appears once Google's button was tapped. Which apps really open links that way is not tested on phones yet.
+
 ## What can go wrong
 
 | Risk | Example |

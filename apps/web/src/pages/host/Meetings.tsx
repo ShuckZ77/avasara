@@ -113,7 +113,7 @@ export function Meetings() {
                 {!e.active && <span className="rounded-full bg-warning-tint px-2 py-0.5 text-[12px] font-medium text-warning">Paused</span>}
               </p>
               <p className="text-[13.5px] text-muted-foreground">
-                {e.durationMin} min · {e.meeting}{addresses && e.meeting === IN_PERSON && !e.address && !e.detailsUnknown && <> · <span className="text-warning">No address yet</span></>}{usesOwnLink(e.meeting) && !e.joinLink && !e.detailsUnknown && <> · <span className="text-warning">No link yet</span></>} · notice {NOTICE.find(([m]) => m === (e.minNoticeMin ?? 0))?.[1] ?? `${e.minNoticeMin} min`} · up to {e.windowDays ?? 60} days ahead
+                {e.durationMin} min · {e.meeting}{addresses && e.meeting === IN_PERSON && !e.address && !e.detailsUnknown && <> · <span className="text-warning">No address yet</span></>}{usesOwnLink(e.meeting) && !e.joinLink && !e.detailsUnknown && <> · <span className="text-warning">No link yet</span></>} · notice {NOTICE.find(([m]) => m === (e.minNoticeMin ?? 0))?.[1] ?? `${e.minNoticeMin} min`} · up to {e.windowDays ?? 60} days ahead{e.guestGoogle && ' · Google sign-in'}
               </p>
             </div>
             <div className="-ml-2 flex flex-wrap gap-1 max-sm:w-full">
