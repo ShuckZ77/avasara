@@ -26,6 +26,15 @@ it('names the encrypted copy at GitHub, provider logs, what the browser keeps, a
   expect(text).toMatch(/old link name.*12 months/)
 })
 
+it('says how to download and delete, as the app does it', () => {
+  render(<MemoryRouter><Privacy /></MemoryRouter>)
+  const text = document.body.textContent!.replace(/\s+/g, ' ')
+  expect(text).toContain('“Delete my account” in Profile')
+  expect(text).toContain('“Download my data” in Profile')
+  expect(text).toMatch(/once all their meetings are over or cancelled/)
+  expect(text).not.toMatch(/Hosts can ask us to delete their account/)
+})
+
 it.each([['/privacy', Privacy], ['/terms', Terms]] as const)('%s: the date on the page is the one in the sitemap', (path, Page) => {
   render(<MemoryRouter><Page /></MemoryRouter>)
   const shown = screen.getByText(/^Last updated/).textContent!.replace('Last updated ', '')

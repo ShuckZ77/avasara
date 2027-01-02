@@ -550,6 +550,33 @@ describe.each([
     for (const role of ['anon', 'authenticated', 'service_role'] as const) await expect(as(role, D, 'select * from public.retired_handles')).rejects.toThrow(/permission denied/)
   })
 
+  it('deleting a sign-in deletes everything of that host at once, also with past bookings, and nothing of others', async () => {
+    const C = '00000000-0000-0000-0000-0000000000f5', et = '10000000-0000-0000-0000-0000000000f5', bk = '20000000-0000-0000-0000-0000000000f5'
+    await db.exec(`
+      insert into auth.users values ('${C}');
+      insert into public.profiles (id, handle, name) values ('${C}', 'gone-soon', 'Cara');
+      insert into public.event_types (id, host_id, slug, title, duration_min) values ('${et}', '${C}', 'intro', 'Intro', 30);
+      insert into public.availability_weekly (host_id, weekday, start_min, end_min) values ('${C}', 1, 540, 600);
+      insert into public.availability_overrides (host_id, day) values ('${C}', '2028-01-01');
+      insert into public.bookings (id, host_id, event_type_id, guest_name, guest_email, start_utc, end_utc, manage_token_hash) values ('${bk}', '${C}', '${et}', 'Asha', 'asha@example.com', '2026-03-01T05:00Z', '2026-03-01T05:30Z', 'h');
+      insert into public.booking_notes (booking_id, host_id, body) values ('${bk}', '${C}', 'note');
+      insert into public.meeting_details (event_type_id, host_id, invite_note) values ('${et}', '${C}', 'Hi');
+      insert into public.google_tokens (host_id, enc_refresh, scopes) values ('${C}', 'x', 'calendar');
+      insert into public.api_keys (host_id, name, scope, hint, key_hash) values ('${C}', 'CRM', 'read', 'avk_1234', repeat('a', 64));
+      insert into public.events (name, session, host_id) values ('page_viewed', 'deleted1', '${C}');`)
+    const tables = ['event_types', 'availability_weekly', 'availability_overrides', 'bookings', 'booking_notes', 'meeting_details', 'google_tokens', 'api_keys', 'events', 'push_devices', 'retired_handles']
+    const left = async (who: string) => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await db.query(`select 1 from public.${t} where host_id = '${who}'`)).rows.length])))
+    const others = await left(A)
+    // Supabase's sign-in service owns nothing in "public"; it only deletes the user.
+    await db.exec(`create role auth_service nologin; grant usage on schema auth to auth_service; grant select, delete on auth.users to auth_service; set role auth_service; delete from auth.users where id = '${C}'; reset role; drop owned by auth_service; drop role auth_service`)
+    expect(Object.values(await left(C)).every((n) => n === 0)).toBe(true)
+    expect(await left(A)).toEqual(others)
+    expect((await db.query(`select 1 from public.events where session = 'deleted1'`)).rows).toHaveLength(1) // a count without a person
+    expect((await db.query<{ host_id: string | null }>(`select host_id from public.retired_handles where handle = 'gone-soon'`)).rows).toEqual([{ host_id: null }])
+    // A tab still open can't bring the account back.
+    await expect(as('authenticated', C, `insert into public.profiles (id, name) values ('${C}', 'Cara')`)).rejects.toMatchObject({ code: '23503' })
+  })
+
   it('counted visits stop at 20,000 a day and while their table is too big, so they never fill the database', async () => {
     const add = () => as('service_role', null, `select public.add_events('capped01', 'phone', '[{"name":"page_viewed"}]')`)
     const saved = async () => (await db.query(`select 1 from public.events where session = 'capped01'`)).rows.length

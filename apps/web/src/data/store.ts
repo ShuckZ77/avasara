@@ -97,6 +97,13 @@ export interface DataStore {
   /** Visits to the host's page for 8 weeks: counts per day and source. */
   myPageViews(): Promise<PageViews[]>
 
+  // ---- My data and my account (Profile) ----
+  /** Everything the host can read about themselves, for one file. Fails rather than leave something out. */
+  exportMyData(): Promise<MyData>
+  /** Deletes the signed-in host for good and signs out. `confirm`: their own link name. AVA-2008 while a meeting is not over.
+   *  `googleRevoked` false: Google didn't confirm that our access ended. */
+  deleteMyAccount(confirm: string): Promise<{ googleRevoked: boolean }>
+
   // ---- Guest "Manage booking" (no account; the secret token from the confirmation link) ----
   /** The guest's booking, if the token matches (AVA-3006 otherwise). */
   getGuestBooking(id: string, token: string): Promise<GuestBooking>
@@ -158,6 +165,7 @@ export interface HostBooking {
   hostNote?: string
 }
 
+export interface MyData { host: HostAccount; bookings: HostBooking[] }
 export interface ProfileInput { name: string; headline?: string; place?: string; timeZone: string; handle: string }
 export type EventTypeInput = Omit<EventType, 'id' | 'hostId' | 'slug'> & { id?: string; slug?: string }
 

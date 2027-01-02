@@ -1,8 +1,10 @@
-// Signed-in function "host-actions": the host's cancel, move and private note (_shared/host-api.ts), and the meetings a
-// person booked with others, "I'm attending" (_shared/attending-api.ts), and the host's alert devices (_shared/push-api.ts). Checks the host's own session inside
+// Signed-in function "host-actions": the host's cancel, move and private note (_shared/host-api.ts), deleting the account
+// (_shared/account-api.ts), the meetings a person booked with others, "I'm attending" (_shared/attending-api.ts), and the
+// host's alert devices (_shared/push-api.ts). Checks the host's own session inside
 // (deployed with --no-verify-jwt like the others). Logic: _shared/host-api.ts
+import { deleteAccount } from '../_shared/account-api.ts'
 import { attending } from '../_shared/attending-api.ts'
-import { attendingDeps, calendars, hostDeps, pushDeps } from '../_shared/db.ts'
+import { accountDeps, attendingDeps, calendars, hostDeps, pushDeps } from '../_shared/db.ts'
 import { hostActions, hostChange } from '../_shared/host-api.ts'
 import { jsonEndpoint } from '../_shared/http.ts'
 import { pushApi } from '../_shared/push-api.ts'
@@ -13,6 +15,7 @@ Deno.serve(jsonEndpoint('host-actions', (body, req) => {
   const action = (body as { action?: unknown } | null)?.action
   if (typeof action === 'string' && action.startsWith('attending')) return attending(body as Record<string, unknown>, auth, attendingDeps(req, log))
   if (typeof action === 'string' && action.startsWith('push-')) return pushApi(body, auth, pushDeps)
+  if (action === 'delete-account') return deleteAccount(body as Record<string, unknown>, auth, accountDeps(log))
   // The host opens or moves their own booking: the same parts as "I'm attending", but checked as the booking's host.
   if (action === 'host-get' || action === 'host-move') return hostChange(body, auth, { ...attendingDeps(req, log), userFromJwt: hostDeps(calendars(), log).userFromJwt })
   return hostActions(body, auth, hostDeps(calendars(), log))
