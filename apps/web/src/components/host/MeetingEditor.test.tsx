@@ -69,3 +69,16 @@ it('asks before changes are thrown away, and only then', async () => {
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByLabelText('Name')).toHaveValue('Physics 2')
 })
+
+it('without a name, saving says so and goes to the name', () => {
+  press('Edit Physics')
+  const name = screen.getByLabelText('Name')
+  fireEvent.change(name, { target: { value: '  ' } })
+  const save = vi.spyOn(store, 'saveEventType')
+  press('Save changes')
+  expect(save).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(name)
+  expect(screen.getByRole('alert')).toHaveTextContent('Give the meeting a name.')
+  fireEvent.change(name, { target: { value: 'Chemistry' } })
+  expect(screen.queryByText('Give the meeting a name.')).toBeNull()
+})

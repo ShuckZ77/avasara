@@ -9,7 +9,7 @@ export function TellGuest({ b, timeZone, text, subject, label }: { b: HostBookin
   const wa = waNumber(b.guestPhone, timeZone)
   return (
     <p className="mt-3 text-[14px]">
-      <a href={wa ? whatsAppTo(wa, text) : emailTo(b.guestEmail, subject, text)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium">
+      <a href={wa ? whatsAppTo(wa, text) : emailTo(b.guestEmail, subject, text)} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center gap-1 font-medium">
         {wa ? <MessageCircle className="size-4 shrink-0" aria-hidden="true" /> : <Mail className="size-4 shrink-0" aria-hidden="true" />}{label ?? `Tell ${firstName(b.guestName)} ${wa ? 'on WhatsApp' : 'by email'}`}
       </a>
       <span className="text-muted-foreground"> · opens {label && (wa ? 'WhatsApp ' : 'your email app ')}with a message ready{!label && ', with a line for your reason'}. You press Send.</span>

@@ -48,7 +48,7 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
   '/developers': {
     title: 'Booking API and website embed | Avasara',
     description: 'Show a booking page on any website with two lines, or use the free REST API to read free times and make, move or cancel bookings.',
-    updated: '2026-12-15',
+    updated: '2027-01-02',
   },
   '/status': {
     title: 'Is Avasara working? Live status | Avasara',

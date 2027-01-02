@@ -30,7 +30,7 @@ it('on the private page: minutes in the last hour, else the moment', () => {
 })
 it('before moving: what the limit will be for the new time', () => {
   expect(moveLine(1440, at('2027-01-06T04:30:00Z'), NOW, IST)).toMatch(near('^You can change the new time until .*10:00 AM'))
-  expect(moveLine(1440, at('2027-01-04T06:00:00Z'), NOW, IST)).toBe('The new time is soon, so you can’t move it again here.')
+  expect(moveLine(1440, at('2027-01-04T06:00:00Z'), NOW, IST)).toBe('The new time is soon, so you may not be able to change it again here.')
   expect(moveLine(undefined, at('2027-01-06T04:30:00Z'), NOW, IST)).toBeNull()
 })
 it('the editor\'s summary', () => {

@@ -41,6 +41,7 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
   const [v, setV] = useState(value)
   const [open, setOpen] = useState<Partial<Record<Row, boolean>>>({})
   const [missing, setMissing] = useState(false)
+  const [unnamed, setUnnamed] = useState(false)
   const address = useRef<HTMLTextAreaElement>(null)
   const questions = useRef<QuestionsHandle>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -55,7 +56,7 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
   const ownLink = usesOwnLink(v.meeting)
   const badLink = ownLink && !goodJoinLink(link)
   const set = (patch: Partial<EventTypeInput>) => setV((x) => ({ ...x, ...patch }))
-  const chip = (on: boolean) => cn('rounded-full border px-3.5 py-1.5 text-[14px] transition-colors', on ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')
+  const chip = (on: boolean) => cn('rounded-full border px-3.5 py-1.5 pointer-coarse:py-2.5 text-[14px] transition-colors', on ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')
   const row = (id: Row) => ({ v, set, open: !!open[id], onToggle: () => setOpen((o) => ({ ...o, [id]: !o[id] })) })
   /** Opens a row at once, so a field inside it can take the focus. */
   const reveal = (id: Row) => flushSync(() => setOpen((o) => ({ ...o, [id]: true })))
@@ -63,7 +64,7 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
   return (
     <form
       className="enter mt-5 grid gap-5 rounded-2xl border-2 border-gold bg-surface p-5"
-      onSubmit={(e) => { e.preventDefault(); if (needsAddress) { setMissing(true); address.current?.focus(); return } if (questions.current?.fix()) return; onSave({ ...v, ...(v.questions ? { questions: questionsToSave(v.questions, value.questions ?? [], newId) } : {}), title: v.title.trim(), joinLink: link, meeting: ownLink ? linkPlace(link) : v.meeting }) }}
+      onSubmit={(e) => { e.preventDefault(); if (!v.title.trim()) { setUnnamed(true); document.getElementById('m-title')?.focus(); return } if (needsAddress) { setMissing(true); address.current?.focus(); return } if (questions.current?.fix()) return; onSave({ ...v, ...(v.questions ? { questions: questionsToSave(v.questions, value.questions ?? [], newId) } : {}), title: v.title.trim(), joinLink: link, meeting: ownLink ? linkPlace(link) : v.meeting }) }}
       // The browser checks closed rows too, and can only point at a field it can show. This runs before it does.
       // https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#interactively-validate-the-constraints
       onInvalidCapture={(e) => { const id = (e.target as Element).closest<HTMLElement>('[data-row]')?.dataset.row; if (id) reveal(id as Row) }}
@@ -73,7 +74,8 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
       {!v.id && <TemplateChips onPick={(t) => setV((x) => ({ ...blankMeeting(), inviteNote: x.inviteNote, questions: x.questions, changeNoticeMin: x.changeNoticeMin, guestGoogle: x.guestGoogle, ...t }))} />}
       <div>
         <label htmlFor="m-title" className="mb-1.5 block text-[14px] font-medium">Name</label>
-        <Input id="m-title" required maxLength={80} value={v.title} onChange={(e) => set({ title: e.target.value })} placeholder={PLACEHOLDER.meetingTitle} />
+        <Input id="m-title" aria-required maxLength={80} aria-invalid={unnamed && !v.title.trim()} aria-describedby={unnamed && !v.title.trim() ? 'm-title-err' : undefined} value={v.title} onChange={(e) => set({ title: e.target.value })} placeholder={PLACEHOLDER.meetingTitle} />
+        {unnamed && !v.title.trim() && <p id="m-title-err" role="alert" className="mt-1 text-[13px] text-danger">Give the meeting a name.</p>}
       </div>
       <fieldset>
         <legend className="mb-2 text-[14px] font-medium">Length</legend>
@@ -100,7 +102,7 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="action" disabled={saving || !v.title.trim() || badLink}>{v.id ? 'Save changes' : 'Add meeting type'}</Button>
+        <Button type="submit" variant="action" disabled={saving || badLink}>{v.id ? 'Save changes' : 'Add meeting type'}</Button>
         <Button type="button" variant="ghost" onClick={onCancel}>Don’t save</Button>
       </div>
     </form>

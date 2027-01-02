@@ -8,7 +8,7 @@ const ROWS: [string, ...string[]][] = [
   ['Where you set it up', 'In the browser, on a phone or a computer', 'On a computer, not in the Calendar phone app'],
   ['Hides times when you’re busy', 'Yes, from your main Google calendar', 'Yes. Checking several calendars needs a paid plan'],
   ['Guest reminders', 'Not automatic. One tap opens a ready WhatsApp message or email, and you send it', 'Automatic emails are listed under paid plans'],
-  ['What guests fill in', 'Name, email, phone and a note', 'Name and email, plus fields you add'],
+  ['What guests fill in', 'Name, email, phone, a note, and up to five questions of your own', 'Name and email, plus fields you add'],
   ['Payments', 'Not built in', 'Through Stripe, with some paid Workspace plans'],
   ['List of bookings', 'In your calendar and in a Google Sheet in your Drive', 'In your calendar'],
   ['On your own website', 'Yes', 'Yes'],

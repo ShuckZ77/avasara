@@ -69,7 +69,7 @@ it('the limit passed while picking a new time: back to the booking, with the sam
   b.open()
   fireEvent.click(await screen.findByRole('button', { name: 'Reschedule' }))
   fireEvent.click((await screen.findAllByRole('button', { name: /^11:30/ }))[0])
-  expect(screen.getByText(/so you can’t move it again here/)).toBeInTheDocument() // today is inside 24 hours
+  expect(screen.getByText(/so you may not be able to change it again here/)).toBeInTheDocument() // today is inside 24 hours
   at = new Date('2027-01-05T06:00:00Z')
   fireEvent.click(screen.getByRole('button', { name: /^Move to/ }))
   expect(await screen.findByRole('alert')).toHaveTextContent('nothing has changed')
@@ -109,7 +109,7 @@ it('moving from a page that was open a while: the limit counts from this minute'
   fireEvent.click(screen.getByRole('button', { name: /^Tue.*times$/ }))
   at = new Date('2027-01-04T06:30:00Z'); vi.setSystemTime(at) // noon
   fireEvent.click((await screen.findAllByRole('button', { name: /^\d+:\d\d/ }))[0])
-  expect(screen.getByText(/so you can’t move it again here/)).toBeInTheDocument()
+  expect(screen.getByText(/so you may not be able to change it again here/)).toBeInTheDocument()
 })
 
 it('a booking with the old rule: no line, both buttons until the start', async () => {

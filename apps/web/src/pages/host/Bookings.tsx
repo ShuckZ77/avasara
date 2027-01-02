@@ -131,7 +131,7 @@ function BookedWithMe() {
         {(['upcoming', 'past', 'cancelled'] as Tab[]).map((t) => (
           <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => { setTab(t); setOnly(null) }}
             className={cn('whitespace-nowrap rounded-full border px-3.5 py-1.5 pointer-coarse:py-2.5 text-[14px] capitalize transition-colors', tab === t ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong text-muted-foreground hover:text-ink')}>
-            {t} <span className="tabular opacity-70">{items ? lists[t].length : ''}</span>
+            {t} <span className="tabular">{items ? lists[t].length : ''}</span>
           </button>
         ))}
       </div>

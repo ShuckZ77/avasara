@@ -43,14 +43,14 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, coming, lastTime,
   useEffect(() => { if (found) { card.current?.focus({ preventScroll: true }); card.current?.scrollIntoView({ block: 'center' }) } }, [found])
   return (
     // Phones and tablets: time on top, details full width, then Move and Cancel in a row. From 1024 px: time | details | Move, Cancel.
-    <li ref={card} tabIndex={found ? -1 : undefined} className={cn('grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-xl border bg-surface px-4 py-3 lg:grid-cols-[6.5rem_1fr_auto]', cancelled ? 'border-dashed border-line opacity-70' : 'border-line', found && 'border-gold outline-2 outline-gold')}>
+    <li ref={card} tabIndex={found ? -1 : undefined} className={cn('grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-xl border bg-surface px-4 py-3 lg:grid-cols-[6.5rem_1fr_auto]', cancelled ? 'border-dashed border-line' : 'border-line', found && 'border-gold outline-2 outline-gold')}>
       <div className="tabular order-1 text-[14px] font-semibold whitespace-nowrap">
         {t.format(b.start)}
         {!compact && <span className="ml-1.5 text-[12.5px] font-normal text-muted-foreground lg:ml-0 lg:block">{b.durationMin} min</span>}
       </div>
       <div className="order-3 col-span-2 min-w-0 lg:order-2 lg:col-span-1">
         <p className="flex flex-wrap items-center gap-2 font-medium">
-          <span className={cn('min-w-0 wrap-anywhere', cancelled && 'line-through')}>{b.guestName}</span>
+          <span className={cn('min-w-0 wrap-anywhere', cancelled && 'text-muted-foreground line-through')}>{b.guestName}</span>
           {came.pill}
           {isNew && <span className="rounded-full bg-action-tint px-2 py-0.5 text-[12px] font-semibold text-accent-ink">New</span>}
           {b.saidYes && remindAs && !cancelled && <span className="rounded-full bg-success-tint px-2 py-0.5 text-[12px] font-semibold text-success">Said yes</span>}

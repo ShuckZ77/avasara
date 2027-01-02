@@ -27,6 +27,14 @@ export function detailProblems(d: Details, { byPhone, hostName, tz, questions = 
   return e
 }
 
+/** The mistakes still to show after a change: a field the guest has just changed is not wrong until they confirm again. */
+export function stillWrong(e: DetailErrors, before: Details, now: Details): DetailErrors {
+  const { answers, ...fields } = e
+  const left: DetailErrors = Object.fromEntries(Object.entries(fields).filter(([k]) => before[k as keyof Details] === now[k as keyof Details]))
+  const wrong = Object.entries(answers ?? {}).filter(([id]) => before.answers[id] === now.answers[id])
+  return wrong.length ? { ...left, answers: Object.fromEntries(wrong) } : left
+}
+
 export function answerProblem(q: Question, given: GivenAnswers): string | null {
   const r = checkAnswers([q], answersTo([q], given))
   return r.ok ? null : r.message

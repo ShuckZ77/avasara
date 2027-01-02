@@ -45,11 +45,12 @@
 - **Your own questions:** up to five for each meeting type, from ready-made sets or your own words. You read the answers on the booking, in the invite and in your sheet.
 - **Meet anywhere:** Google Meet, phone, WhatsApp call, your own Zoom or Teams link, or in person.
 - **Bookings in one place:** today and tomorrow at a glance with one-tap WhatsApp reminders, private notes only you can see, a mark for who came, and "Book next" for the same person. The **I'm attending** tab lists meetings you booked with others.
+- **Fewer no-shows:** your reminder carries a "Still coming?" link. The guest taps Yes, or frees the time for someone else.
 - **Offer times:** pick up to three free times and get a ready WhatsApp text with your link.
 - **Insights:** which meetings and which places (WhatsApp, website, QR) bring bookings. No cookies.
 
 ### For your guests
-- **No account needed.** They pick a meeting, a day and a time, shown in their own time zone, and book.
+- **No account needed,** unless you ask guests to sign in with Google (off by default, per meeting type; it stops made-up email addresses). They pick a meeting, a day and a time, shown in their own time zone, and book.
 - **A private link** to move or cancel, plus an "add to calendar" link for Google and an .ics file for other calendars.
 - **Phone-first pages** that load fast on slow networks.
 

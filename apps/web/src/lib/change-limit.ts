@@ -28,5 +28,5 @@ export function leftLine(until: Date, now: number, tz: string): string {
 export function moveLine(notice: number | undefined, start: Date, now: Date = new Date(), tz: string): string | null {
   if (!notice) return null
   const until = new Date(start.getTime() - notice * MIN)
-  return until > now ? `You can change the new time until ${shortWhen(until, tz)}.` : 'The new time is soon, so you can’t move it again here.'
+  return until > now ? `You can change the new time until ${shortWhen(until, tz)}.` : 'The new time is soon, so you may not be able to change it again here.'
 }

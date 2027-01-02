@@ -34,7 +34,7 @@ import { track } from '@/lib/analytics'
 import { bookingLine } from '@/lib/change-limit'
 import type { BookFor } from '@/lib/book-next'
 import { dayPart } from '@/lib/format'
-import { answersTo, detailProblems, firstWrong, phonePrefix, type DetailErrors, type Details } from '@/lib/guest-details'
+import { answersTo, detailProblems, firstWrong, phonePrefix, emailFix, stillWrong, type DetailErrors, type Details } from '@/lib/guest-details'
 import { firstName } from '@/lib/first-name'
 import { pageFailed } from '@/lib/page-failed'
 import { LoadError } from '@/components/layout/LoadError'
@@ -135,6 +135,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
   const [details, setDetails] = useState<Details>(() => ({ name: bookFor?.name ?? '', email: bookFor?.email ?? '', phone: bookFor?.phone ?? phonePrefix(initialTimeZone()), notes: '', answers: {} }))
   const forName = bookFor && firstName(details.name)
   const [errors, setErrors] = useState<DetailErrors>({})
+  const [askedEmail, setAskedEmail] = useState<string>()
   /** The guest's Google sign-in, in memory only. Kept when the time or the meeting changes. */
   const [person, setPerson] = useState<GooglePerson | null>(null)
   const signIn = !!event?.guestGoogle && !bookFor // a host who books for someone is already signed in
@@ -242,6 +243,12 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
     if (Object.keys(errs).length) {
       track('details_invalid', { fields: Object.keys(errs).map((f) => (f === 'answers' ? 'question' : f)) })
       document.getElementById(firstWrong(errs))?.focus()
+      return
+    }
+    // Asked once per address, never forced: a wrong one means the guest gets no invite.
+    if (!who && askedEmail !== guest.email && emailFix(guest.email)) {
+      setAskedEmail(guest.email)
+      document.getElementById('f-email')?.focus()
       return
     }
     setStep('booking')
@@ -518,7 +525,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">{bookFor ? `${forName || 'Guest'}'s details` : 'Your details'}</h1>
               <p className="mt-1 text-[14px] text-muted-foreground">{pickLabel} · {event.durationMin} min</p>
               {limitLine && <p className="mt-1 text-[14px] text-muted-foreground">{limitLine}</p>}
-              {signIn && !who ? null : <GuestFields details={details} onChange={setDetails} errors={errors} event={event} hostName={host.name.split(' ')[0]} demo={store.kind === 'local'} forGuest={bookFor && (forName || 'them')}
+              {signIn && !who ? null : <GuestFields details={details} onChange={(d) => { setErrors((e) => stillWrong(e, details, d)); setDetails(d) }} errors={errors} askedEmail={askedEmail} event={event} hostName={host.name.split(' ')[0]} demo={store.kind === 'local'} forGuest={bookFor && (forName || 'them')}
                 who={who && (
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-action-tint px-3 py-2.5 text-[14px]">
                     <p ref={signedAs} tabIndex={-1} className="min-w-0 wrap-anywhere outline-none">Booking as <b className="font-semibold">{who.name}</b>, {who.email.split('@')[0]}<wbr />@{who.email.split('@')[1]}</p>

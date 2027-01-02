@@ -9,7 +9,7 @@ import { PLACEHOLDER } from '@/lib/personas'
 
 /** What a guest fills in. Each field's id is "f-" and its name in Details, so a mistake can be focused.
  *  `hostName`: the first name. */
-export function GuestFields({ details, onChange, errors, event, hostName, demo, forGuest, who }: {
+export function GuestFields({ details, onChange, errors, event, hostName, demo, forGuest, who, askedEmail }: {
   details: Details
   onChange: (d: Details) => void
   errors: DetailErrors
@@ -20,6 +20,8 @@ export function GuestFields({ details, onChange, errors, event, hostName, demo, 
   forGuest?: string
   /** In place of Name and Email: who signed in with Google. */
   who?: ReactNode
+  /** Confirm was pressed with this address, which looks like a slip: ask now, even if they never left the field. */
+  askedEmail?: string
 }) {
   const byPhone = hostCalls(event.meeting)
   const onWhatsApp = event.meeting === WHATSAPP_CALL
@@ -27,14 +29,15 @@ export function GuestFields({ details, onChange, errors, event, hostName, demo, 
   const [noting, setNoting] = useState(false)
   // Only once the guest has left the field: half an address often looks like a slip.
   const [left, setLeft] = useState(details.email)
-  const fix = left === details.email ? emailFix(details.email) : null
+  const asked = askedEmail === details.email
+  const fix = asked || left === details.email ? emailFix(details.email) : null
   return (
     <div className="mt-5 grid gap-4">
       {who ?? <><Field id="f-name" label="Name" error={errors.name}>
         <Input id="f-name" maxLength={80} autoComplete="name" value={details.name} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'f-name-err' : undefined} onChange={(e) => onChange({ ...details, name: e.target.value })} placeholder={PLACEHOLDER.guestName} />
       </Field>
       <Field id="f-email" label="Email" live error={errors.email} hint={fix
-        ? <>Did you mean {fix}? <button type="button" onClick={() => { onChange({ ...details, email: fix }); document.getElementById('f-email')?.focus() }} className="tap font-medium text-accent-ink underline">Use this</button></>
+        ? <>Did you mean {fix}? <button type="button" onClick={() => { onChange({ ...details, email: fix }); document.getElementById('f-email')?.focus() }} className="tap font-medium text-accent-ink underline">Use this</button>{asked && ' If it is right, confirm again.'}</>
         : 'For details about this meeting.'}>
         <Input id="f-email" maxLength={254} type="email" inputMode="email" autoComplete="email" value={details.email} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'f-email-err' : 'f-email-hint'} onChange={(e) => onChange({ ...details, email: e.target.value })} onBlur={() => setLeft(details.email)} placeholder={PLACEHOLDER.guestEmail} />
       </Field></>}
