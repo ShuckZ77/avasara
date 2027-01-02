@@ -83,7 +83,7 @@ export function Privacy() {
       <p>
         Bookings are kept while the host’s account is active so they can see their history. Hosts can delete their account
         themselves with “Delete my account” in Profile, once all their meetings are over or cancelled, so no guest is left with a dead
-        link. It deletes their sign-in, profile, hours, meeting types, bookings, notes, API keys and Google connection at once.
+        link. It deletes their sign-in, profile, hours, meeting types, bookings, notes, API keys, alert devices and Google connection at once.
         Events and sheets already in their own Google account stay there. If they can’t use that button, they can ask us (see contact
         below) and we do it within 30 days. Deleted information leaves the encrypted nightly copies within 30 more days. If a host changes their link name or their account is
         deleted, we keep the old link name for 12 months, so nobody else can take it and receive their guests. Anonymous visit counts

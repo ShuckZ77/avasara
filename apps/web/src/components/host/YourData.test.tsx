@@ -6,11 +6,14 @@ import { LocalStore } from '@/data/local-store'
 import { YourData } from './YourData'
 
 let store: LocalStore
+const forgetDevice = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('@/lib/push', () => ({ forgetDevice }))
 vi.mock('@/data/store', () => ({ getStore: () => store }))
 
 const weekly = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '18:00' }))
 beforeEach(async () => {
   localStorage.clear()
+  forgetDevice.mockClear()
   store = new LocalStore()
   await store.signIn()
   await store.completeSetup({ name: 'Anita Rao', handle: 'anita', timeZone: 'Asia/Kolkata', weekly, firstEvent: { title: 'Maths', durationMin: 30, meeting: 'Google Meet' } })
@@ -54,9 +57,11 @@ it('a failure is shown in the box, and can be tried again', async () => {
   fireEvent.change(screen.getByLabelText(/Type your link name/), { target: { value: 'anita' } })
   fireEvent.click(screen.getByRole('button', { name: 'Delete for good' }))
   expect((await screen.findByRole('alert')).textContent).toMatch(/Can't reach Avasara/)
+  expect(forgetDevice).not.toHaveBeenCalled() // alerts stay while the account does
   store.deleteMyAccount = real
   fireEvent.click(screen.getByRole('button', { name: 'Delete for good' }))
   await screen.findByRole('heading', { name: 'Your account is deleted' })
+  expect(forgetDevice).toHaveBeenCalledOnce() // and this browser shows no more alerts
 })
 
 it('closed by the browser while deleting (repeated Escape): opens again and shows the result', async () => {

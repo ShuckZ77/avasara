@@ -8,6 +8,7 @@ import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
 import { useSchema } from '@/hooks/useSchema'
 import { myDataFile } from '@/lib/my-data'
+import { forgetDevice } from '@/lib/push'
 import { SaveStatus, type SaveState } from './SaveStatus'
 
 /** Profile: download everything as one file, or delete the account. */
@@ -76,7 +77,11 @@ function DeleteBox({ handle, notOver, onClose }: { handle: string; notOver: numb
     e.preventDefault()
     setState('busy')
     setError('')
-    try { setState(await getStore().deleteMyAccount(typed)) } catch (err) { setError(messageOf(err)); setState('ask') }
+    try {
+      const result = await getStore().deleteMyAccount(typed)
+      void forgetDevice(getStore().push) // the server has dropped it already; the browser should too
+      setState(result)
+    } catch (err) { setError(messageOf(err)); setState('ask') }
   }
 
   const text = 'text-[14.5px] text-muted-foreground'
