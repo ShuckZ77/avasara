@@ -87,6 +87,13 @@ export interface DataStore {
   attendingBooking(id: string): Promise<GuestBooking>
   cancelAttending(id: string): Promise<void>
   moveAttending(id: string, start: Date): Promise<GuestBooking>
+  /** Booking alerts on this phone or computer (host-actions, _shared/push-api.ts). Not in the demo. */
+  readonly push?: {
+    status(endpoint?: string): Promise<PushStatus>
+    add(subscription: PushSubscriptionJSON): Promise<PushStatus>
+    remove(endpoint: string): Promise<PushStatus>
+    test(endpoint: string): Promise<boolean>
+  }
   /** Visits to the host's page for 8 weeks: counts per day and source. */
   myPageViews(): Promise<PageViews[]>
 
@@ -97,6 +104,9 @@ export interface DataStore {
   /** Moves the booking to a new free start (re-checked like a new booking). */
   guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking>
 }
+
+/** `key`: for the browser, null while alerts are not set up. `on`: this device. `others`: how many other devices. */
+export interface PushStatus { key: string | null; on: boolean; others: number }
 
 /** `day`: the host's local date. `src`: the link's ?src= tag, or ''. */
 export interface PageViews { day: string; src: string; views: number }

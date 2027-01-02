@@ -27,6 +27,7 @@
 - Logs never include tokens, codes, or emails (rule 9 in AGENTS.md). Use the `requestId` instead.
 - On `invalid_grant`, set `google_tokens.status = 'broken'`, log AVA-1003, keep the booking page working without Google, and ask the host to reconnect on Home.
 - Testing-mode 7-day expiry is expected during the showcase. Note it in the demo and submit for verification in P7.
+- `VAPID_KEY` (phone alerts, [alerts.md](alerts.md)) is made once with `node scripts/make-push-key.mjs` and lives only in Supabase secrets. The browser gets the public half from `push-status`. A new key turns alerts off on every device.
 - Ask for each scope only when its feature is switched on.
 
 ## How to test

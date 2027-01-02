@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { BellRing, CalendarClock, Mail, MessageCircle, Phone, StickyNote, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { HostNote } from '@/components/host/HostNote'
@@ -13,16 +14,18 @@ import { cn } from '@/lib/utils'
 const action = 'gap-1 px-2 sm:gap-1.5 sm:px-3 text-[14px] text-ink no-underline [&_svg]:size-3.5'
 
 /** One booking for the host: time, guest, contact buttons, notes, move and cancel. `remindAs`: the host's name, to offer a
- *  ready-written reminder (opens WhatsApp or the host's email app; the host presses Send). */
-export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, compact = false }: { b: HostBooking; timeZone: string; onCancel?: (b: HostBooking) => void; remindAs?: string; lastTime?: { day: string; text: string }; compact?: boolean }) {
+ *  ready-written reminder (opens WhatsApp or the host's email app; the host presses Send). `isNew`: made since the last visit here. `found`: the host came for this one, from an alert. */
+export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, isNew, found, compact = false }: { b: HostBooking; timeZone: string; onCancel?: (b: HostBooking) => void; remindAs?: string; lastTime?: { day: string; text: string }; isNew?: boolean; found?: boolean; compact?: boolean }) {
   const t = timeFormatter(timeZone)
   const cancelled = b.status === 'cancelled'
   const digits = b.guestPhone?.replace(/\D/g, '') ?? ''
   const onWhatsApp = digits.length >= 8
   const reminder = remindAs && !cancelled ? reminderText(b, remindAs, timeZone) : ''
+  const card = useRef<HTMLLIElement>(null)
+  useEffect(() => { if (found) { card.current?.focus({ preventScroll: true }); card.current?.scrollIntoView({ block: 'center' }) } }, [found])
   return (
     // Phones and tablets: time on top, details full width, then Move and Cancel in a row. From 1024 px: time | details | Move, Cancel.
-    <li className={cn('grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-xl border bg-surface px-4 py-3 lg:grid-cols-[6.5rem_1fr_auto]', cancelled ? 'border-dashed border-line opacity-70' : 'border-line')}>
+    <li ref={card} tabIndex={found ? -1 : undefined} className={cn('grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-xl border bg-surface px-4 py-3 lg:grid-cols-[6.5rem_1fr_auto]', cancelled ? 'border-dashed border-line opacity-70' : 'border-line', found && 'border-gold outline-2 outline-gold')}>
       <div className="tabular order-1 text-[14px] font-semibold">
         {t.format(b.start)}
         <span className="ml-1.5 text-[12.5px] font-normal text-muted-foreground lg:ml-0 lg:block">{b.durationMin} min</span>
@@ -30,6 +33,7 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, compact
       <div className="order-3 col-span-2 min-w-0 lg:order-2 lg:col-span-1">
         <p className="flex flex-wrap items-center gap-2 font-medium">
           <span className={cn(cancelled && 'line-through')}>{b.guestName}</span>
+          {isNew && <span className="rounded-full bg-action-tint px-2 py-0.5 text-[12px] font-semibold text-accent-ink">New</span>}
           {cancelled && <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[12px] text-danger">Cancelled</span>}
         </p>
         <p className="text-[13.5px] text-muted-foreground">{b.eventTitle} · {b.meeting}</p>

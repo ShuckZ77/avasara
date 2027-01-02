@@ -20,6 +20,10 @@ import { isLater, nextStep, putOff } from '@/lib/next-step'
 import { forgetLinkState } from '@/lib/routing'
 import { LoadError } from '@/components/layout/LoadError'
 import { cn } from '@/lib/utils'
+import { AlertsCard } from '@/components/host/AlertsCard'
+import { AlertsStep } from '@/components/host/AlertsStep'
+import { useAlerts } from '@/hooks/useAlerts'
+import { useNewMark } from '@/lib/new-mark'
 import { CalendarCard } from '@/components/host/CalendarCard'
 import { NextStep } from '@/components/host/NextStep'
 import { ShareKit } from '@/components/host/ShareKit'
@@ -31,6 +35,7 @@ export function Dashboard() {
   const location = useLocation()
   const bookings = useMyBookings()
   const google = useGoogle(host.profile.handle)
+  const alerts = useAlerts()
   const addresses = (useSchema() ?? 0) >= 15
   const [, setPutOff] = useState(0) // "Later" is kept on the device; this only shows it
   const { welcome, connected, unsaved } = (location.state ?? {}) as { welcome?: boolean; connected?: boolean; unsaved?: string[] }
@@ -49,9 +54,12 @@ export function Dashboard() {
       <Greeting welcome={!!welcome} connected={!!connected} items={bookings.items} style={at(0)} />
       {unsaved?.length && <p role="alert" className="rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5 text-[14px] text-warning">We couldn't save your {unsaved.join(', ')}. Add {unsaved.join().match(/,| and /) ? 'them' : 'it'} in <Link to="/app/meetings">Meetings</Link>.</p>}
       {step && <NextStep key={step.kind} step={step} google={google} url={linkFor(host.profile.handle)} style={at(1)} onPress={() => { pressed.current = true }} onLater={() => { putOff(step.kind); setPutOff((n) => n + 1) }} />}
+      {/* Last in line: only once nothing above is waiting, and we know how Google stands. */}
+      {!step && !welcome && (!google.cloud || google.status) && !!bookings.items?.length && <AlertsStep {...alerts} />}
       <div className="stagger" style={at(2)}><LinkCard host={host} quiet={!!step} /></div>
       <UpcomingPreview {...bookings} className="stagger" style={at(3)} />
       <div className="stagger" style={at(4)}><CalendarCard google={google} asked={step?.kind === 'connect'} /></div>
+      <AlertsCard {...alerts} />
       <SetupCard host={host} style={at(5)} />
     </div>
   )
@@ -172,6 +180,7 @@ function UpcomingPreview({ items, error, reload, className, style }: ReturnType<
   const [now] = useState(() => Date.now())
   const tz = host.profile.timeZone
   const next = upcoming(items, now)
+  const isNew = useNewMark(host.profile.id, items, next.slice(0, 3))
   const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })
   const dayOf = (b: HostBooking) => toZoned(b.start, tz).date
   const today = toZoned(new Date(now), tz).date
@@ -194,7 +203,7 @@ function UpcomingPreview({ items, error, reload, className, style }: ReturnType<
             <div key={b.id} className="stagger" style={{ '--d': i + 1 } as CSSProperties}>
               {/* Each day is named once, above its first meeting. */}
               {(i === 0 || dayOf(shown[i - 1]) !== dayOf(b)) && <p className={cn('mb-1 text-[12.5px] font-medium text-muted-foreground', i > 0 && 'mt-2')}>{dayOf(b) === today ? 'Today' : dayFmt.format(b.start)}</p>}
-              <ul><BookingItem b={b} timeZone={tz} compact /></ul>
+              <ul><BookingItem b={b} timeZone={tz} isNew={isNew(b)} compact /></ul>
             </div>
           ))}
         </div>

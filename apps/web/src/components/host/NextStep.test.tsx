@@ -9,6 +9,7 @@ import { Dashboard } from '@/pages/Dashboard'
 import { nextStep } from '@/lib/next-step'
 
 vi.mock('@/lib/google-identity', () => ({ loadGoogleIdentity: vi.fn().mockResolvedValue({}), requestCalendarCode: vi.fn().mockResolvedValue('code'), scopesFor: () => '' }))
+vi.mock('@/lib/push', () => ({ look: async () => ({ view: 'off', key: 'k', others: 0 }), remembered: () => null }))
 
 const ON = { connected: true, healthy: true, calendar: true }
 const OFF = { connected: false, healthy: false, calendar: false }
@@ -36,10 +37,10 @@ it.each([
 // The card on My Home, in a cloud build.
 let status = vi.fn()
 const connectCalendar = vi.fn()
-async function home(bookings: HostBooking[] = []) {
+async function home(bookings: HostBooking[] = [], more = {}) {
   const store = new LocalStore()
   const host = { ...await store.signIn(), eventTypes: [demo()] }
-  Object.assign(store, { kind: 'supabase', calendarStatus: status, reminders: async () => undefined, connectCalendar, listMyBookings: async () => bookings })
+  Object.assign(store, { kind: 'supabase', calendarStatus: status, reminders: async () => undefined, connectCalendar, listMyBookings: async () => bookings, ...more })
   setStore(store)
   render(<MemoryRouter><HostAreaContext value={{ host, setHost: () => {} }}><Dashboard /></HostAreaContext></MemoryRouter>)
 }
@@ -96,4 +97,27 @@ it('no card when the state of Google could not be read: its own card says so, an
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByRole('region', { name: 'Next step' })).toHaveTextContent('Connect Google Calendar')
   expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+})
+
+it('alerts come last: one card at a time, and only once Google\'s state is known', async () => {
+  vi.stubGlobal('Notification', { permission: 'default' })
+  const start = new Date(Date.now() + 864e5)
+  const one: HostBooking = { id: 'b1', eventTitle: 'Demo class', durationMin: 30, meeting: 'Google Meet', guestName: 'Rahul Verma', guestEmail: 'r@example.com', start, end: new Date(+start + 18e5), status: 'confirmed', createdAt: new Date() }
+  const alerts = () => screen.queryByText('Get told when someone books')
+  const open = async (bookings: HostBooking[]) => { await home(bookings, { push: {} }); await screen.findByRole('heading', { name: 'Alerts on this device' }) }
+  status.mockResolvedValue({ ...ON, healthy: false })
+  await open([one])
+  expect(await screen.findByRole('region', { name: 'Next step' })).toHaveTextContent('Reconnect Google Calendar')
+  expect(alerts()).toBeNull()
+  cleanup(); status.mockRejectedValue(new Error('down'))
+  await open([one])
+  expect(alerts()).toBeNull()
+  cleanup(); status.mockResolvedValue(ON)
+  await open([])
+  expect(alerts()).toBeNull()
+  cleanup()
+  await open([one])
+  expect(alerts()).toBeInTheDocument()
+  expect(card()).toBeNull()
+  vi.unstubAllGlobals()
 })

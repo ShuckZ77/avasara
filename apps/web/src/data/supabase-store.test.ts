@@ -314,6 +314,17 @@ describe('SupabaseStore (host side)', () => {
     expect(await store.currentHost()).toBeNull()
   })
 
+  it('alerts on this device go through host-actions as the signed-in host', async () => {
+    const { store, calls } = storeWith((c) => (c.path === 'host-actions' ? { body: (c.body as { action: string }).action === 'push-test' ? { sent: true } : { key: 'k', on: true, others: 0 } } : undefined), { signedIn: true })
+    expect(await store.push.status()).toEqual({ key: 'k', on: true, others: 0 })
+    await store.push.add({ endpoint: 'https://push/1', expirationTime: null, keys: { p256dh: 'p', auth: 'a' } })
+    await store.push.remove('https://push/1')
+    expect(await store.push.test('https://push/1')).toBe(true)
+    expect(calls.map((c) => c.body)).toEqual([{ action: 'push-status' }, { action: 'push-add', endpoint: 'https://push/1', p256dh: 'p', auth: 'a' },
+      { action: 'push-remove', endpoint: 'https://push/1' }, { action: 'push-test', endpoint: 'https://push/1' }])
+    expect(calls[0].headers.get('Authorization')).toMatch(/^Bearer /)
+  })
+
   it('a taken link name shows AVA-2004; bad input never reaches the database', async () => {
     const { store, calls } = storeWith((c) => (c.path === 'profiles' && c.method === 'PATCH' ? pgError(409, '23505') : undefined), { signedIn: true })
     expect(await code(store.saveProfile({ name: 'Anita Rao', handle: 'priya', timeZone: 'Asia/Kolkata' }))).toBe('AVA-2004')

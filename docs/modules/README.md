@@ -13,6 +13,7 @@ One short doc per module. Each has the same four parts so you (or any AI agent) 
 | Analytics (privacy-first events, booking funnel) | [analytics.md](analytics.md) | Now (local); Supabase sink with Day 2 |
 | Sign-in and Google tokens | [auth-and-tokens.md](auth-and-tokens.md) | MVP days 1 to 2 |
 | Google Calendar (the Avasara calendar), Drive/Sheets calls | [google.md](google.md) | Live |
+| Alerts on the host's devices, and the "New" mark | [alerts.md](alerts.md) | Jan 2027 |
 | Data, tables and RLS | [data.md](data.md) | MVP day 1 onward |
 | Public API and website embed | [api.md](api.md) | Dec 2026 |
 | AI features | [ai.md](ai.md) | P4, P6 |

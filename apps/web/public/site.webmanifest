@@ -2,7 +2,7 @@
   "name": "Avasara",
   "short_name": "Avasara",
   "description": "Your booking link: share it, people pick a free time, it lands in your Google Calendar.",
-  "start_url": "./",
+  "start_url": "./app",
   "scope": "./",
   "display": "standalone",
   "background_color": "#FFF8EE",

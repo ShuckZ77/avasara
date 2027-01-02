@@ -1,11 +1,12 @@
 import { Suspense } from 'react'
 import { CalendarDays, ChartColumn, Clock, House, LogOut, UserRound, Video } from 'lucide-react'
-import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { getStore } from '@/data/store'
 import { useHost } from '@/hooks/useHost'
 import { HostAreaContext } from '@/hooks/useHostArea'
+import { forgetDevice } from '@/lib/push'
 import { cn } from '@/lib/utils'
 import { LoadError } from '@/components/layout/LoadError'
 import { Tip } from '@/components/ui/tip'
@@ -24,13 +25,15 @@ const NAV = [
 export function HostShell() {
   const { host, setHost, error, retry } = useHost()
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
   if (host === undefined) return <PageLoading label="Opening your dashboard…" />
   if (error) return <div className="mx-auto max-w-lg px-5 py-16"><h1 className="mb-4 text-2xl">Can't open your dashboard</h1><LoadError message={error} onRetry={retry} /></div>
-  if (host === null) return <Navigate to="/login" replace />
+  if (host === null) return <Navigate to="/login" replace state={{ from: pathname + search }} /> // back here after signing in: an alert opens one booking
   if (!host.setupComplete) return <Navigate to="/setup" replace />
 
   async function signOut() {
     try {
+      await forgetDevice(getStore().push) // a shared phone must not go on showing guests' names
       await getStore().signOut()
     } finally {
       navigate('/', { replace: true }) // the store always clears this browser's session, even offline

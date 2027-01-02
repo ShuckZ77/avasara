@@ -11,6 +11,8 @@ import type { CleanEvent } from './track-api.ts'
 import { IN_PERSON, usesOwnLink } from './core/model.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
+import { notifier, type PushDeps } from './push-api.ts'
+import { readVapidKey, sendPush } from './web-push.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
 import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, appSecretOk, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, GoogleError, GoogleNotFound, GoogleRevoked, GoogleSetup, moveEvent, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, withLimit, type GoogleDeps } from './google.ts'
@@ -279,8 +281,35 @@ export function sheets(): Sheets {
         setNote: async (id, note) => write('sheet-note', async (s) => { await s.setNote?.(id, note) }),
       }
     },
+    // After the answer, and one more try after 5 seconds for the devices that asked for it.
+    notify: notifier(devices, (work) => later('push', work, [0, 5_000])),
   }
 }
+
+/** The host's alert devices (0015), and sending to them (push-api.ts). */
+const devices: Omit<PushDeps, 'userFromJwt'> = {
+  key: () => readVapidKey(Deno.env.get('VAPID_KEY')),
+  async devices(hostId) {
+    const { data, error } = await sb.from('push_devices').select('id,endpoint,p256dh,auth').eq('host_id', hostId).order('created_at', { ascending: false })
+    if (error) throw error
+    return data ?? []
+  },
+  async save(hostId, device) {
+    const { error } = await sb.from('push_devices').upsert({ ...device, host_id: hostId, created_at: new Date().toISOString() }, { onConflict: 'endpoint' })
+    if (error) throw error
+  },
+  // By id: a filter lands in the log of addresses, and the endpoint is a key to that phone.
+  async remove(hostId, ids) {
+    const { error } = await sb.from('push_devices').delete().eq('host_id', hostId).in('id', ids)
+    if (error) throw error
+  },
+  send: (device, text, key) => sendPush(device, text, key, SITE_URL, fetch),
+  log: (line) => console.log(JSON.stringify(line)),
+}
+export const pushDeps: PushDeps = { ...devices, userFromJwt: async (jwt) => {
+  const { data, error } = await sb.auth.getUser(jwt)
+  return error ? null : data.user?.id ?? null
+} }
 
 /** The host's "Avasara bookings" sheet itself, when turned on. */
 const hostSheet: Sheets = {

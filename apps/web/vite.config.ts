@@ -86,6 +86,8 @@ function csp(): Plugin {
         // https://developers.google.com/search/docs/crawling-indexing/block-indexing
         // (/u/* is answered by functions/u/[[path]].ts, which sends its own; this line is for when that one is skipped.)
         ...['/u/*', '/b/*', '/demo/b/*', '/app', '/app/*', '/setup', '/attending', '/attending/*', '/login', '/stats'].flatMap((p) => [p, '  X-Robots-Tag: noindex']),
+        '/sw.js', // a new version must reach every device: never kept
+        '  Cache-Control: no-cache',
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
         '',
