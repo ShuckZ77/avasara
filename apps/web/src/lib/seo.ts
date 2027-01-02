@@ -16,23 +16,33 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
     updated: '2026-12-21',
   },
   '/guides/calendly-alternative': {
-    title: 'Free, open-source Calendly alternative | Avasara',
-    description: 'Compare Avasara with the free plans of Calendly, Cal.com and Google Calendar booking pages, including when one of them is the better choice.',
-    updated: '2026-12-15',
+    title: 'Free Calendly alternative, open source, compared | Avasara',
+    description: 'Is Calendly free? One event type is. Compare the free plans of Calendly, Cal.com, Google Calendar and Avasara, and when each is the better choice.',
+    updated: '2027-01-02',
   },
   '/guides/whatsapp-booking-link': {
-    title: 'WhatsApp booking link: let people pick a time | Avasara',
-    description: 'How to share a booking link on WhatsApp so people pick a free time themselves. Free, with no app or account needed for your guests.',
-    updated: '2026-12-15',
+    title: 'WhatsApp appointment booking with a free link | Avasara',
+    description: 'Let people book a time from WhatsApp with one free link. No bot, no WhatsApp API and no app for your guests. Each booking goes to your Google Calendar.',
+    updated: '2027-01-02',
   },
   '/guides/tutors-and-coaches': {
-    title: 'Booking link for tutors and coaches | Avasara',
-    description: 'A free booking link for tutors, coaches and counsellors: set your hours, take trial classes and doubt sessions, and keep a list in your own Google Sheet.',
+    title: 'Demo class booking link for tutors and coaches | Avasara',
+    description: 'A free booking link for tutors and coaches: demo classes, one-to-one classes, doubt sessions and parent calls, with a list in your own Google Sheet.',
     updated: '2027-01-02',
   },
   '/guides/doctors-and-clinics': {
     title: 'Appointment booking link for doctors | Avasara',
     description: 'A simple appointment link for individual doctors, therapists and small clinics: in person, by phone or on video. What it does, and what it is not for.',
+    updated: '2027-01-02',
+  },
+  '/guides/appointment-messages': {
+    title: 'Appointment messages to copy for WhatsApp and SMS | Avasara',
+    description: 'Ready-to-send appointment messages for clients, patients and parents: confirm, remind, move, cancel and missed visits. Short, polite, free to copy.',
+    updated: '2027-01-02',
+  },
+  '/guides/google-calendar-booking-page': {
+    title: 'Google Calendar appointment schedule: free limits | Avasara',
+    description: "What a free Google account's booking page can and can't do, how to set it up on a computer, and when a separate booking link is worth it.",
     updated: '2027-01-02',
   },
   '/developers': {

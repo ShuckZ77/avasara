@@ -1,13 +1,15 @@
+import { Link } from 'react-router-dom'
+import { Comparison } from './Comparison'
 import { GuideLayout } from './GuideLayout'
 
-const TOOLS = ['Avasara', 'Calendly Free', 'Cal.com Individuals', 'Google Calendar booking page (personal account)']
-// Checked against each company's own pages on 15 Dec 2026 (links under the comparison). Re-check before editing.
+const TOOLS = ['Avasara', 'Calendly Free', 'Cal.com Individuals', 'Google booking page, personal account']
+// Checked against each company's own pages on 2 Jan 2027 (links under the comparison). Re-check before editing.
 const ROWS: [string, ...string[]][] = [
   ['Meeting types', 'Up to 50', '1', 'Unlimited', '1 booking page'],
   ['Google Meet link', 'Yes', 'Yes', 'Yes', 'Yes'],
   ['Calendars checked', 'Your main Google calendar', '1', 'Unlimited', 'Checking several needs a paid plan'],
   ['Automatic reminder emails', 'Not yet', 'Paid plans', 'Yes', 'Listed under paid plans'],
-  ['Live copy in your own Google Sheet', 'Yes, built in', 'We found none built in', 'Not listed on its pricing page', 'Not listed'],
+  ['Live copy in your own Google Sheet', 'Yes, built in', 'Not listed on its pricing page', 'Not listed on its pricing page', 'Not in Google’s help on booking pages'],
   ['Open source', 'Yes (MIT)', 'No', 'Hosted version: no, since April 2026. Cal.diy, which you host yourself: yes (MIT)', 'No'],
 ]
 
@@ -18,24 +20,16 @@ export function CalendlyAlternative() {
       title="A free, open-source Calendly alternative"
       answer="Avasara is a free booking link for people who use Google Calendar. You can add as many meeting types as you need, and your bookings go into your own Google account. If you need team scheduling or lots of integrations, Calendly or Cal.com will suit you better today."
     >
+      <h2>Is Calendly free?</h2>
+      <p>Yes, for one event type and one calendar. Automatic reminders need a paid plan. The next plan is $10 a seat a month when paid yearly. <a href="https://calendly.com/pricing">Calendly’s prices</a>, checked on 2 January 2027.</p>
+
+      <h2>Is Cal.com still open source?</h2>
+      <p>Not the version it runs for you. Cal.com announced in April 2026 that its main code was going closed. It released <a href="https://github.com/calcom/cal.diy">Cal.diy</a>, which you host yourself, under the MIT licence. <a href="https://cal.com/blog/cal-com-goes-closed-source-why">Cal.com’s announcement</a>, checked on 2 January 2027.</p>
+
       <h2>Free plans compared</h2>
-      <div className="grid gap-3">
-        {ROWS.map(([feature, ...values]) => (
-          <section key={feature} className="rounded-2xl border border-line bg-surface p-4">
-            <h3 className="font-sans text-[16.5px] font-semibold">{feature}</h3>
-            <dl className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-              {values.map((v, i) => (
-                <div key={TOOLS[i]}>
-                  <dt className={i ? 'text-[13.5px] text-muted-foreground' : 'text-[13.5px] font-semibold text-accent-ink'}>{TOOLS[i]}</dt>
-                  <dd className="text-[15px]">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ))}
-      </div>
+      <Comparison label="Free plans compared" tools={TOOLS} rows={ROWS} />
       <p className="text-[14px] text-muted-foreground">
-        Checked on 15 December 2026. Plans change, so confirm on each company’s page:{' '}
+        Checked on 2 January 2027. Plans change, so confirm on each company’s page:{' '}
         <a href="https://calendly.com/pricing">Calendly</a>, <a href="https://cal.com/pricing">Cal.com</a>,{' '}
         <a href="https://cal.com/blog/cal-com-goes-closed-source-why">Cal.com’s move to closed source</a>,{' '}
         <a href="https://support.google.com/calendar/answer/16287038">Google Calendar</a>.
@@ -53,7 +47,7 @@ export function CalendlyAlternative() {
         <li><b>You schedule for a team.</b> Avasara has no team pages, and can’t share bookings out between people yet. Look at the paid plans of Calendly or Cal.com.</li>
         <li><b>You need automatic reminder emails.</b> Cal.com includes them free.</li>
         <li><b>You use Outlook or Apple Calendar.</b> Avasara works with Google Calendar only.</li>
-        <li><b>You need just one simple page.</b> Google Calendar’s own booking page may be enough.</li>
+        <li><b>You need just one simple page.</b> Google Calendar’s own <Link to="/guides/google-calendar-booking-page">free booking page</Link> may be enough.</li>
       </ul>
 
       <h2>How to switch</h2>

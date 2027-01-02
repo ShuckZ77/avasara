@@ -28,6 +28,8 @@ export const pages = {
   guideWhatsApp: () => import('@/pages/guides/WhatsAppBookingLink'),
   guideTutors: () => import('@/pages/guides/TutorsAndCoaches'),
   guideDoctors: () => import('@/pages/guides/DoctorsAndClinics'),
+  guideMessages: () => import('@/pages/guides/AppointmentMessages'),
+  guideGoogle: () => import('@/pages/guides/GoogleCalendarBookingPage'),
 }
 export type PageName = keyof typeof pages
 

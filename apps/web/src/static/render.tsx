@@ -2,8 +2,10 @@ import type { ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
 import { Developers } from '@/pages/Developers'
+import { AppointmentMessages } from '@/pages/guides/AppointmentMessages'
 import { CalendlyAlternative } from '@/pages/guides/CalendlyAlternative'
 import { DoctorsAndClinics } from '@/pages/guides/DoctorsAndClinics'
+import { GoogleCalendarBookingPage } from '@/pages/guides/GoogleCalendarBookingPage'
 import { TutorsAndCoaches } from '@/pages/guides/TutorsAndCoaches'
 import { WhatsAppBookingLink } from '@/pages/guides/WhatsAppBookingLink'
 import { Privacy } from '@/pages/legal/Privacy'
@@ -15,6 +17,8 @@ const COMPONENTS: Record<string, ComponentType> = {
   '/guides/whatsapp-booking-link': WhatsAppBookingLink,
   '/guides/tutors-and-coaches': TutorsAndCoaches,
   '/guides/doctors-and-clinics': DoctorsAndClinics,
+  '/guides/appointment-messages': AppointmentMessages,
+  '/guides/google-calendar-booking-page': GoogleCalendarBookingPage,
   '/developers': Developers,
   '/privacy': Privacy,
   '/terms': Terms,
