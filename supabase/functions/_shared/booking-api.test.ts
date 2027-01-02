@@ -38,8 +38,9 @@ function memoryDb(intro: Partial<EventTypeRow> = {}) {
       if (rows.some((b) => active(b) && overlaps(b, row))) throw { code: '23P01' } // bookings_no_overlap
       rows.push({ ...(intro.change_notice_min === undefined ? {} : AFTER_0016), ...row, created_at: NOW.toISOString() })
     },
-    async updateBooking(id, patch) {
+    async updateBooking(id, patch, still) {
       const b = rows.find((x) => x.id === id)!
+      if (still && (b.status !== still.status || b.start_utc !== still.start_utc)) return false
       const next = { ...b, ...patch }
       if (active(next) && rows.some((o) => o.id !== id && active(o) && overlaps(o, next))) throw { code: '23P01' }
       Object.assign(b, patch)
@@ -534,6 +535,14 @@ describe('a meeting that has started', () => {
     }
     expect((await ask('get')).status).toBe('confirmed')
     expect(rows[0].start_utc).toBe('2027-01-04T04:30:00.000Z')
+  })
+  it('cancelled while a move is being saved: it stays cancelled, and the guest is told so', async () => {
+    const { db, rows } = memoryDb()
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-05T04:30:00Z', guest }, db, clock)
+    const before = rows[0].start_utc
+    const slow = { forHost: async () => { rows[0].status = 'cancelled'; return null } } // connecting to Google takes a moment
+    expect(await code(manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-05T05:30:00Z' }, db, clock, slow))).toBe('AVA-3007')
+    expect(rows[0]).toMatchObject({ status: 'cancelled', start_utc: before })
   })
   it('the host still can: they may need to put a past booking right', async () => {
     const { hostChange } = await import('./host-api.ts')

@@ -414,12 +414,15 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
       // answer until it starts.
       ...('coming_start' in row ? { attended: null, coming_start: null, ...(guest ? {} : { change_notice_min: null }) } : {}),
     }
+    let saved: boolean | void
     try {
-      await db.updateBooking(id, change)
+      saved = await db.updateBooking(id, change, row)
     } catch (e) {
       if (dbCode(e) === '23P01') fail('AVA-3001')
       throw e
     }
+    // Cancelled or moved by the other side while we asked Google: start again from what is true now.
+    if (saved === false) return changeBooking('reschedule', (await db.bookingById(id)) ?? fail('AVA-3006'), newStart, db, clock, calendars, log, sheets, guard, guest)
     row = { ...row, ...change }
     const done = await tell('move')
     invited = !!done
