@@ -14,6 +14,7 @@ const NOT_YET = 'team scheduling, automatic reminders, payments, webhooks, Outlo
  * Guides and legal pages get their own file with the full page in #static (the app replaces it: lib/static-page.ts).
  * The home text goes in <noscript> instead: the host serves index.html for EVERY unknown path, so visible home text
  * would flash on guests' booking pages.
+ * When these words change, also change the date of '/' in src/lib/seo.ts (sitemap).
  * Google asks that the home page describes the app and links to the privacy policy:
  * https://support.google.com/cloud/answer/13464321
  */

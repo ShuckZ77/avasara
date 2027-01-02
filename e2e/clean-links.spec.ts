@@ -77,6 +77,10 @@ test('clean links: home, privacy and terms have real text without JavaScript (cr
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   }
   expect(titles.size).toBe(10)
+  // Copy can't work before the app loads, so the ready-made page doesn't offer it.
+  await page.goto('/guides/appointment-messages')
+  await expect(page.locator('#static pre').first()).toBeVisible()
+  await expect(page.locator('#static button').first()).toBeHidden()
   await context.close()
 })
 
@@ -89,6 +93,8 @@ test('clean links: the app takes over a ready-made page without leaving a second
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   await page.getByRole('navigation', { name: 'More guides' }).getByRole('link', { name: 'For tutors and coaches' }).click()
   await expect(page).toHaveTitle(/tutors and coaches/)
+  await page.goto('guides/appointment-messages')
+  await expect(page.getByRole('button', { name: /^Copy / }).first()).toBeVisible()
   expect(errors).toEqual([])
 })
 
