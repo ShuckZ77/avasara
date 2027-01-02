@@ -10,7 +10,6 @@ import { SiteHeader } from '@/components/layout/SiteHeader'
 import { useReveal } from '@/hooks/useReveal'
 import { track } from '@/lib/analytics'
 import { hasSessionHint } from '@/lib/session-hint'
-import { shownLink } from '@/lib/links'
 
 // Voice: plain and polite first, then one dry smile per section, never a joke that hides what we do. Every claim must be
 // true today, or carry the "Coming soon" label.
@@ -73,7 +72,6 @@ export function Landing() {
   }, [location.key, location.state])
 
   const [signedIn] = useState(hasSessionHint)
-  const heroLink = shownLink('yourname')
   return (
     <div className="min-h-svh">
       <SiteHeader>
@@ -95,12 +93,8 @@ export function Landing() {
             <h1 className="enter text-display mt-3.5 mb-5 text-ink [animation-delay:80ms]">
               Your booking link that lives in <span className="text-accent-ink">your own Google.</span>
             </h1>
-            <p className="enter text-lede mb-5 max-w-[30em] text-muted-foreground [animation-delay:160ms]">
+            <p className="enter text-lede mb-7 max-w-[30em] text-muted-foreground [animation-delay:160ms]">
               Share one link. People choose a time you are free, and it lands in your Google Calendar. “Does Tuesday work for you?” can finally retire.
-            </p>
-            <p className="enter mb-7 inline-flex max-w-full items-center gap-2 rounded-full border-2 border-gold bg-surface py-1.5 pr-4 pl-1.5 [animation-delay:200ms]">
-              <span className="rounded-full bg-action-tint px-2.5 py-0.5 text-[12px] font-semibold text-accent-ink">Your link</span>
-              <span className="truncate text-[15px] font-medium">{heroLink.prefix}<span className="text-accent-ink">{heroLink.name}</span></span>
             </p>
             <div className="enter flex flex-wrap gap-3 [animation-delay:240ms]">
               <Button variant="action" size="lg" asChild>
