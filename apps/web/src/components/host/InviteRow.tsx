@@ -27,7 +27,7 @@ function InvitePreview({ v, hostName }: { v: EventTypeInput; hostName: string })
       {usesOwnLink(v.meeting) && v.joinLink && <p className="mt-1.5 break-all">Join: {v.joinLink}</p>}
       {v.meeting === IN_PERSON && v.address?.trim() && <p className="mt-1.5 wrap-anywhere whitespace-pre-line">Where: {v.address.trim()}</p>}
       <p className="mt-1.5">Need to change it? <span className="text-accent-ink underline">Reschedule or cancel</span></p>
-      <p className="mt-1.5">Rahul's notes and phone, if given.</p>
+      <p className="mt-1.5">Rahul's notes{v.questions?.length ? ', answers' : ''} and phone, if given.</p>
       <p className="mt-1.5 text-muted-foreground">Google adds the date, {v.meeting === GOOGLE_MEET ? 'the Meet link, ' : ''}and Yes, No and Maybe buttons.</p>
     </div>
   )
