@@ -8,7 +8,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-heading: "Fraunces", Georgia, serif;
+  --font-heading: "Fraunces", "Fraunces stand-in A", "Fraunces stand-in B", Georgia, serif;
   /* Plus Jakarta Sans: crisp, compact UI text. Fraunces only for big headings. Hindi later: Noto Sans Devanagari. */
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
 
@@ -122,16 +122,6 @@
   /* Page entrance: short and subtle (a hint of arrival, never a wait). */
   .enter {
     animation: enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  /* Reveal once on scroll (see useReveal). Use below the fold only. */
-  .reveal {
-    opacity: 0;
-    transform: translateY(18px);
-    transition: opacity 500ms ease-out, transform 500ms ease-out;
-  }
-  .reveal.is-in {
-    opacity: 1;
-    transform: none;
   }
   /* Cards that respond to the pointer: lift + gold border. */
   .lift {
@@ -284,7 +274,7 @@ html.theme-fade, html.theme-fade * {
     animation-duration: 1ms !important;
     transition-duration: 100ms !important;
   }
-  .reveal, .enter { transform: none; }
+  .enter { transform: none; }
   .breathe, .twinkle, .bar-grow, .pop-in { animation: none; }
   .sheen::after, .sheen-wait::after { content: none; }
   .loading-in { animation-delay: 200ms; animation-duration: 1ms; }
