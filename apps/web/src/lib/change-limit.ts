@@ -10,8 +10,8 @@ export const shortWhen = (d: Date, tz: string) =>
 /** In the editor's closed row. */
 export const limitSummary = (min = CHANGE_NOTICE_DEFAULT) => (min ? `changes until ${hoursBefore(min)}` : 'changes until it starts')
 
-/** Before a guest confirms. Null: until the start, so nothing to say. */
-export function bookingLine(notice: number | undefined, start: Date, now: Date, tz: string): string | null {
+/** Before a guest confirms. `now`: this minute, not when the page was opened. Null: until the start, so nothing to say. */
+export function bookingLine(notice: number | undefined, start: Date, now: Date = new Date(), tz: string): string | null {
   if (!notice) return null
   const until = new Date(start.getTime() - notice * MIN), fixed = now.getTime() + FIX_MINUTES * MIN
   if (until.getTime() > fixed) return `You can move or cancel until ${shortWhen(until, tz)}.`
@@ -25,7 +25,7 @@ export function leftLine(until: Date, now: number, tz: string): string {
 }
 
 /** Before a guest moves: the limit counts from the new time, and there are no second 15 minutes. */
-export function moveLine(notice: number | undefined, start: Date, now: Date, tz: string): string | null {
+export function moveLine(notice: number | undefined, start: Date, now: Date = new Date(), tz: string): string | null {
   if (!notice) return null
   const until = new Date(start.getTime() - notice * MIN)
   return until > now ? `You can change the new time until ${shortWhen(until, tz)}.` : 'The new time is soon, so you can’t move it again here.'

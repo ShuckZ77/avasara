@@ -42,6 +42,7 @@ it('too late: no move, but "I can’t come" frees the time and is marked late', 
   at = new Date('2027-01-05T06:00:00Z')
   b.open()
   expect(await screen.findByText(/too late to move this here\. Changes closed on .*10:00\sAM/i)).toHaveTextContent('contact Tony the way you got this link')
+  expect(screen.queryByText(/If you move this booking later/)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Reschedule' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'I can’t come' }))
@@ -75,6 +76,42 @@ it('the limit passed while picking a new time: back to the booking, with the sam
   expect(screen.getByRole('button', { name: 'I can’t come' })).toBeInTheDocument()
 })
 
+it('a phone whose clock is ahead: the server says it has not started, so "I can’t come" is there', async () => {
+  const b = await booked()
+  at = new Date('2027-01-06T04:00:00Z') // half an hour before, at the server
+  vi.mocked(Date.now).mockReturnValue(Date.parse('2027-01-06T05:00:00Z'))
+  b.open()
+  expect(await screen.findByRole('button', { name: 'I can’t come' })).toBeInTheDocument()
+  expect(screen.queryByText(/has started/)).toBeNull()
+})
+
+it('a second tap while the answer is on its way does nothing', async () => {
+  const b = await booked()
+  at = new Date('2027-01-05T06:00:00Z')
+  let answer = () => {}
+  const sent = vi.spyOn(store, 'guestCancel').mockImplementation(() => new Promise((done) => { answer = done }))
+  b.open()
+  fireEvent.click(await screen.findByRole('button', { name: 'I can’t come' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'I can’t come' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'I can’t come' })).toBeDisabled())
+  fireEvent.click(screen.getByRole('button', { name: 'I can’t come' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  answer()
+  expect(await screen.findByRole('heading', { name: 'Booking cancelled' })).toBeInTheDocument()
+  expect(sent).toHaveBeenCalledTimes(1)
+})
+
+it('moving from a page that was open a while: the limit counts from this minute', async () => {
+  const b = await booked()
+  b.open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Reschedule' }))
+  await screen.findAllByRole('button', { name: /^11:30/ })
+  fireEvent.click(screen.getByRole('button', { name: /^Tue.*times$/ }))
+  at = new Date('2027-01-04T06:30:00Z'); vi.setSystemTime(at) // noon
+  fireEvent.click((await screen.findAllByRole('button', { name: /^\d+:\d\d/ }))[0])
+  expect(screen.getByText(/so you can’t move it again here/)).toBeInTheDocument()
+})
+
 it('a booking with the old rule: no line, both buttons until the start', async () => {
   const b = await booked()
   const real = store.getGuestBooking.bind(store)
@@ -95,4 +132,14 @@ it('booking: the limit is there before Confirm, and again with the private link'
   fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
   await waitFor(() => expect(screen.getByRole('heading', { name: "You're booked" })).toBeInTheDocument(), { timeout: 3000 })
   expect(screen.getByText(/You can change it here until 8:15\sAM\./i)).toBeInTheDocument()
+})
+
+it('booking from a page that was open a while: the line counts from this minute', async () => {
+  render(<MemoryRouter initialEntries={['/u/priya']}><Routes><Route path="/u/:handle" element={<BookingPage />} /></Routes></MemoryRouter>)
+  fireEvent.click(await screen.findByRole('button', { name: /Intro call/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Tue.*times$/ }))
+  at = new Date('2027-01-04T06:30:00Z'); vi.setSystemTime(at) // noon: tomorrow morning is inside 24 hours now
+  fireEvent.click((await screen.findAllByRole('button', { name: /^\d+:\d\d/ }))[0])
+  fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
+  expect(screen.getByText(/only for 15 minutes after booking/)).toBeInTheDocument()
 })

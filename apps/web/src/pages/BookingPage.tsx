@@ -302,7 +302,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     : null
 
   const pickLabel = pick && day ? `${fmtLong.format(pick)}, ${fmtTime.format(pick)}` : ''
-  const limitLine = pick && event ? bookingLine(event.changeNoticeMin, pick, now, tz) : null
+  const limitLine = pick && event ? bookingLine(event.changeNoticeMin, pick, nowProp, tz) : null
 
   return (
     <div className="flex min-h-svh flex-col">
