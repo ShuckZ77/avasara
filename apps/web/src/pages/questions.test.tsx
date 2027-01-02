@@ -146,7 +146,7 @@ it('a slip in the email is offered a fix after leaving the field, never while ty
   fireEvent.change(email, { target: { value: 'rahul@gmail.co' } })
   fill('Name', 'Rahul Verma')
   confirm() // straight from the field: asked once, and nothing is booked yet
-  expect(screen.getByRole('status')).toHaveTextContent('Did you mean rahul@gmail.com? Use this If it is right, confirm again.')
+  expect(screen.getByRole('status')).toHaveTextContent('Did you mean rahul@gmail.com? Use this or confirm again if yours is right.')
   expect(document.activeElement).toBe(email)
   expect(screen.queryByText('Booking…')).toBeNull()
   confirm()

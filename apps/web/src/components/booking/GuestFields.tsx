@@ -37,7 +37,7 @@ export function GuestFields({ details, onChange, errors, event, hostName, demo, 
         <Input id="f-name" maxLength={80} autoComplete="name" value={details.name} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'f-name-err' : undefined} onChange={(e) => onChange({ ...details, name: e.target.value })} placeholder={PLACEHOLDER.guestName} />
       </Field>
       <Field id="f-email" label="Email" live error={errors.email} hint={fix
-        ? <>Did you mean {fix}? <button type="button" onClick={() => { onChange({ ...details, email: fix }); document.getElementById('f-email')?.focus() }} className="tap font-medium text-accent-ink underline">Use this</button>{asked && ' If it is right, confirm again.'}</>
+        ? <>Did you mean {fix}? <button type="button" onClick={() => { onChange({ ...details, email: fix }); document.getElementById('f-email')?.focus() }} className="tap font-medium text-accent-ink underline">Use this</button>{asked && ' or confirm again if yours is right.'}</>
         : 'For details about this meeting.'}>
         <Input id="f-email" maxLength={254} type="email" inputMode="email" autoComplete="email" value={details.email} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'f-email-err' : 'f-email-hint'} onChange={(e) => onChange({ ...details, email: e.target.value })} onBlur={() => setLeft(details.email)} placeholder={PLACEHOLDER.guestEmail} />
       </Field></>}
