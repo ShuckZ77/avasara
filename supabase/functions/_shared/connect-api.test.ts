@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { googleCalendar, type ConnectDeps } from './connect-api.ts'
 import { decrypt, encrypt, importKey } from './crypto.ts'
 import { APP_CALENDAR_SCOPES, CALENDAR_SCOPES } from './google.ts'
+import { SHEET_HEADER } from './sheet-row.ts'
 
 const idToken = (o: object) => `x.${btoa(JSON.stringify(o)).replace(/=+$/, '')}.y`
 async function setup(tokenReply: Record<string, unknown> & { status?: number }, drive: { trashed?: boolean; tagged?: string | null } = {}) {
@@ -22,7 +23,7 @@ async function setup(tokenReply: Record<string, unknown> & { status?: number }, 
       if (path === '/v4/spreadsheets') return ok({ spreadsheetId: 'SheetId_0123456789abcdefghij', spreadsheetUrl: 'https://docs.google.com/x', sheets: [{ properties: { sheetId: 0 } }] })
       if (path === '/drive/v3/files') return ok({ files: drive.tagged ? [{ id: drive.tagged }] : [] })
       if (path.startsWith('/drive/v3/files/')) return ok({ id: path.split('/').pop(), trashed: !!drive.trashed })
-      if (path.endsWith('/values:batchGet')) return ok({ valueRanges: [{ values: [['booking_id'], ['b1']] }, { values: [['host_notes']] }] })
+      if (path.endsWith('/values:batchGet')) return ok({ valueRanges: [{ values: [['booking_id'], ['b1']] }, { values: [SHEET_HEADER] }] })
       if (path.includes('/values')) { sheetBodies.push(String(init?.body ?? '')); return ok({}) }
       if (path.endsWith(':batchUpdate')) return ok({})
       return new Response(JSON.stringify(tokenReply), { status: tokenReply.status ?? 200, headers: { 'Content-Type': 'application/json' } })

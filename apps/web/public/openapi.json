@@ -500,6 +500,22 @@
               "null"
             ],
             "maxLength": 1000
+          },
+          "answers": {
+            "type": "array",
+            "readOnly": true,
+            "description": "What the guest answered to your own questions on the booking page, in your order. Empty for bookings made through the API.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "answer": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },

@@ -15,7 +15,7 @@ export const ALLOWED_ORIGINS = [
 /** Cloudflare preview deploys of OUR project: https://<hash>.bookavasara.pages.dev */
 const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.bookavasara\.pages\.dev$/
 export const originAllowed = (o: string) => ALLOWED_ORIGINS.includes(o) || PREVIEW_ORIGIN.test(o)
-const MAX_BODY = 8 * 1024
+const MAX_BODY = 16 * 1024 // five long answers in any script fit
 
 export const STATUS: Record<string, number> = {
   'AVA-2005': 400,

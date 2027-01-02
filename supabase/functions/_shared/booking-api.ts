@@ -320,7 +320,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const sheetRow: SheetBooking = {
     id, status: 'confirmed', start: start.toISOString(), end: check.end.toISOString(), timeZone: ctx.profile.timeZone, meeting: ctx.eventType.title,
     guestName: name, guestEmail: email, guestPhone: phone ?? null, notes: notes || null, meetUrl: meetUrl ?? joinUrl, source: source ?? null,
-    createdAt: now.toISOString(), updatedAt: now.toISOString(),
+    createdAt: now.toISOString(), updatedAt: now.toISOString(), answers: saved.answers,
   }
   const sheet = await soft('sheet-connect', log, () => sheets.forHost(ctx.profile.id), null)
   if (sheet) await soft('sheet', log, () => sheet.upsert(sheetRow, true), undefined)
@@ -407,7 +407,7 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     const sheetRow: SheetBooking = {
       id, status: row.status, start: row.start_utc, end: row.end_utc, timeZone: host.profile.time_zone, meeting: erow.title,
       guestName: row.guest_name, guestEmail: row.guest_email, guestPhone: row.guest_phone, notes: row.notes, meetUrl: row.meet_url ?? joinUrl ?? null,
-      source: row.source, createdAt: row.created_at, updatedAt: now.toISOString(), ...(late ? { late: true as const } : {}),
+      source: row.source, createdAt: row.created_at, updatedAt: now.toISOString(), answers: row.answers, ...(late ? { late: true as const } : {}),
     }
     const sheet = await soft('sheet-connect', log, () => sheets.forHost(host.profile.id), null)
     if (sheet) await soft('sheet', log, () => sheet.upsert(sheetRow), undefined)

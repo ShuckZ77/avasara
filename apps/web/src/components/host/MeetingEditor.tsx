@@ -3,9 +3,10 @@ import { flushSync } from 'react-dom'
 import { IN_PERSON, usesOwnLink } from '@core/model.ts'
 import { goodJoinLink } from '@core/invite.ts'
 import { linkPlace } from '@core/place.ts'
+import { questionsToSave } from '@core/questions.ts'
 import { InviteRow } from '@/components/host/InviteRow'
 import { MeetingPlace } from '@/components/host/MeetingPlace'
-import { QuestionsRow } from '@/components/host/QuestionsRow'
+import { QuestionsRow, type QuestionsHandle } from '@/components/host/QuestionsRow'
 import { RulesRow } from '@/components/host/RulesRow'
 import { TemplateChips } from '@/components/host/TemplateChips'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import type { EventTypeInput } from '@/data/store'
 import { blankMeeting } from '@/lib/meeting-form'
 import { PLACEHOLDER } from '@/lib/personas'
+import { newId } from '@/lib/question-sets'
 import { cn } from '@/lib/utils'
 
 const DURATIONS = [15, 30, 45, 60, 90]
@@ -40,6 +42,7 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
   const [open, setOpen] = useState<Partial<Record<Row, boolean>>>({})
   const [missing, setMissing] = useState(false)
   const address = useRef<HTMLTextAreaElement>(null)
+  const questions = useRef<QuestionsHandle>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const addresses = schema >= 15
   useEffect(() => { if (!field) heading.current?.focus() }, [field])
@@ -60,7 +63,7 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
   return (
     <form
       className="enter mt-5 grid gap-5 rounded-2xl border-2 border-gold bg-surface p-5"
-      onSubmit={(e) => { e.preventDefault(); if (needsAddress) { setMissing(true); address.current?.focus(); return } onSave({ ...v, title: v.title.trim(), joinLink: link, meeting: ownLink ? linkPlace(link) : v.meeting }) }}
+      onSubmit={(e) => { e.preventDefault(); if (needsAddress) { setMissing(true); address.current?.focus(); return } if (questions.current?.fix()) return; onSave({ ...v, ...(v.questions ? { questions: questionsToSave(v.questions, value.questions ?? [], newId) } : {}), title: v.title.trim(), joinLink: link, meeting: ownLink ? linkPlace(link) : v.meeting }) }}
       // The browser checks closed rows too, and can only point at a field it can show. This runs before it does.
       // https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#interactively-validate-the-constraints
       onInvalidCapture={(e) => { const id = (e.target as Element).closest<HTMLElement>('[data-row]')?.dataset.row; if (id) reveal(id as Row) }}
@@ -91,7 +94,7 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
       </div>
 
       <div className="divide-y divide-line rounded-xl border border-line">
-        {schema >= 16 && <QuestionsRow {...row('questions')} />}
+        {schema >= 16 && <QuestionsRow {...row('questions')} ref={questions} hostName={hostName} />}
         <InviteRow {...row('invite')} hostName={hostName} limit={schema >= 16} />
         <RulesRow {...row('rules')} limit={schema >= 16} />
       </div>

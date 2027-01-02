@@ -12,6 +12,7 @@ import { Address, PlaceIcon } from '@/components/booking/Place'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { NoTimes } from '@/components/booking/NoTimes'
+import { YourAnswers } from '@/components/booking/YourAnswers'
 import { StillLoading } from '@/components/booking/StillLoading'
 import { LogoMark } from '@/components/brand/Logo'
 import type { GuestBooking } from '@/data/store'
@@ -172,6 +173,7 @@ export function ManageBooking() {
         {b.address && !cancelled && <><dt className="sr-only">Address</dt><dd><Address text={b.address} className="pl-6" /></dd></>}
         {b.description && <><dt className="sr-only">About</dt><dd><MeetingAbout text={b.description} className="border-t border-line pt-2.5" /></dd></>}
       </dl>
+      <YourAnswers answers={b.answers} host={b.hostName.split(' ')[0]} />
 
       {cancelled ? (
         <Button variant="action" className="mt-6" asChild>

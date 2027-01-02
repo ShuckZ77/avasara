@@ -24,7 +24,7 @@ function fakeSheet(header: string[]) {
     const body = init?.body ? JSON.parse(String(init.body)) : null
     calls.push(`${init?.method ?? 'GET'} ${path.split('/values')[1] ?? path}`)
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 })
-    if (path.endsWith('values:batchGet')) return ok({ valueRanges: [{ values: cells.map((r) => [r[0] ?? '']) }, { values: cells[0][15] ? [[cells[0][15]]] : undefined }] })
+    if (path.endsWith('values:batchGet')) return ok({ valueRanges: [{ values: cells.map((r) => [r[0] ?? '']) }, { values: [cells[0]] }] })
     if (path.endsWith('values:batchUpdate')) { for (const d of body.data) put(d.range, d.values); return ok({}) }
     if (path.endsWith(':append')) { for (const row of body.values) put(`Bookings!A${cells.length + 1}`, [row]); return ok({}) }
     if (init?.method === 'PUT') { put(body.range, body.values); return ok({}) }

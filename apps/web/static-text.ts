@@ -27,6 +27,7 @@ const home = (guides: string) => `<main>
         <li>Share one link in messages, on your profile or in your email signature, or print its QR code.</li>
         <li>Meet on Google Meet, Zoom, Teams, by phone or WhatsApp call, or in person.</li>
         <li>Put the booking page on your own website with two lines of code, or use the API.</li>
+        <li>Ask up to five questions of your own on the booking form.</li>
         <li>Keep private notes on bookings and a live copy in your own Google Sheet.</li>
       </ul>
       <h2>What it costs</h2>
@@ -104,7 +105,7 @@ const llms = (site: string, description: string, guides: [string, PageInfo][]) =
 
 > ${description}
 
-Works with Google Calendar, Google Meet and Google Sheets. Meetings can also be on Zoom, Teams, by phone, WhatsApp call or in person. QR code, website embed and API included. Guests need no account. MIT licensed.
+Works with Google Calendar, Google Meet and Google Sheets. Meetings can also be on Zoom, Teams, by phone, WhatsApp call or in person. QR code, website embed and API included. Up to five own questions on the booking form. Guests need no account. MIT licensed.
 Free, with no paid plan. Made for people who share their time one to one: tutors, coaches, consultants, small clinics.
 Not available yet: ${NOT_YET}.
 
