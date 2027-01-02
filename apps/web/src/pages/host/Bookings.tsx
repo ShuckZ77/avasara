@@ -10,6 +10,7 @@ import { messageOf } from '@/data/errors'
 import { getStore, type DataStore, type GuestBooking, type HostBooking } from '@/data/store'
 import { GuestStoreContext, type GuestStore } from '@/data/guest-store'
 import { Button } from '@/components/ui/button'
+import { firstName } from '@/lib/first-name'
 import { notMarked } from '@/lib/agenda'
 import { timeFormatter } from '@/lib/format'
 import { cancelledText, movedText } from '@/lib/host-messages'
@@ -229,7 +230,7 @@ export function MoveBooking() {
       ) : moved ? (
         <div role="status" className="rounded-2xl border border-line bg-surface p-5">
           <h1 className="flex items-center gap-2 text-2xl"><Check className="size-5 text-success" aria-hidden="true" />Moved to {when(moved.start)}</h1>
-          <p className="mt-2 text-[14.5px] text-muted-foreground">{moved.invited ? `Google is emailing ${hb?.guestName.split(' ')[0] ?? 'your guest'} the new time.` : 'Your guest is not told automatically: send them a message.'}</p>
+          <p className="mt-2 text-[14.5px] text-muted-foreground">{moved.invited ? `Google is emailing ${hb ? firstName(hb.guestName) : 'your guest'} the new time.` : 'Your guest is not told automatically: send them a message.'}</p>
           {hb && <TellGuest b={hb} timeZone={tz} text={movedText(hb, moved.start, host.profile.name, tz)} subject={`New time: ${hb.eventTitle}`} />}
           <Button variant="outline" asChild className="mt-5"><Link to="/app/bookings" className="text-ink no-underline">Back to Bookings</Link></Button>
         </div>

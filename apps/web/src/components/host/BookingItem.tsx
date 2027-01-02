@@ -7,6 +7,7 @@ import { FromGuest } from '@/components/host/FromGuest'
 import { HostNote } from '@/components/host/HostNote'
 import type { HostBooking } from '@/data/store'
 import { Button } from '@/components/ui/button'
+import { firstName } from '@/lib/first-name'
 import { timeFormatter } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -56,7 +57,7 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, isNew, 
         {removed && !cancelled && (
           <div className="my-2 rounded-xl border border-gold bg-paper p-3 text-[14px]">
             <p className="font-medium">Removed in Google: cancel this booking?</p>
-            <p className="mt-0.5 text-[13.5px] text-muted-foreground">It is still booked here, so {b.guestName.split(' ')[0]} may come.</p>
+            <p className="mt-0.5 text-[13.5px] text-muted-foreground">It is still booked here, so {firstName(b.guestName)} may come.</p>
             {onCancel && <Button variant="outline" className="mt-2.5 text-danger" onClick={() => onCancel(b)}>Cancel booking</Button>}
           </div>
         )}

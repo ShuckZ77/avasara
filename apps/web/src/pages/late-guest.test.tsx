@@ -143,3 +143,13 @@ it('booking from a page that was open a while: the line counts from this minute'
   fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
   expect(screen.getByText(/only for 15 minutes after booking/)).toBeInTheDocument()
 })
+
+it.each([[undefined, 1], [{ name: 'Dr. Asha Rao', email: 'asha@example.com', slug: 'intro' }, 0]])('the limit is for the guest to read, not for a host who books for them (%o)', async (bookFor, lines) => {
+  render(<MemoryRouter initialEntries={[{ pathname: '/u/priya', state: bookFor && { bookFor } }]}><Routes><Route path="/u/:handle" element={<BookingPage />} /></Routes></MemoryRouter>)
+  if (!bookFor) fireEvent.click(await screen.findByRole('button', { name: /Intro call/ }))
+  const times = await screen.findByRole('group', { name: /times$/ })
+  fireEvent.click(within(times).getAllByRole('button')[0])
+  fireEvent.click(await screen.findByRole('button', { name: /^Continue/ }))
+  await screen.findByRole('heading', { name: bookFor ? 'Dr. Asha\'s details' : 'Your details' })
+  expect(screen.queryAllByText(/you can change it only|^You can move or cancel until/)).toHaveLength(lines)
+})
