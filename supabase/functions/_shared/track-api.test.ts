@@ -24,6 +24,12 @@ describe('track', () => {
       { name: 'booking_page_opened', handle: null, props: {} },
     ])
   })
+  it('a list is kept only for `fields`: anywhere else it would make the saved rows several times larger', async () => {
+    expect(await run({ ...base, events: [{ name: 'page_viewed', props: { path: ['/a', '/b'] } }, { name: 'time_picked', props: { part: ['evening'], days_ahead: 1 } }] })).toEqual([
+      { name: 'page_viewed', handle: null, props: {} },
+      { name: 'time_picked', handle: null, props: { days_ahead: 1 } },
+    ])
+  })
   it('refuses odd batches', async () => {
     for (const b of [null, {}, { ...base, events: [] }, { ...base, session: '<script>', events: [{ name: 'demo_booked' }] }, { ...base, width: 'tv', events: [{ name: 'demo_booked' }] }, { ...base, events: Array(31).fill({ name: 'demo_booked' }) }]) {
       await expect(run(b)).rejects.toMatchObject({ code: 'AVA-2005' })

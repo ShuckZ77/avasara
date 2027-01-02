@@ -65,6 +65,11 @@ describe('limits', () => {
     expect(await at(3)).toContain('This page is very busy right now. Try again in about an hour')
     expect(await setup({ take: async () => 1 }).guard.move('b').catch((e: Error) => e.message)).toContain('moved 6 times today')
   })
+  it('counted visits also have a daily limit', async () => {
+    const seen: [number[], number[]][] = []
+    await setup({ take: async (_k, most, secs) => { seen.push([most, secs]); return 0 } }).guard.visitor('track')
+    expect(seen).toEqual([[[120, 300], [600, 86_400]]])
+  })
   it('a missing counter table never blocks a guest, but is logged', async () => {
     const { guard, logs } = setup({ take: async () => { throw { code: 'PGRST202' } } })
     expect(await codeOf(guard.visitor('book'))).toBe('ok')

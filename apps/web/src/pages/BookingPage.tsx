@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info, Video } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
-import { AvasaraError, hostCalls, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
+import { AvasaraError, hostCalls, linkInName, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tip'
 import { Input } from '@/components/ui/input'
@@ -210,6 +210,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   function validate(d: Details) {
     const e: Partial<Record<keyof Details, string>> = {}
     if (d.name.trim().length < 2) e.name = 'Enter your name.'
+    else if (linkInName(d.name)) e.name = 'Enter your name without a link.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim())) e.email = 'Enter an email like name@example.com.'
     const digits = d.phone.replace(/\D/g, '')
     const typed = digits.length > 0 && digits.length !== phonePrefix(tz).replace(/\D/g, '').length

@@ -4,7 +4,7 @@
 // Rules: validate everything from the browser, re-check every time with the SAME scheduling code as the app
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
 import { inviteFor, tellGoogle } from './calendar-sync.ts'
-import { AvasaraError, hostCalls, ONLINE_LINK } from './core/model.ts'
+import { AvasaraError, hostCalls, linkInName, ONLINE_LINK } from './core/model.ts'
 import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
@@ -229,6 +229,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const source = str(b, 'source', SOURCE, { optional: true, max: 20 })
   const botToken = str(b, 'botToken', ANY, { optional: true, max: 2048 })
   if (name.length < 2 || !EMAIL.test(email)) fail('AVA-2005')
+  if (linkInName(name)) throw new AvasaraError('AVA-2005', 'Enter your name without a link.')
 
   const now = clock.now()
   const [found] = await Promise.all([db.hostByHandle(handle, sinceFor(now)), guard.visitor('book', botToken)])

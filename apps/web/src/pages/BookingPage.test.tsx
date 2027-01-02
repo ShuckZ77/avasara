@@ -57,6 +57,10 @@ describe('BookingPage', () => {
     expect(screen.getByText('Enter your name.')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveFocus()
 
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Win www.x.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+    expect(screen.getByText('Enter your name without a link.')).toBeInTheDocument()
+
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rahul Verma' } })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rahul@example' } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))

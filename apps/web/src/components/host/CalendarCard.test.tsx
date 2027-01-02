@@ -75,12 +75,25 @@ test.each([
 test('after Disconnect, the card still knows the Avasara calendar mode (so Connect asks for the right permission)', async () => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })
-  Object.assign(store, { disconnectCalendar: vi.fn().mockResolvedValue(undefined) })
+  Object.assign(store, { disconnectCalendar: vi.fn().mockResolvedValue(true) })
   render(<CalendarCard />)
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Google' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
   expect(await screen.findByText(/makes a calendar of its own/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Connect Google Calendar' })).toBeInTheDocument()
+  expect(screen.queryByText(/Google didn't confirm/)).toBeNull()
+})
+
+test('Disconnect when Google does not confirm: shows where to remove Avasara', async () => {
+  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
+  calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true })
+  Object.assign(store, { disconnectCalendar: vi.fn().mockResolvedValue(false) })
+  render(<CalendarCard />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Google' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
+  expect(await screen.findByText(/Google didn't confirm. Remove Avasara yourself:/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'myaccount.google.com/connections' })).toHaveAttribute('href', 'https://myaccount.google.com/connections')
+  expect(screen.getByRole('button', { name: 'Connect Google Calendar' })).toBeInTheDocument() // disconnected on our side
 })
 
 test.each([

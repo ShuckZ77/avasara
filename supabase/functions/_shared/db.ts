@@ -2,7 +2,8 @@
 // The server key comes from the function's environment, never from the browser or git.
 // Keys: https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys
 // Embedded filters: https://supabase.com/docs/reference/javascript/using-filters
-import { createClient } from 'npm:@supabase/supabase-js@2'
+// Exact version, the same as in pnpm-lock.yaml: change both together (pinned.test.ts).
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0'
 import type { BookingRecord, Calendars, Db, Sheets, SheetSink } from './booking-api.ts'
 import type { AttendingDeps } from './attending-api.ts'
 import type { BookingQuery } from './public-api.ts'

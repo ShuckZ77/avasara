@@ -47,7 +47,7 @@ export function CalendarCard() {
   const [saved, setSaved] = useState('')
   const [synced, setSynced] = useState(false)
   const [privacy, setPrivacy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ReactNode>('')
   const [ask, question] = useConfirm()
 
   useEffect(() => {
@@ -76,9 +76,13 @@ export function CalendarCard() {
     setReminders(next); setSaved(''); setError('')
     try { await (store as SupabaseStore).saveReminders(next); setSaved('Saved. New bookings use it.') } catch (e) { setReminders(before); setError(messageOf(e)) }
   }
-  async function run(kind: 'off', f: () => Promise<void>, next: CalendarStatus) {
+  async function run(kind: 'off', f: () => Promise<boolean | void>, next: CalendarStatus) {
     setBusy(kind); setError('')
-    try { await f(); setStatus(next) } catch (e) { setError(messageOf(e)) } finally { setBusy('') }
+    try {
+      const confirmed = await f()
+      setStatus(next)
+      if (confirmed === false) setError(<>Google didn't confirm. Remove Avasara yourself: <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer" className="break-all underline">myaccount.google.com/connections</a></>)
+    } catch (e) { setError(messageOf(e)) } finally { setBusy('') }
   }
 
   if (!cloud) {

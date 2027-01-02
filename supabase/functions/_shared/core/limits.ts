@@ -9,7 +9,7 @@ export const LIMITS = {
   slots: [[300, 10 * MIN]],
   book: [[30, HOUR], [100, DAY]],
   manage: [[120, 10 * MIN]],
-  track: [[120, 10 * MIN]],
+  track: [[120, 10 * MIN], [300, DAY]],
   email: [[8, HOUR], [15, DAY]],
   host: [[60, HOUR], [200, DAY]],
   move: [[6, DAY]],

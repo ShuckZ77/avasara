@@ -21,7 +21,7 @@ export async function track(input: unknown, deps: TrackDeps): Promise<{ saved: n
     const props: Record<string, unknown> = {}
     for (const k of ALLOWED_EVENTS[name as keyof typeof ALLOWED_EVENTS] as readonly string[]) {
       const v = e?.props?.[k]
-      if (k === 'src' ? typeof v === 'string' && SOURCE_PATTERN.test(v) : simple(v) || (Array.isArray(v) && v.length <= 6 && v.every(simple))) props[k] = v
+      if (k === 'src' ? typeof v === 'string' && SOURCE_PATTERN.test(v) : simple(v) || (k === 'fields' && Array.isArray(v) && v.length <= 6 && v.every(simple))) props[k] = v
     }
     return [{ name, props, handle: typeof e?.handle === 'string' && HANDLE_PATTERN.test(e.handle) ? e.handle : null }]
   })

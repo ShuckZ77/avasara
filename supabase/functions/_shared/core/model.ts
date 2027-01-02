@@ -28,6 +28,9 @@ export const hostCalls = (meeting: string) => meeting === PHONE_CALL || meeting 
 /** A Meet link is made unless the host calls the guest, uses their own link, or they meet in person. */
 export const wantsMeet = (meeting: string) => !hostCalls(meeting) && meeting !== IN_PERSON && meeting !== ONLINE_LINK
 
+/** A guest's name becomes the title of an invite sent from the host's account, so no link may hide in it. */
+export const linkInName = (name: string) => /https?:|www\.|:\/\//i.test(name)
+
 /** `event_types`: one bookable meeting. */
 export interface EventType extends EventRules {
   id: string

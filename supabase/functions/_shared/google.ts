@@ -66,9 +66,11 @@ export async function accessToken(g: GoogleDeps, refreshToken: string): Promise<
   return String((await token(g, body)).access_token)
 }
 
-/** Disconnect: tell Google to forget the grant. https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke */
-export async function revoke(g: GoogleDeps, token: string): Promise<void> {
-  await g.fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', body: new URLSearchParams({ token }), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
+/** Disconnect: tell Google to forget the grant. True when Google confirms, also when it was already gone ('invalid_token').
+ *  https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke */
+export async function revoke(g: GoogleDeps, token: string): Promise<boolean> {
+  const res = await g.fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', body: new URLSearchParams({ token }), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
+  return res.ok || (res.status === 400 && (await res.json().catch(() => null))?.error === 'invalid_token')
 }
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' })

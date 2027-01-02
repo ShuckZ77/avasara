@@ -334,8 +334,9 @@ export class SupabaseStore implements DataStore {
     await this.hostFn('google-calendar', { action: 'sheet-off' })
   }
 
-  async disconnectCalendar(): Promise<void> {
-    await this.hostFn('google-calendar', { action: 'disconnect' })
+  /** Our copy is gone either way; false: Google didn't confirm, so the host should remove Avasara there. */
+  async disconnectCalendar(): Promise<boolean> {
+    return (await this.hostFn<{ revoked?: boolean }>('google-calendar', { action: 'disconnect' })).revoked !== false
   }
 
   /** A server function called as the signed-in host (their session token proves who they are). */

@@ -136,6 +136,17 @@ describe('book', () => {
   })
 })
 
+describe('a link in the guest\'s name', () => {
+  // The name becomes the title of an invite sent from the host's account.
+  const as = (name: string) => book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest: { ...guest, name } }, memoryDb().db, clock)
+  it.each(['Win www.x.com', 'HTTPS://x.co', 'see ftp://x.co'])('%s is refused, with its own words', async (name) => {
+    await expect(as(name)).rejects.toMatchObject({ code: 'AVA-2005', message: 'Enter your name without a link.' })
+  })
+  it.each(["O'Brien", 'Mr. Rao', 'Dr.Asha K.'])('%s is fine', async (name) => {
+    expect(await code(as(name))).toBe('no error')
+  })
+})
+
 describe('manage (guest private link)', () => {
   async function booked() {
     const m = memoryDb()

@@ -27,7 +27,7 @@ export interface ConnectDeps {
   saveAvasaraCalendarId(hostId: string, calendarId: string): Promise<void>
 }
 
-export interface GoogleStatusReply { connected: boolean; email?: string | null; calendar: boolean; sheetId: string | null }
+export interface GoogleStatusReply { connected: boolean; email?: string | null; calendar: boolean; sheetId: string | null; /** Disconnect: did Google confirm? */ revoked?: boolean }
 const FEATURES = { calendar: CALENDAR_SCOPES, sheet: [SHEET_SCOPE] } as const
 type Feature = keyof typeof FEATURES
 /** The calendar permissions a host's mode needs: main calendar (events.owned) or the Avasara calendar (app.created). */
@@ -54,12 +54,13 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
 
   if (body.action === 'disconnect') {
     const enc = await deps.loadToken(hostId)
+    let revoked = true
     if (enc) {
-      // Tell Google to forget the grant too (best effort), then delete our copy.
-      try { await revoke(deps.google, await deps.decrypt(enc)) } catch { /* already gone at Google */ }
+      // Tell Google to forget the grant too, then delete our copy either way. Not confirmed: the host is told how to do it.
+      revoked = await deps.decrypt(enc).then((t) => revoke(deps.google, t)).catch(() => false)
       await deps.deleteToken(hostId)
     }
-    return { connected: false, calendar: false, sheetId: null }
+    return { connected: false, calendar: false, sheetId: null, revoked }
   }
 
   if (body.action === 'sheet-off') {

@@ -6,7 +6,7 @@
 2. **Connect Calendar or the sheet** is separate, when the host turns it on: a popup asks for exactly the permissions of the features that will be on, never old ones (`calendar.freebusy` + `calendar.app.created`, and/or `drive.file`, plus `openid email`; `include_granted_scopes: false`), and returns a one-time code. All non-sensitive since Phase 0.3 (30 Dec 2026).
 3. The `google-calendar` function swaps the code for tokens (the client secret stays on the server), checks the permissions, encrypts the refresh token (AES-GCM, key in the `TOKEN_ENCRYPTION_KEY` secret) and saves it in `google_tokens`.
 4. When a function needs Google, it decrypts that token, gets a one-hour access token and reuses it from memory for 45 minutes (`token-cache.ts`).
-5. **Disconnect** cancels the access at Google and deletes the row.
+5. **Disconnect** asks Google to cancel the access and deletes the row either way. The answer's `revoked` is false when Google did not confirm (slow, or an error; "already gone" counts as confirmed): the Google card then links to myaccount.google.com/connections.
 
 ## What can go wrong
 

@@ -69,9 +69,21 @@ describe('connect Google Calendar (server)', () => {
   it('disconnect revokes at Google and deletes our copy', async () => {
     const { deps, store, googleCalls } = await setup({ access_token: 'at', refresh_token: '1//rt', scope: CALENDAR_SCOPES.join(' ') })
     await googleCalendar({ action: 'connect', code: '4/abcdefghij' }, 'Bearer good-session', deps)
-    expect(await googleCalendar({ action: 'disconnect' }, 'Bearer good-session', deps)).toMatchObject({ connected: false })
+    expect(await googleCalendar({ action: 'disconnect' }, 'Bearer good-session', deps)).toMatchObject({ connected: false, revoked: true })
     expect(store.size).toBe(0)
     expect(googleCalls).toContain('/revoke')
+  })
+  it.each([
+    ['Google has trouble', async () => new Response(null, { status: 503 }), false],
+    ['Google refuses', async () => new Response('{"error":"invalid_request"}', { status: 400 }), false],
+    ['no answer in time', async () => { throw new DOMException('timeout', 'TimeoutError') }, false],
+    ['already gone at Google', async () => new Response('{"error":"invalid_token"}', { status: 400 }), true],
+  ])('disconnect when %s: our copy is deleted, and the host hears whether Google confirmed', async (_name, answer, revoked) => {
+    const { deps, store, key } = await setup({})
+    store.set('host-1', await encrypt(key, '1//rt'))
+    deps.google.fetch = answer as typeof fetch
+    expect(await googleCalendar({ action: 'disconnect' }, 'Bearer good-session', deps)).toMatchObject({ connected: false, revoked })
+    expect(store.size).toBe(0)
   })
   it('sheet: creates "Avasara bookings" once (tagged), copies past bookings (formula-safe), keeps the old key when Google sends none', async () => {
     const all = [...CALENDAR_SCOPES, 'https://www.googleapis.com/auth/drive.file'].join(' ')
