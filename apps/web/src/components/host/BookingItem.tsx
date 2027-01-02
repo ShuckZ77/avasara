@@ -4,6 +4,7 @@ import { BookingContact } from '@/components/host/BookingContact'
 import { FromGuest } from '@/components/host/FromGuest'
 import { HostNote } from '@/components/host/HostNote'
 import type { HostBooking } from '@/data/store'
+import { Button } from '@/components/ui/button'
 import { timeFormatter } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -18,11 +19,13 @@ interface ItemProps {
   isNew?: boolean
   /** The host came for this one, from an alert. */
   found?: boolean
+  /** The host deleted its event in Google Calendar. */
+  removed?: boolean
   compact?: boolean
 }
 
 /** One booking for the host: time, guest, contact buttons, notes, move and cancel. */
-export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, isNew, found, compact = false }: ItemProps) {
+export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, isNew, found, removed, compact = false }: ItemProps) {
   const t = timeFormatter(timeZone)
   const cancelled = b.status === 'cancelled'
   const card = useRef<HTMLLIElement>(null)
@@ -38,9 +41,16 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, isNew, 
         <p className="flex flex-wrap items-center gap-2 font-medium">
           <span className={cn(cancelled && 'line-through')}>{b.guestName}</span>
           {isNew && <span className="rounded-full bg-action-tint px-2 py-0.5 text-[12px] font-semibold text-accent-ink">New</span>}
-          {cancelled && <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[12px] text-danger">Cancelled</span>}
+          {cancelled && <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[12px] text-danger">{b.lateCancel ? 'Cancelled late' : 'Cancelled'}</span>}
         </p>
         <p className="text-[13.5px] text-muted-foreground">{b.eventTitle} · {b.meeting}</p>
+        {removed && !cancelled && (
+          <div className="my-2 rounded-xl border border-gold bg-paper p-3 text-[14px]">
+            <p className="font-medium">Removed in Google: cancel this booking?</p>
+            <p className="mt-0.5 text-[13.5px] text-muted-foreground">It is still booked here, so {b.guestName.split(' ')[0]} may come.</p>
+            {onCancel && <Button variant="outline" className="mt-2.5 text-danger" onClick={() => onCancel(b)}>Cancel booking</Button>}
+          </div>
+        )}
         {!compact && (
           <>
             <p className="flex flex-wrap gap-x-3 text-[13.5px] text-muted-foreground">

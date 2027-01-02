@@ -18,6 +18,7 @@ import { Reschedule } from '@/pages/ManageBooking'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
+import { useRemovedInGoogle } from '@/hooks/useRemovedInGoogle'
 import { cn } from '@/lib/utils'
 import { EMPTY_CANCELLED, EMPTY_PAST, EMPTY_UPCOMING, useFunLine } from '@/lib/fun'
 
@@ -60,6 +61,7 @@ function BookedWithMe() {
     past: (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() < now),
     cancelled: (items ?? []).filter((b) => b.status === 'cancelled'),
   }
+  const removed = useRemovedInGoogle(lists.upcoming.length > 0)
   // A tapped alert opens ?b=<booking>: its tab, outlined. Then the address is plain again, so a reload starts fresh.
   const [params, setParams] = useSearchParams()
   const [wanted] = useState(() => params.get('b'))
@@ -84,7 +86,8 @@ function BookedWithMe() {
 
   async function cancel(b: HostBooking) {
     if (cancelling) return // one at a time: no double clicks
-    const note = getStore().kind === 'local' ? ' Let them know: in this local demo no email is sent.' : ' If it is in your Google Calendar, Google tells them.'
+    const note = removed.includes(b.id) ? ' It is already gone from your Google Calendar. Next, you get a message to send them.'
+      : getStore().kind === 'local' ? ' Let them know: in this local demo no email is sent.' : ' If it is in your Google Calendar, Google tells them.'
     if (!await ask({ title: 'Cancel this booking?', body: `${b.eventTitle} with ${b.guestName}. The time becomes free again.${note}`, yes: 'Cancel booking', no: 'Keep booking', danger: true })) return
     setCancelling(b.id)
     setCancelError('')
@@ -146,6 +149,7 @@ function BookedWithMe() {
                     timeZone={tz}
                     isNew={isNew(b)}
                     found={b === found}
+                    removed={removed.includes(b.id)}
                     lastTime={lastTime(b)}
                     onCancel={tab === 'upcoming' ? cancel : undefined}
                     remindAs={tab === 'upcoming' ? host.profile.name : undefined}

@@ -81,6 +81,8 @@ export interface DataStore {
   listMyBookings(): Promise<HostBooking[]>
   /** Host cancels a booking (status -> cancelled; the time becomes free again). */
   cancelBooking(id: string): Promise<void>
+  /** Upcoming bookings whose event the host deleted in Google Calendar. Not in the demo. */
+  removedInGoogle?(): Promise<string[]>
   /** Did the guest come? null takes the mark away. AVA-2007 unless it is the host's own confirmed booking and has started. */
   markAttended(id: string, came: boolean | null): Promise<void>
   /** One of the host's own bookings, shaped like the guest's view (meeting name, link name), for moving it. */
@@ -149,6 +151,10 @@ export interface GuestBooking {
   invited?: boolean
   /** The guest may move or cancel until then. Missing: until the start (and always for the host). */
   changeUntil?: Date
+  /** The host's rule for this booking: minutes before the start. */
+  changeNoticeMin?: number
+  /** The server says that moment has passed. */
+  late?: true
   answers?: Answer[]
 }
 

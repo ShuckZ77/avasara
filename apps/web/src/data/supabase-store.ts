@@ -573,6 +573,10 @@ export class SupabaseStore implements DataStore {
     await this.hostFn('host-actions', { action: 'cancel', id: bookingId })
   }
 
+  async removedInGoogle(): Promise<string[]> {
+    return (await this.hostFn<{ ids: string[] }>('host-actions', { action: 'removed-in-google' })).ids
+  }
+
   async markAttended(id: string, came: boolean | null): Promise<void> {
     await this.requireUser()
     const { error } = await (await this.client()).rpc('mark_attended', { p_booking: id, p_came: came })
