@@ -65,7 +65,6 @@ Hover: surface 4% darker · Pressed: scale 0.98 · Focus: 2 px saffron-ink ring,
 | Toast | slide up, auto-hide 4 s | 200 ms |
 | Dialog | fade + scale 0.98 → 1 | 180 ms |
 | Hero entrance | fade + 14 px rise, staggered, once at load (no script) | 500 ms |
-| Sections below the fold | fade + 18 px rise once when scrolled into view | 500 ms |
 | Card hover | lift 4 px + gold border | 200 ms |
 | Loading | placeholder blocks, soft pulse; no spinners on guest pages | 1.2 s loop |
 | My Home sections | fade + 6 px rise, one after another (`.stagger`, `--d` = order, 55 ms apart), once | 380 ms |
@@ -73,7 +72,7 @@ Hover: surface 4% darker · Pressed: scale 0.98 · Focus: 2 px saffron-ink ring,
 | "Needs you" dot | soft ring widens 3 times, then rests (`.pulse-dot`) | 1.6 s × 3 |
 | Google "x of 2 on" bars | each bar fills left to right, 80 ms apart | 500 ms |
 
-Ease-out to enter, faster ease-in to exit. Animate opacity and transform only. `prefers-reduced-motion`: no slides, fades ≤ 100 ms. No confetti, parallax, scroll-jacking or looping animation. Owner's request (15 Dec 2026): the main action button gets one soft sheen when it appears or becomes ready, and on hover (`.sheen`, CSS only, behind the words). While Google's sign-in button loads, the same sheen passes by until it is ready (`.sheen-wait`). One-time entrance and reveal are allowed (v1.2). CSS transitions first; the Motion library only for step transitions and the check mark.
+Ease-out to enter, faster ease-in to exit. Animate opacity and transform only. `prefers-reduced-motion`: no slides, fades ≤ 100 ms. No confetti, parallax, scroll-jacking or looping animation. Owner's request (15 Dec 2026): the main action button gets one soft sheen when it appears or becomes ready, and on hover (`.sheen`, CSS only, behind the words). While Google's sign-in button loads, the same sheen passes by until it is ready (`.sheen-wait`). One-time entrances are allowed (v1.2), but no text waits for a scroll (owner, 2 Jan 2027). CSS transitions first; the Motion library only for step transitions and the check mark.
 
 ## Components
 Button (ink, outline, quiet), Input, PhoneInput (+91 default), DayStrip, MonthCalendar, TimeSlot, TimezonePicker, FieldBuilder row, BookingCard, EmptyState, Toast, Dialog, Tabs, Table with phone card view, AvatarHeader, WhatsAppShare, DebugPanel.
