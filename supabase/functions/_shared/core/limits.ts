@@ -7,6 +7,7 @@ const DAY = 86_400
 
 export const LIMITS = {
   slots: [[300, 10 * MIN]],
+  card: [[3000, 10 * MIN]], // link previews: Cloudflare asks for everyone from one address
   book: [[30, HOUR], [100, DAY]],
   manage: [[120, 10 * MIN]],
   track: [[120, 10 * MIN], [300, DAY]],

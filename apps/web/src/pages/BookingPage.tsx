@@ -89,6 +89,8 @@ export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date;
     })
     return () => { alive = false }
   }, [handle, attempt, store])
+  const hostName = state?.handle === handle ? state.host?.name : undefined
+  useEffect(() => { if (hostName) document.title = `Book a time with ${hostName} | Avasara` }, [hostName])
   if (!state || state.handle !== handle) return <PageSkeleton />
   if (state.error) return <CantLoadPage message={state.error} onRetry={() => { setState(null); setAttempt((n) => n + 1) }} />
   if (!state.host) return <NoSuchPage handle={handle} />

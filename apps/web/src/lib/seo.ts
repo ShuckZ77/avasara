@@ -53,7 +53,7 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
 }
 export const GUIDES = Object.keys(PUBLIC_PAGES).filter((p) => p.startsWith('/guides/'))
 
-/** Tab title for any route. Other pages get a plain one: never a name or anything a person typed. */
+/** Tab title for any route, before its data is there: never a name here. BookingPage adds the host's once it knows it. */
 export function titleFor(pathname: string): string {
   if (PUBLIC_PAGES[pathname]) return PUBLIC_PAGES[pathname].title
   if (pathname === '/demo' || pathname.startsWith('/u/') || pathname.startsWith('/embed/')) return 'Book a time | Avasara'

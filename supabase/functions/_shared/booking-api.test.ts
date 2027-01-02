@@ -105,6 +105,24 @@ describe('page (first view in one call)', () => {
   })
 })
 
+describe('card (the link preview)', () => {
+  const ask = { action: 'card', handle: 'anita' }
+  it('name, headline and at most two open meetings; never the address, the link or a paused one', async () => {
+    const { db } = memoryDb({ meeting: 'In person' })
+    db.meetingDetails = async () => ({ join_link: 'https://zoom.us/j/1', invite_note: null, address: '12 MG Road' })
+    expect(await slotsOrPage(ask, db, clock)).toEqual({ card: { name: 'Anita Rao', headline: null, meetings: [{ title: 'Intro call', minutes: 30, place: 'In person' }] } })
+  })
+  it('an unknown or odd name is no card, not an error', async () => {
+    const { db } = memoryDb()
+    for (const handle of ['nobody', 'No such!', undefined]) expect(await slotsOrPage({ action: 'card', handle }, db, clock)).toEqual({ card: null })
+  })
+  it('counts on its own limit: all previews come from one address', async () => {
+    const kinds: string[] = []
+    await slotsOrPage(ask, memoryDb().db, clock, undefined, undefined, { ...noGuard, visitor: async (k) => { kinds.push(k) } })
+    expect(kinds).toEqual(['card'])
+  })
+})
+
 describe('book', () => {
   it('books a free time, stores only the token hash, and the time disappears from slots', async () => {
     const { db, rows } = memoryDb()

@@ -111,6 +111,12 @@ ${guides.map(([at, p]) => `- [${short(p)}](${site}${at}): ${p.description}`).joi
 - [Source code](${REPO})
 `
 
+/** Shown by Cloudflare (with a real 404) for a missing file in the same folder. Never at the top level: that would turn off
+ *  the app for every booking link. https://developers.cloudflare.com/pages/configuration/serving-pages/ */
+const missing = (html: string) => swap(swap(swap(html, /<title>[^<]*<\/title>/, '<title>Page not found | Avasara</title>\n    <meta name="robots" content="noindex" />'),
+  /<script type="module"[^>]*><\/script>/, ''),
+  /<div id="root"><\/div>/, '<main class="mx-auto max-w-md px-5 py-20"><h1 class="text-3xl">This page does not exist</h1><p class="mt-3 text-muted-foreground">Check the link, or go back to the start.</p><p class="mt-6"><a href="/">Go to the home page</a></p></main>')
+
 /** The real header and footer need a browser (theme, sign-in state): use simple stand-ins of the same size. */
 const staticChrome = (root: string): Plugin => ({
   name: 'avasara-static-chrome',
@@ -161,6 +167,7 @@ export function staticText(alias: Record<string, string>): Plugin {
         write('index.html', withHead(html, `${site}/`, info)
           .replace('</head>', () => `  <script type="application/ld+json">${siteJson(site, info.description)}</script>\n  </head>`)
           .replace(ROOT, () => `${ROOT}\n    <noscript>${home(links)}</noscript>`))
+        for (const folder of ['guides', 'assets']) write(`${folder}/404.html`, missing(html))
         write('sitemap.xml', sitemap(site, pages))
         write('robots.txt', robots(site))
         write('llms.txt', llms(site, info.description, guides))

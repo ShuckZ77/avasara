@@ -220,9 +220,24 @@ export async function page(input: unknown, db: Db, clock: Clock, calendars: Cale
   return { profile: shown, eventTypes, free }
 }
 
-/** The `slots` function: a guest's first view (action "page") or one meeting type's free times. */
-export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log?, Guard?]): Promise<PageView | { slots: string[]; paused?: true }> =>
-  ((input as Body | null)?.action === 'page' ? page(input, ...rest) : slots(input, ...rest))
+/** For the link preview (apps/web/src/lib/link-preview.ts). Nothing the booking page doesn't show; at most 2 meetings: enough to know "one" or "several". */
+export interface CardView { card: { name: string; headline: string | null; meetings: { title: string; minutes: number; place: string }[] } | null }
+
+/** POST slots { action: 'card', handle } -> what a link preview says. An unknown name is no card, not an error. */
+async function card(input: unknown, db: Db, clock: Clock, guard: Guard = noGuard): Promise<CardView> {
+  const { handle } = input as Body
+  if (typeof handle !== 'string' || !HANDLE.test(handle)) return { card: null }
+  const [host] = await Promise.all([db.hostByHandle(handle, sinceFor(clock.now())), guard.visitor('card')])
+  if (!host) return { card: null }
+  const open = host.eventTypes.filter((e) => e.active).sort((a, z) => a.created_at.localeCompare(z.created_at))
+  return { card: { name: host.profile.name, headline: host.profile.headline, meetings: open.slice(0, 2).map((e) => ({ title: e.title, minutes: e.duration_min, place: e.meeting })) } }
+}
+
+/** The `slots` function: a guest's first view (action "page"), a link preview (action "card") or one meeting type's free times. */
+export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log?, Guard?]): Promise<PageView | CardView | { slots: string[]; paused?: true }> => {
+  const action = (input as Body | null)?.action
+  return action === 'page' ? page(input, ...rest) : action === 'card' ? card(input, rest[0], rest[1], rest[4]) : slots(input, ...rest)
+}
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
 export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; address?: string; invited: boolean; /** Google is being tried again in the background. */ inviteLater?: true }> {

@@ -39,6 +39,12 @@ afterEach(() => {
 })
 
 describe('BookingPage', () => {
+  it('the browser tab names the host', async () => {
+    renderAt()
+    await screen.findByText('Tony Stark')
+    expect(document.title).toBe('Book a time with Tony Stark | Avasara')
+  })
+
   it('in person: promises the address before booking, and shows it after', async () => {
     const store = new LocalStore({ now: () => NOW })
     setStore(store)
