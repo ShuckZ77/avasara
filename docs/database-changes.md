@@ -10,7 +10,7 @@ Think of it as a shop. The code is the staff, who get new instructions every day
 3. Your existing hosts and bookings stay as they are, unless the file's first lines say otherwise.
 4. If a line fails, read the red message and stop. Send the message; don't press Run again and again.
 
-Running a file twice gives an error such as "already exists". That is harmless: it means the work was already done.
+Running a file twice gives an error such as "already exists". That is harmless: it means the work was already done. From 0015 on, running a file again gives no error and changes nothing.
 
 ## How we keep it safe
 - Every file is tested on a real Postgres before you see it (`supabase/migrations/schema.test.ts`): as a guest, as a host, as another host, and as the server.
@@ -35,3 +35,32 @@ Running a file twice gives an error such as "already exists". That is harmless: 
 | `0012_booking_emails` | A locked table for a second, separate Google key that can only send email, so Avasara can email you about bookings from your own Gmail. Also lets you see whether those emails are on | 21 Dec 2026 |
 | `0013_avasara_calendar` | Lets bookings go into an "Avasara" calendar in the host's own Google account instead of the main one (so Google needs no review). Adds a per-host switch that only the owner can turn on while testing, the calendar's ID (kept on the profile so a reconnect finds the same calendar), and which calendar each booking's event is in | 30 Dec 2026 |
 | `0014_avasara_calendar_for_all` | Everyone's bookings go into their own "Avasara" calendar (new hosts start that way; existing hosts are asked to reconnect once). Adds your reminder choices (an email and a pop-up before each meeting, which you set on My Home). Removes the booking-emails table and its Gmail keys | 30 Dec 2026 |
+| `0015_safety_address_alerts` | Old link names stay yours for 12 months, nobody can download the list of hosts, a daily cap on counted visits, the address of in-person meetings, and a table for alert devices. Explained below | **Not yet** |
+
+## Waiting for you: 0015
+
+**When:** after the code of this phase is live, not before. The app works without it; only the new parts stay hidden.
+
+**How:** Supabase dashboard, SQL Editor, New query. Paste all of `supabase/migrations/0015_safety_address_alerts.sql`, press Run. It should say "Success. No rows returned". Takes a few seconds.
+
+**What it does, step by step:**
+1. **A version number.** The app can ask "which file was run last?" and shows a new setting only when the database can save it.
+2. **Old link names.** When a host changes their link, the old name stays theirs for 12 months, and they can take it back. So an old QR code never leads to a stranger. Each host keeps the last 5 names. If an account is deleted, its name is blocked for 12 months too.
+3. **No public list of hosts.** Until now, anyone with our public key could download every host's name and link, and every active meeting. That door is removed. Booking pages are not affected: they get one host at a time from our server.
+4. **Counted visits.** At most 20,000 a day, and none while that table is over 200 MB, so they can't fill the free database. Only counting stops then; booking goes on.
+5. **"I'm attending".** The person's email is no longer part of a web address inside our system, so it can't end up in a log.
+6. **The address of an in-person meeting.** A new column in the private table that already holds your own meeting link. Only people who booked see it.
+7. **Alert devices.** An empty table for the phones and computers that will get booking alerts. Nothing uses it yet.
+
+**What it doesn't touch:** no booking, host or meeting is changed or deleted.
+
+**After it ran:** reload any Avasara tab that was open since before the release. Then open Meetings, edit an in-person meeting: "Where do you meet?" is there.
+
+**If something is off:**
+
+| What happened | Result | What to do |
+| --- | --- | --- |
+| Run before the code is live | The link-name check in Setup and Profile fails. Booking is fine | Release the code; it then works by itself |
+| An old tab is still open | The same check fails in that tab | Reload the tab |
+| Run twice | Nothing changes | Nothing |
+| A red message | Nothing was changed: the file is all or nothing | Send the message |
