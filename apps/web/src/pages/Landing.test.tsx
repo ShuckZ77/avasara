@@ -57,6 +57,18 @@ describe('Landing', () => {
 })
 
 describe('Scenes', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([['en-IN', /8:41 pm.*10:30 am.*10 am/], ['en-US', /8:41 PM.*10:30 AM.*10 AM/], ['de-DE', /20:41.*10:30.*10 Uhr/]])('writes every time in the visitor’s own style (%s)', (locale, style) => {
+    const Real = Intl.DateTimeFormat
+    vi.stubGlobal('Intl', { ...Intl, DateTimeFormat: function (l?: string, o?: Intl.DateTimeFormatOptions) { return new Real(l ?? locale, o) } })
+    const { container } = render(<Scenes />)
+    const text = container.textContent!.replace(/\s/g, ' ')
+    expect(text).toMatch(style)
+    const endings = new Set(text.match(/(?<=\d ?)[ap]m\b/gi)?.map((m) => (m === m.toLowerCase() ? 'small' : 'capital')))
+    expect(endings.size).toBe(locale === 'de-DE' ? 0 : 1)
+  })
+
   // The calendar picture shows a meeting from 11 to 12, so that hour must really be closed in the picker beside it.
   it.each(['2027-01-04T03:30:00Z', '2027-01-05T20:00:00Z', '2027-02-27T10:00:00Z', '2028-02-29T10:00:00Z'])('on any day shows a coming Tuesday with 10:30 free and 11 to 12 taken (%s)', (now) => {
     const day = sceneDay(new Date(now))

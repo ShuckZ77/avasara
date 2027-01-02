@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Mail, Video } from 'lucide-react'
+import { zonedToUtc } from '@core/tz.ts'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { LogoMark } from '@/components/brand/Logo'
@@ -18,7 +19,9 @@ const person = (name: string) => (
 )
 const at = 'mt-1 text-right text-[12px] text-muted-foreground'
 
-function Chat({ when }: { when: string }) {
+type Clock = (hhmm: string) => string
+
+function Chat({ when, clock }: { when: string; clock: Clock }) {
   return (
     <div className="rounded-2xl border border-line bg-surface">
       <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
@@ -28,7 +31,7 @@ function Chat({ when }: { when: string }) {
       <div className="grid gap-2 p-4 text-[14px] leading-snug">
         <div className="max-w-[85%] justify-self-start rounded-2xl rounded-tl-sm border border-line bg-paper px-3 py-2">
           When can we talk?
-          <p className={at}>8:40 PM</p>
+          <p className={at}>{clock('20:40')}</p>
         </div>
         <div className="max-w-[90%] justify-self-end rounded-2xl rounded-tr-sm bg-action-tint p-2">
           <div className="flex items-center gap-2.5 rounded-xl bg-surface p-2.5">
@@ -39,11 +42,11 @@ function Chat({ when }: { when: string }) {
             </div>
           </div>
           <p className="px-1 pt-2">Of course. Here is my link.</p>
-          <p className={`${at} px-1`}>8:41 PM</p>
+          <p className={`${at} px-1`}>{clock('20:41')}</p>
         </div>
         <div className="max-w-[85%] justify-self-start rounded-2xl rounded-tl-sm border border-line bg-paper px-3 py-2">
           Done. {when}.
-          <p className={at}>8:43 PM</p>
+          <p className={at}>{clock('20:43')}</p>
         </div>
       </div>
     </div>
@@ -77,6 +80,7 @@ const block = 'absolute right-2 left-16 overflow-hidden rounded-lg px-2.5 text-[
 function Calendar({ day, when }: { day: SceneDay; when: string }) {
   const fmt = timeFormatter(TZ)
   const end = new Date(day.start.getTime() + 30 * 60_000)
+  const hour = new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: TZ })
   const name = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, { ...o, timeZone: TZ }).format(day.start)
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-surface">
@@ -88,9 +92,9 @@ function Calendar({ day, when }: { day: SceneDay; when: string }) {
         <p className="text-[13px] text-muted-foreground">{name({ month: 'long', year: 'numeric' })}</p>
       </div>
       <div className="relative my-3" style={{ height: 2 * HOUR + 8 }}>
-        {['10 AM', '11 AM', '12 PM'].map((label, i) => (
-          <div key={label} className="absolute inset-x-0 flex items-center gap-2 pl-4" style={{ top: i * HOUR, height: 8 }}>
-            <span className="tabular w-10 shrink-0 text-[12px] whitespace-nowrap text-muted-foreground">{label}</span>
+        {['10:00', '11:00', '12:00'].map((time, i) => (
+          <div key={time} className="absolute inset-x-0 flex items-center gap-2 pl-4" style={{ top: i * HOUR, height: 8 }}>
+            <span className="tabular w-10 shrink-0 text-[12px] whitespace-nowrap text-muted-foreground">{hour.format(zonedToUtc(day.date, time, TZ))}</span>
             <span className="h-px flex-1 bg-line" />
           </div>
         ))}
@@ -116,21 +120,23 @@ function Calendar({ day, when }: { day: SceneDay; when: string }) {
 export function Scenes() {
   const [day] = useState(() => sceneDay(new Date()))
   const when = `${new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: TZ }).format(day.start)}, ${timeFormatter(TZ).format(day.start)}`
+  // Every time in the pictures follows the visitor's own style (8:41 PM, 8:41 pm, 20:41).
+  const clock: Clock = (hhmm) => timeFormatter(TZ).format(zonedToUtc(day.date, hhmm, TZ))
   const scenes = [
     {
-      time: '8:41 PM', title: 'You send one link',
+      time: clock('20:41'), title: 'You send one link',
       body: 'In a WhatsApp chat, on your profile, in your email signature. Or print the QR code for your reception, classroom or visiting card.',
       label: `Example: a WhatsApp chat. ${DEMO_HOST.short} sends ${DEMO_GUEST.short} a booking link, and ${DEMO_GUEST.short} answers: Done. ${when}.`,
-      picture: <Chat when={when} />,
+      picture: <Chat when={when} clock={clock} />,
     },
     {
-      time: '8:42 PM', title: 'They pick a time',
+      time: clock('20:42'), title: 'They pick a time',
       body: 'No app and no account. They see only the times you are free, in their own time zone, and can move it themselves if plans change.',
       label: `Example: ${DEMO_GUEST.short} picks a time, ${when}, on ${DEMO_HOST.short}’s booking page.`,
       picture: <Pick day={day} />,
     },
     {
-      time: '8:43 PM', title: 'It is in your calendar',
+      time: clock('20:43'), title: 'It is in your calendar',
       body: 'Your own Google Calendar, so your bookings stay with you even if you leave. The hour you were already busy was never offered.',
       label: `Example: the meeting in ${DEMO_HOST.short}’s Google Calendar, ${when}, with a Google Meet link. ${DEMO_GUEST.short} has the invite by email.`,
       picture: <Calendar day={day} when={when} />,
@@ -139,7 +145,7 @@ export function Scenes() {
   return (
     <ol className="grid gap-y-14 xl:grid-cols-[1fr_1.05fr_1.15fr] xl:gap-x-8 xl:gap-y-0">
       {scenes.map(({ time, title, body, label, picture }) => (
-        <li key={title} className="grid items-start gap-5 border-t border-gold pt-4 sm:grid-cols-2 sm:gap-8 xl:row-span-2 xl:grid-cols-1 xl:grid-rows-subgrid xl:gap-6">
+        <li key={title} className="grid items-start gap-5 border-t border-gold pt-4 sm:grid-cols-[1fr_1.2fr] sm:gap-6 xl:row-span-2 xl:grid-cols-1 xl:grid-rows-subgrid xl:gap-6">
           <div>
             <p className="tabular text-[13px] font-medium text-gold-ink">{time}</p>
             <h3 className="mt-1 text-[22px]">{title}</h3>
