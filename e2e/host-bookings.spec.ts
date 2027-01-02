@@ -11,7 +11,7 @@ test('a guest books; the host sees it on Home and in Bookings, cancels it, and t
   await page.getByRole('button', { name: 'Every day 10–6' }).click()
   await page.getByRole('button', { name: /^Next/ }).click()
   await page.getByRole('button', { name: 'Create my link' }).click()
-  await expect(page.getByText('No upcoming bookings')).toBeVisible()
+  await expect(page.getByText(/No bookings yet/)).toBeVisible()
 
   // A guest books with phone + notes.
   await page.goto('#/u/anita')
@@ -28,7 +28,7 @@ test('a guest books; the host sees it on Home and in Bookings, cancels it, and t
 
   // Host Home shows it.
   await page.goto('#/app')
-  await expect(page.getByRole('region', { name: 'Upcoming' }).or(page.locator('section[aria-labelledby="h-bookings"]'))).toContainText('Rahul Verma')
+  await expect(page.getByRole('region', { name: /Today and tomorrow/ })).toContainText('Rahul Verma')
   // The link first, then the next meetings (owner's order, 2 Jan 2027).
   const top = async (sel: string) => (await page.locator(sel).boundingBox())!.y
   expect(await top('section[aria-labelledby="h-link"]')).toBeLessThan(await top('section[aria-labelledby="h-bookings"]'))
