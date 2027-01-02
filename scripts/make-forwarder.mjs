@@ -4,6 +4,7 @@
 //   https://shuckz77.github.io/avasara/#/demo/b/<id>/<tok>  -> <SITE>/demo/b/<id>#<tok>
 //   any other #/path?query                                  -> <SITE>/path?query
 //   /avasara/u/rishish (typed clean path; served as 404.html) -> <SITE>/u/rishish
+// The repository has been called "Avasara" since 2 Jan 2027: GitHub Pages answers only /Avasara/, so links with /avasara/ no longer open.
 // The mapping runs in the browser (the # part never reaches a server). Usage: SITE=https://x node scripts/make-forwarder.mjs <outDir>
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,7 +18,7 @@ const script = `(function () {
   var site = ${JSON.stringify(site)};
   var h = location.hash.replace(/^#/, '');
   var m = h.match(/^(\\/(?:demo\\/)?b\\/[0-9a-f-]{36})\\/([0-9a-f]{32})$/);
-  var path = location.pathname.replace(/^\\/avasara/, '').replace(/\\/index\\.html$/, '/');
+  var path = location.pathname.replace(/^\\/avasara/i, '').replace(/\\/index\\.html$/, '/');
   var target = m ? site + m[1] + '#' + m[2]
     : h ? site + (h.charAt(0) === '/' ? h : '/' + h)
     : site + (path || '/') + location.search;

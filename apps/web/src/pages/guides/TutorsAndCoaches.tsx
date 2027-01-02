@@ -43,7 +43,7 @@ export function TutorsAndCoaches() {
         <li>a manager’s view of everyone’s bookings</li>
         <li>a connection to an admissions CRM or calling system</li>
       </ul>
-      <p>If your institute needs these, <a href="https://github.com/ShuckZ77/avasara/issues">tell us on GitHub</a>. Real examples help us decide what to build first.</p>
+      <p>If your institute needs these, <a href="https://github.com/ShuckZ77/Avasara/issues">tell us on GitHub</a>. Real examples help us decide what to build first.</p>
 
       <h2>Good to know</h2>
       <ul>

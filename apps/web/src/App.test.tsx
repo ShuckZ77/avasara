@@ -30,7 +30,7 @@ describe('App routes', () => {
 
   it('footer links to the real GitHub repo', async () => {
     renderAt('/')
-    expect(await screen.findByRole('link', { name: 'Avasara on GitHub' })).toHaveAttribute('href', 'https://github.com/ShuckZ77/avasara')
+    expect(await screen.findByRole('link', { name: 'Avasara on GitHub' })).toHaveAttribute('href', 'https://github.com/ShuckZ77/Avasara')
     expect(screen.getByRole('img', { name: 'Flag of India' })).toBeInTheDocument()
     expect(screen.getByText(/^© \d{4} Avasara/)).toHaveTextContent(`© ${new Date().getFullYear()} Avasara`) // the year of this build
   })

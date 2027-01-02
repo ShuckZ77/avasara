@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 Please **do not open a public issue**. Report privately through GitHub:
-**Security → Report a vulnerability** on https://github.com/ShuckZ77/avasara (private vulnerability reporting).
+**Security → Report a vulnerability** on https://github.com/ShuckZ77/Avasara (private vulnerability reporting).
 Include what you found, how to reproduce it, and the impact. You'll get a reply within 7 days.
 
 ## Scope

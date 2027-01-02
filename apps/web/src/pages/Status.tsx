@@ -9,7 +9,7 @@ import { useReplacesStatic } from '@/lib/static-page'
 import { checkHealth, OUTSIDE_CHECK_SINCE, pastProblems, PROBLEMS, SUPPORT_EMAIL, type Health } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
-const ISSUES = 'https://github.com/ShuckZ77/avasara/issues'
+const ISSUES = 'https://github.com/ShuckZ77/Avasara/issues'
 const MAIL = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Avasara help')}&body=${encodeURIComponent('What I was doing:\n\nWhat happened:\n\nMy booking link (optional):\n')}`
 
 /** "static": the page made at build time, where nothing is checked. */

@@ -21,7 +21,7 @@ export function SiteFooter() {
         <a href="/developers">Developers</a>
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms of Use</a>
-        <a href="https://github.com/ShuckZ77/avasara">GitHub</a>
+        <a href="https://github.com/ShuckZ77/Avasara">GitHub</a>
       </div>
     </footer>
   )

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { LegalLayout } from './LegalLayout'
 
-const REPO = 'https://github.com/ShuckZ77/avasara'
+const REPO = 'https://github.com/ShuckZ77/Avasara'
 
 /** Plain-language privacy policy, written from what the app actually does. Review with a lawyer before launch. */
 export function Privacy() {

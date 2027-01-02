@@ -46,7 +46,7 @@ jobs:
       - name: Live site (main) and the old address (forwarder)
         run: |
           main=$(curl -sS -o /dev/null --max-time 20 --retry 2 -w '%{http_code}' https://bookavasara.pages.dev/u/rishish)
-          old=$(curl -sS -o /dev/null --max-time 20 --retry 2 -w '%{http_code}' https://shuckz77.github.io/avasara/)
+          old=$(curl -sS -o /dev/null --max-time 20 --retry 2 -w '%{http_code}' https://shuckz77.github.io/Avasara/)
           echo "main: $main  old address: $old"; test "$main" = "200" && test "$old" = "200"
       - name: Booking API answers (free times for the public page)
         run: |

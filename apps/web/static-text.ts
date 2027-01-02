@@ -50,7 +50,7 @@ const home = (guides: string) => `<main>
     </main>`
 
 const ROOT = '<div id="root"></div>'
-const REPO = 'https://github.com/ShuckZ77/avasara'
+const REPO = 'https://github.com/ShuckZ77/Avasara'
 const DEFAULT_SITE = 'https://bookavasara.pages.dev'
 
 interface PageInfo { title: string; description: string; updated: string }

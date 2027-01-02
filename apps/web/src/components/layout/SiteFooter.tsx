@@ -4,7 +4,7 @@ import { IndiaFlag } from '@/components/brand/IndiaFlag'
 import { Logo } from '@/components/brand/Logo'
 import { hasSessionHint } from '@/lib/session-hint'
 
-const REPO = 'https://github.com/ShuckZ77/avasara'
+const REPO = 'https://github.com/ShuckZ77/Avasara'
 
 export function SiteFooter() {
   const linkCls = 'text-muted-foreground no-underline transition-colors hover:text-accent-ink'

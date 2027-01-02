@@ -7,7 +7,7 @@ const AT = 'https://site.example/'
 it.each([
   ['https://www.google.co.in/', 'google'], ['https://www.google.com/search?q=secret', 'google'], ['https://www.bing.com/', 'bing'],
   ['https://chatgpt.com/', 'chatgpt'], ['https://www.perplexity.ai/', 'perplexity'], ['https://in.linkedin.com/', 'linkedin'], ['https://lnkd.in/x', 'linkedin'],
-  ['https://m.youtube.com/', 'youtube'], ['https://github.com/ShuckZ77/avasara', 'github'],
+  ['https://m.youtube.com/', 'youtube'], ['https://github.com/ShuckZ77/Avasara', 'github'],
   ['https://accounts.google.com/', undefined], ['https://shuckz77.github.io/avasara/', undefined], ['https://notgoogle.com/', undefined], ['https://private.example/team', undefined], ['', undefined], ['odd', undefined],
 ])('a new host who came from %s: %s', (from, word) => { expect(hostSource(AT, from)).toBe(word) })
 

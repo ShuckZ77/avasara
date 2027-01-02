@@ -3,7 +3,7 @@
 Thank you for helping. Bug reports, ideas and pull requests are all welcome.
 
 ## Report a problem or suggest something
-Open an [issue](https://github.com/ShuckZ77/avasara/issues/new/choose). The form asks what you did, what happened and what you expected.
+Open an [issue](https://github.com/ShuckZ77/Avasara/issues/new/choose). The form asks what you did, what happened and what you expected.
 
 - Issues are public. Leave out names, emails, phone numbers, private booking links (`/b/...`) and API keys.
 - Found a security problem? Don't open an issue. Follow [SECURITY.md](SECURITY.md).

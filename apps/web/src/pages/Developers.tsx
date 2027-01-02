@@ -6,7 +6,7 @@ import { SiteHeader } from '@/components/layout/SiteHeader'
 import { ENDPOINTS, ERRORS } from '@/lib/developer-docs'
 import { useReplacesStatic } from '@/lib/static-page'
 
-const REPO = 'https://github.com/ShuckZ77/avasara'
+const REPO = 'https://github.com/ShuckZ77/Avasara'
 const trim = (s: string | undefined) => s?.trim().replace(/\/+$/, '')
 const SITE = trim(import.meta.env.VITE_SITE_URL) || 'https://bookavasara.pages.dev'
 const API = `${trim(import.meta.env.VITE_SUPABASE_URL) || 'https://osltydpcgirnqtygvcxa.supabase.co'}/functions/v1/api/v1`

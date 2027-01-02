@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ShuckZ77/avasara/actions/workflows/deploy.yml"><img src="https://github.com/ShuckZ77/avasara/actions/workflows/deploy.yml/badge.svg" alt="Tests and deploy"></a>
+  <a href="https://github.com/ShuckZ77/Avasara/actions/workflows/deploy.yml"><img src="https://github.com/ShuckZ77/Avasara/actions/workflows/deploy.yml/badge.svg" alt="Tests and deploy"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
