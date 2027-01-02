@@ -3,6 +3,8 @@
 // Tables mirror supabase/migrations/0001_init.sql exactly (see rows.ts). Not shared between devices.
 import { AvasaraError, handleProblem, IN_PERSON, usesOwnLink, type HostAccount, type PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
+import { CHANGE_NOTICE_DEFAULT, changeUntil } from '@core/changes.ts'
+import { checkAnswers, questionsFrom } from '@core/questions.ts'
 import { notOverMessage } from '@core/account.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from '@core/scheduling.ts'
 import { fail } from './errors'
@@ -10,7 +12,7 @@ import { badDaysOff, badEventType, badHours, badProfile, badSetup, slugFor } fro
 import { defaultBackend, JsonBackend, JSON_KEY, type Backend } from './backend'
 import {
   availabilityFromRows, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, weeklyToRows,
-  type BookingRow, type Tables,
+  type BookingRow, type EventTypeRow, type Tables,
 } from './rows'
 import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, MyData, PageViews, ProfileInput, SetupInput } from './store'
 import { SEED_HOST_ID, seedBusy, seedPriya } from './seed'
@@ -28,6 +30,9 @@ async function sha256(text: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
 }
+
+/** What 0016 gives every meeting type. */
+const withDefaults = (e: EventTypeRow): EventTypeRow => ({ change_notice_min: CHANGE_NOTICE_DEFAULT, questions: [], ...e })
 
 export class LocalStore implements DataStore {
   readonly kind = 'local' as const
@@ -51,6 +56,7 @@ export class LocalStore implements DataStore {
       const demo = t.profiles.find((p) => p.id === SEED_HOST_ID)
       if (demo) { demo.name = PRIYA.name; demo.headline = PRIYA.headline }
       this.importLegacyDemoBookings(t)
+      t.event_types = t.event_types.map(withDefaults)
     }).then(() => undefined)
     return this.ready
   }
@@ -150,6 +156,9 @@ export class LocalStore implements DataStore {
     return this.backend.write((t) => {
       const { ctx, busyFor } = this.context(t, input.handle, input.eventSlug)
       const at = input.start.getTime()
+      const erow = t.event_types.find((e) => e.id === ctx.eventType.id)!
+      const given = checkAnswers(questionsFrom(erow.questions), input.guest.answers)
+      if (!given.ok) return fail('AVA-3012')
       const check = recheck(ctx, input.start, this.now(), busyFor(new Date(at - 86_400_000), new Date(at + 86_400_000)))
       if (!check.ok) return fail(check.code)
       const row: BookingRow = {
@@ -157,11 +166,12 @@ export class LocalStore implements DataStore {
         guest_name: input.guest.name.trim(), guest_email: input.guest.email.trim(), guest_phone: input.guest.phone?.trim() || null,
         notes: input.guest.notes?.trim() || null, start_utc: input.start.toISOString(), end_utc: check.end.toISOString(),
         status: 'confirmed', source: input.source ?? null, google_event_id: null, manage_token_hash: tokenHash, created_at: this.now().toISOString(),
+        change_notice_min: erow.change_notice_min, answers: given.answers.length ? given.answers : null, late_cancel: false, attended: null,
       }
       t.bookings.push(row)
       const joinUrl = usesOwnLink(ctx.eventType.meeting) ? ctx.eventType.joinLink : undefined
       const { address } = ctx.eventType
-      return { id: row.id, start: input.start, end: check.end, cancelToken: token, ...(joinUrl ? { joinUrl } : {}), ...(address ? { address } : {}) }
+      return { id: row.id, start: input.start, end: check.end, cancelToken: token, ...(joinUrl ? { joinUrl } : {}), ...(address ? { address } : {}), ...(row.change_notice_min ? { changeUntil: changeUntil(row) } : {}) }
     })
   }
 
@@ -228,10 +238,10 @@ export class LocalStore implements DataStore {
       t.availability_weekly = [...t.availability_weekly.filter((w) => w.host_id !== id), ...weeklyToRows(id, input.weekly)]
 
       const slug = slugFor(input.firstEvent.title, t.event_types.filter((e) => e.host_id === id).map((e) => e.slug))
-      t.event_types.push(eventTypeToRow({
+      t.event_types.push(withDefaults(eventTypeToRow({
         id: uuid(), hostId: id, slug, title: input.firstEvent.title.trim(), meeting: input.firstEvent.meeting,
         durationMin: input.firstEvent.durationMin, minNoticeMin: 120, windowDays: 60, active: true,
-      }))
+      })))
       return this.account(t, id)!
     })
   }
@@ -268,7 +278,7 @@ export class LocalStore implements DataStore {
       const others = t.event_types.filter((e) => e.host_id === id && e.id !== input.id)
       if (!input.active && !others.some((e) => e.active)) return fail('AVA-2006')
       const slug = existing?.slug ?? slugFor(title, others.map((e) => e.slug))
-      const row = eventTypeToRow({ ...input, title, id: existing?.id ?? uuid(), hostId: id, slug }, existing?.created_at)
+      const row = withDefaults({ ...existing, ...eventTypeToRow({ ...input, title, id: existing?.id ?? uuid(), hostId: id, slug }, existing?.created_at) })
       Object.assign(row, { join_link: usesOwnLink(input.meeting) ? input.joinLink?.trim() || null : null, invite_note: input.inviteNote?.trim() || null, address: input.meeting === IN_PERSON ? input.address?.trim() || null : null })
       t.event_types = [...t.event_types.filter((e) => e.id !== row.id), row]
     })
@@ -315,6 +325,7 @@ export class LocalStore implements DataStore {
           guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined,
           start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at), source: b.source ?? undefined, hostNote: b.host_note ?? undefined,
           joinUrl: (!!e && usesOwnLink(e.meeting) && e.join_link) || undefined, address: e?.address || undefined,
+          answers: b.answers ?? undefined, attended: b.attended ?? null, lateCancel: !!b.late_cancel,
         }
       })
       .sort((a, b) => b.start.getTime() - a.start.getTime())
@@ -325,6 +336,14 @@ export class LocalStore implements DataStore {
       const b = t.bookings.find((x) => x.id === bookingId && x.host_id === id)
       if (!b) return fail('AVA-2007')
       b.host_note = note || null
+    })
+  }
+
+  async markAttended(bookingId: string, came: boolean | null): Promise<void> {
+    await this.mutate((t, id) => {
+      const b = t.bookings.find((x) => x.id === bookingId && x.host_id === id && x.status === 'confirmed' && new Date(x.start_utc) <= this.now())
+      if (!b) return fail('AVA-2007')
+      b.attended = came
     })
   }
 
@@ -371,7 +390,7 @@ export class LocalStore implements DataStore {
     return b
   }
 
-  private guestView(t: Tables, b: BookingRow): GuestBooking {
+  private guestView(t: Tables, b: BookingRow, mine = false): GuestBooking {
     const p = t.profiles.find((x) => x.id === b.host_id)!
     const e = t.event_types.find((x) => x.id === b.event_type_id)!
     return {
@@ -381,6 +400,8 @@ export class LocalStore implements DataStore {
       ...(usesOwnLink(e.meeting) && e.join_link && b.status !== 'cancelled' ? { joinUrl: e.join_link } : {}),
       ...(e.address && b.status !== 'cancelled' ? { address: e.address } : {}),
       description: e.description ?? undefined,
+      ...(!mine && b.change_notice_min && b.status === 'confirmed' && new Date(b.start_utc) > this.now() ? { changeUntil: changeUntil(b) } : {}),
+      ...(b.answers?.length ? { answers: b.answers } : {}),
     }
   }
 
@@ -389,29 +410,35 @@ export class LocalStore implements DataStore {
     return this.guestView(t, await this.guestRow(t, id, token))
   }
 
-  /** Guests can't move or cancel a meeting that has started; the host still can (same rule as the server). */
-  private notStarted(b: BookingRow): BookingRow {
-    return new Date(b.start_utc) <= this.now() ? fail('AVA-3010') : b
+  /** Guests can't move or cancel a meeting that has started or is past the host's time limit; the host still can (same
+   *  rules as the server). `cantCome`: late is fine, and marked. */
+  private inTime(b: BookingRow, cantCome?: true): BookingRow {
+    if (new Date(b.start_utc) <= this.now()) return fail('AVA-3010')
+    if (b.status !== 'cancelled' && this.now() > changeUntil(b)) {
+      if (!cantCome) return fail('AVA-3011')
+      b.late_cancel = true
+    }
+    return b
   }
 
-  async guestCancel(id: string, token: string): Promise<void> {
+  async guestCancel(id: string, token: string, cantCome?: true): Promise<void> {
     await this.init()
     const hash = await sha256(token)
     await this.backend.write((t) => {
       const b = t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash)
       if (!b) return fail('AVA-3006')
-      this.notStarted(b).status = 'cancelled'
+      this.inTime(b, cantCome).status = 'cancelled'
     })
   }
 
   async guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking> {
     await this.init()
     const hash = await sha256(token)
-    return this.backend.write((t) => this.moveRow(t, this.notStarted(t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash) ?? fail('AVA-3006')), start))
+    return this.backend.write((t) => this.moveRow(t, this.inTime(t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash) ?? fail('AVA-3006')), start))
   }
 
   /** Re-checks the new time like a new booking, ignoring this booking's own current slot. */
-  private moveRow(t: Tables, b: BookingRow, start: Date): GuestBooking {
+  private moveRow(t: Tables, b: BookingRow, start: Date, mine = false): GuestBooking {
     if (b.status === 'cancelled') return fail('AVA-3007')
     const prow = t.profiles.find((p) => p.id === b.host_id)!
     const erow = t.event_types.find((e) => e.id === b.event_type_id)!
@@ -421,17 +448,19 @@ export class LocalStore implements DataStore {
     if (!check.ok) return fail(check.code)
     b.start_utc = start.toISOString()
     b.end_utc = check.end.toISOString()
-    return this.guestView(t, b)
+    b.attended = null
+    if (mine) b.change_notice_min = null // the guest didn't choose this time
+    return this.guestView(t, b, mine)
   }
 
   // ---------------- The host's own booking (Move) ----------------
   async myBooking(id: string): Promise<GuestBooking> {
     const t = await this.tables()
-    return this.guestView(t, this.attendingRow(t, id, true))
+    return this.guestView(t, this.attendingRow(t, id, true), true)
   }
   async moveMyBooking(id: string, start: Date): Promise<GuestBooking> {
     await this.init()
-    return this.backend.write((t) => this.moveRow(t, this.attendingRow(t, id, true), start))
+    return this.backend.write((t) => this.moveRow(t, this.attendingRow(t, id, true), start, true))
   }
 
   // ---------------- "I'm attending" ----------------
@@ -451,13 +480,13 @@ export class LocalStore implements DataStore {
     const t = await this.tables()
     return this.guestView(t, this.attendingRow(t, id))
   }
-  async cancelAttending(id: string): Promise<void> {
+  async cancelAttending(id: string, cantCome?: true): Promise<void> {
     await this.init()
-    await this.backend.write((t) => { this.notStarted(this.attendingRow(t, id)).status = 'cancelled' })
+    await this.backend.write((t) => { this.inTime(this.attendingRow(t, id), cantCome).status = 'cancelled' })
   }
   async moveAttending(id: string, start: Date): Promise<GuestBooking> {
     await this.init()
-    return this.backend.write((t) => this.moveRow(t, this.notStarted(this.attendingRow(t, id)), start))
+    return this.backend.write((t) => this.moveRow(t, this.inTime(this.attendingRow(t, id)), start))
   }
 
   // ---------------- Developer tools (Database page) ----------------

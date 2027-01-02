@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -42,7 +42,7 @@ describe('BookingPage', () => {
   it('the browser tab names the host', async () => {
     renderAt()
     await screen.findByText('Tony Stark')
-    expect(document.title).toBe('Book a time with Tony Stark | Avasara')
+    await waitFor(() => expect(document.title).toBe('Book a time with Tony Stark | Avasara'))
   })
 
   it('in person: promises the address before booking, and shows it after', async () => {

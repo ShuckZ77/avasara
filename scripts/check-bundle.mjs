@@ -11,8 +11,9 @@ const CHUNK_BUDGET = 40 * KB
 // Named exceptions, each with a reason. supabase: the official client (auth + database + realtime), loaded only
 // in cloud mode on first data use, never in the demo. Guest pages should reach the server with plain fetch.
 // store-: the data layer. 42 KB since 21 Dec 2026 (booking emails and the host's Move tipped it 41 bytes past 40).
+// 46 KB since 2 Jan 2027: own questions, the time limit and who came are checked here too, and 41.9 KB left no room.
 // It still carries the demo's browser-only store on the live site; splitting that out is the real fix (docs/progress.md).
-const NAMED_BUDGETS = { 'supabase-': 60 * KB, 'store-': 42 * KB }
+const NAMED_BUDGETS = { 'supabase-': 60 * KB, 'store-': 46 * KB }
 
 const rows = readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => ({ f, gz: gzipSync(readFileSync(join(dir, f))).length }))
 const over = []

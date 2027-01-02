@@ -19,6 +19,8 @@ export const MESSAGES: Record<string, string> = {
   'AVA-3008': "We couldn't check that you're human. Try again, or use another browser if it keeps happening.",
   'AVA-3009': "Booking is paused for now: the host's calendar needs reconnecting. Please try again later.",
   'AVA-3010': "This meeting has already started, so it can't be moved or cancelled here. Contact the host instead.",
+  'AVA-3011': "It's too late to change this booking here. Contact the host.",
+  'AVA-3012': 'The questions changed. Check your answers and confirm again.',
   'AVA-9001': 'Something went wrong. Try again.',
   'AVA-9003': "Can't reach Avasara. Check your connection and try again.",
 }

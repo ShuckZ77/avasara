@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 
 const show = (v: unknown) => {
   if (v === null || v === undefined) return <span className="text-muted-foreground">null</span>
-  const s = typeof v === 'boolean' ? String(v) : String(v)
+  const s = typeof v === 'object' ? JSON.stringify(v) : String(v)
   return s.length > 28 ? <span title={s}>{s.slice(0, 26)}…</span> : s
 }
 

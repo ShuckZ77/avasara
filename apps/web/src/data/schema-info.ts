@@ -23,6 +23,7 @@ export const SCHEMA: TableInfo[] = [
       { name: 'meeting', type: 'text', note: 'Google Meet, phone…' }, { name: 'duration_min', type: 'int' }, { name: 'interval_min', type: 'int' },
       { name: 'buffer_before_min', type: 'int' }, { name: 'buffer_after_min', type: 'int' }, { name: 'min_notice_min', type: 'int' },
       { name: 'window_days', type: 'int' }, { name: 'daily_cap', type: 'int' }, { name: 'active', type: 'boolean' }, { name: 'created_at', type: 'timestamptz' },
+      { name: 'change_notice_min', type: 'int', note: 'guests may change until this many minutes before' }, { name: 'questions', type: 'jsonb', note: 'up to 5 own questions' },
     ],
   },
   {
@@ -48,6 +49,8 @@ export const SCHEMA: TableInfo[] = [
       { name: 'status', type: 'text', note: 'pending | confirmed | cancelled | failed' }, { name: 'source', type: 'text', note: 'whatsapp, instagram…' },
       { name: 'google_event_id', type: 'text' }, { name: 'manage_token_hash', type: 'text', note: 'SHA-256 of the guest link token; token never stored' },
       { name: 'created_at', type: 'timestamptz' },
+      { name: 'change_notice_min', type: 'int', note: 'the rule when it was booked; null = until the start' }, { name: 'answers', type: 'jsonb' },
+      { name: 'late_cancel', type: 'boolean', note: "“I can't come” after the limit" }, { name: 'attended', type: 'boolean', note: 'null = not marked' },
     ],
   },
 ]

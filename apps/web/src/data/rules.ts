@@ -2,6 +2,8 @@
 // The database repeats the hard limits as CHECK constraints (0001_init.sql); these give friendly errors first.
 import { ADDRESS_MAX, handleProblem, usesOwnLink } from '@core/model.ts'
 import { goodJoinLink, INVITE_NOTE_MAX } from '@core/invite.ts'
+import { CHANGE_NOTICE } from '@core/changes.ts'
+import { questionProblem, QUESTIONS_MAX } from '@core/questions.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import type { EventTypeInput, ProfileInput, SetupInput } from './store'
 
@@ -32,6 +34,8 @@ export const badEventType = (input: EventTypeInput) => {
     || (input.windowDays ?? 60) < 1 || (input.windowDays ?? 60) > 365 || (input.dailyCap !== undefined && input.dailyCap < 1)
     || (usesOwnLink(input.meeting) && (input.active || !!input.joinLink) && !goodJoinLink(input.joinLink ?? '')) || (input.inviteNote ?? '').length > INVITE_NOTE_MAX
     || (input.address ?? '').length > ADDRESS_MAX
+    || (input.changeNoticeMin !== undefined && !(CHANGE_NOTICE as readonly number[]).includes(input.changeNoticeMin))
+    || (input.questions ?? []).length > QUESTIONS_MAX || (input.questions ?? []).some((q) => questionProblem(q))
 }
 
 export const badDaysOff = (days: string[]) => days.length > 366 || days.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d))

@@ -392,11 +392,52 @@ describe('SupabaseStore (host side)', () => {
     }, { signedIn: true })
     const list = await store.listMyBookings()
     expect(list[0]).toMatchObject({ guestName: 'Rahul', eventTitle: 'Intro call', durationMin: 30 })
-    expect(calls[0].query.get('status')).toBe('neq.failed')
+    expect(calls.find((c) => c.path === 'bookings')?.query.get('status')).toBe('neq.failed')
     expect(await code(store.cancelBooking('nope'))).toBe('AVA-2007')
     // Through the server (so the Google event goes too), as this host.
     expect(calls.at(-1)).toMatchObject({ path: 'host-actions', body: { action: 'cancel', id: 'nope' } })
     expect(calls.at(-1)?.headers.get('Authorization')).toMatch(/^Bearer ey/)
+  })
+
+  describe('after migration 0016', () => {
+    const joined = { id: 'b1', event_type_id: 'e1', guest_name: 'Rahul', guest_email: 'r@x.io', guest_phone: null, notes: null, start_utc: '2027-01-04T05:00:00Z', end_utc: '2027-01-04T05:30:00Z', status: 'cancelled', created_at: '2026-12-14T00:00:00Z', event_types: null }
+    const list = (version: Reply) => storeWith((c) => c.path === 'rpc/schema_version' ? version
+      : c.path === 'bookings' ? { body: [c.query.get('select')!.includes('late_cancel') ? { ...joined, answers: [{ q: 'Class?', a: '9' }], attended: null, late_cancel: true } : joined] } : undefined, { signedIn: true })
+
+    it('asks for answers, marks and late cancels only when the columns are there', async () => {
+      expect((await list({ body: 16 }).store.listMyBookings())[0]).toMatchObject({ answers: [{ q: 'Class?', a: '9' }], attended: null, lateCancel: true })
+      for (const version of [{ body: 15 }, pgError(404, 'PGRST202'), { status: 500, body: {} }]) {
+        const [b] = await list(version).store.listMyBookings()
+        expect(b.guestName).toBe('Rahul')
+        expect(b).not.toHaveProperty('lateCancel')
+      }
+      // The download never leaves something out without saying so.
+      expect(await code(list({ status: 500, body: {} }).store.listMyBookings(true))).toBe('AVA-9001')
+    })
+
+    it('marks who came; not the host\'s, or not started yet, is AVA-2007', async () => {
+      let reply: Reply = { status: 204 }
+      const { store, calls } = storeWith((c) => (c.path === 'rpc/mark_attended' ? reply : undefined), { signedIn: true })
+      await store.markAttended('b1', null)
+      expect(calls[0].body).toEqual({ p_booking: 'b1', p_came: null })
+      reply = pgError(500, 'P0002')
+      expect(await code(store.markAttended('b1', true))).toBe('AVA-2007')
+    })
+
+    it('"I can\'t come" and the answers reach the server; the time limit comes back as a date', async () => {
+      const until = '2027-01-03T04:30:00.000Z'
+      const view = { id: '00000000-0000-4000-8000-000000000001', start: '2027-01-04T04:30:00.000Z', end: '2027-01-04T05:00:00.000Z', changeUntil: until }
+      const { store, calls } = storeWith((c) => ({ body: c.path === 'book' ? { ...view, token: 'a'.repeat(32) } : view }), { signedIn: true })
+      const r = await store.createBooking({ handle: 'anita', eventSlug: 'intro', start: new Date(view.start), guest: { name: 'R', email: 'r@x.io', answers: { aaaa: '9' } } })
+      expect(r.changeUntil).toEqual(new Date(until))
+      expect(calls[0].body).toMatchObject({ guest: { answers: { aaaa: '9' } } })
+      expect((await store.getGuestBooking(view.id, 'b'.repeat(32))).changeUntil).toEqual(new Date(until))
+      expect((await store.attendingBooking(view.id)).changeUntil).toEqual(new Date(until))
+      await store.guestCancel(view.id, 'b'.repeat(32), true)
+      expect(calls.at(-1)?.body).toMatchObject({ action: 'cancel', cantCome: true })
+      await store.cancelAttending(view.id, true)
+      expect(calls.at(-1)?.body).toMatchObject({ action: 'attending-cancel', cantCome: true })
+    })
   })
 
   describe('my data and my account', () => {
@@ -404,7 +445,7 @@ describe('SupabaseStore (host side)', () => {
     it('the download asks for every page of bookings (the database gives 1,000 at a time)', async () => {
       const all = Array.from({ length: 1001 }, (_, i) => join(i))
       const page = (c: Call, rows: unknown[]) => { const from = Number(c.query.get('offset') ?? 0); return { body: rows.slice(from, from + 1000) } }
-      const { store, calls } = storeWith((c) => c.path === 'bookings' ? page(c, all) : c.path === 'booking_notes' ? page(c, [{ booking_id: 'b1000', body: 'Bring the report' }]) : c.path === 'profiles' ? { body: [accountRow()] } : undefined, { signedIn: true })
+      const { store, calls } = storeWith((c) => c.path === 'rpc/schema_version' ? { body: 15 } : c.path === 'bookings' ? page(c, all) : c.path === 'booking_notes' ? page(c, [{ booking_id: 'b1000', body: 'Bring the report' }]) : c.path === 'profiles' ? { body: [accountRow()] } : undefined, { signedIn: true })
       const mine = await store.exportMyData()
       expect(mine.host.profile.name).toBe('Anita Rao')
       expect(mine.bookings).toHaveLength(1001)

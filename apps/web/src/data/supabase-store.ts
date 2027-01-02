@@ -8,6 +8,7 @@
 // Docs: https://supabase.com/docs/reference/javascript/introduction
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AvasaraError, handleProblem, IN_PERSON, usesOwnLink, type EventType, type HostAccount, type PublicHost } from '@core/model.ts'
+import type { Answer } from '@core/questions.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import type { CloudConfig } from './config'
 import { avaError, fail, MESSAGES } from './errors'
@@ -27,7 +28,7 @@ export interface CalendarStatus { connected: boolean; healthy: boolean; email?: 
   /** Where bookings go: the main calendar, or the Avasara calendar (owner's switch). */
   mode?: 'primary' | 'avasara' }
 export interface ApiKey { id: string; name: string; scope: 'read' | 'full'; hint: string; createdAt: string; lastUsedAt: string | null }
-type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: string }
+type GuestView = Omit<GuestBooking, 'start' | 'end' | 'changeUntil'> & { start: string; end: string; changeUntil?: string }
 /** The `slots` function's "page" answer (supabase/functions/_shared/booking-api.ts PageView). */
 interface PageReply { profile: Omit<ProfileRow, 'role' | 'created_at'>; eventTypes: EventTypeRow[]; free: Record<string, string[]>; paused?: true }
 const DAY = 86_400_000
@@ -235,25 +236,24 @@ export class SupabaseStore implements DataStore {
   /** The server re-checks the time and saves it; never retried automatically (no double bookings). */
   async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string; source?: string }): Promise<BookingReceipt> {
     this.firstView = null // whatever happens next, show fresh times afterwards
-    const { name, email, phone, notes } = input.guest
-    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; joinUrl?: string | null; address?: string; invited?: boolean; inviteLater?: boolean }>('book', {
+    const { name, email, phone, notes, answers } = input.guest
+    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; joinUrl?: string | null; address?: string; invited?: boolean; inviteLater?: boolean; changeUntil?: string }>('book', {
       handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
-      guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}) },
+      guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}), ...(answers ? { answers } : {}) },
       ...(input.botToken ? { botToken: input.botToken } : {}),
       ...(input.source ? { source: input.source } : {}),
     }, false)
-    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, ...(r.joinUrl ? { joinUrl: r.joinUrl } : {}), ...(r.address ? { address: r.address } : {}), invited: r.invited ?? !!r.meetUrl, ...(r.inviteLater ? { inviteLater: true } : {}) }
+    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, ...(r.joinUrl ? { joinUrl: r.joinUrl } : {}), ...(r.address ? { address: r.address } : {}), invited: r.invited ?? !!r.meetUrl, ...(r.inviteLater ? { inviteLater: true } : {}), ...(r.changeUntil ? { changeUntil: new Date(r.changeUntil) } : {}) }
   }
 
   /** Guest manage link: a malformed id or token is answered locally, like a wrong one (AVA-3006). */
-  private manage(action: 'get' | 'cancel' | 'reschedule', id: string, token: string, start?: Date) {
+  private manage(action: 'get' | 'cancel' | 'reschedule', id: string, token: string, more: { start?: Date; cantCome?: true } = {}) {
     if (!/^[0-9a-f-]{36}$/.test(id) || !/^[0-9a-f]{32}$/.test(token)) return fail('AVA-3006')
-    return this.fn<GuestView>('manage', { action, id, token, ...(start ? { start: start.toISOString() } : {}) }, action === 'get')
-      .then((v) => ({ ...v, start: new Date(v.start), end: new Date(v.end) }))
+    return this.fn<GuestView>('manage', { action, id, token, ...more }, action === 'get').then(withDates)
   }
   async getGuestBooking(id: string, token: string): Promise<GuestBooking> { return this.manage('get', id, token) }
-  async guestCancel(id: string, token: string): Promise<void> { await this.manage('cancel', id, token) }
-  async guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking> { return this.manage('reschedule', id, token, start) }
+  async guestCancel(id: string, token: string, cantCome?: true): Promise<void> { await this.manage('cancel', id, token, { cantCome }) }
+  async guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking> { return this.manage('reschedule', id, token, { start }) }
 
   // ---------------- Sign-in ----------------
 
@@ -492,9 +492,10 @@ export class SupabaseStore implements DataStore {
     const c = await this.client()
     // RLS returns only this host's bookings; the meeting details come in the same request.
     // Private notes and the host's own links live in their own tables; trouble there must not hide the bookings.
-    const [rows, notes, details] = await Promise.all([this.pages(complete, () => c.from('bookings')
-      .select('id,event_type_id,guest_name,guest_email,guest_phone,notes,meet_url,source,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)')
-      .neq('status', 'failed').order('start_utc', { ascending: false }).order('id')),
+    const more: Promise<string> = this.schema().catch((e) => { if (complete) throw e; return 14 }).then((v) => (v >= 16 ? 'answers,attended,late_cancel,' : ''))
+    const [rows, notes, details] = await Promise.all([more.then((m) => this.pages(complete, () => c.from('bookings')
+      .select(`${m}id,event_type_id,guest_name,guest_email,guest_phone,notes,meet_url,source,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)`)
+      .neq('status', 'failed').order('start_utc', { ascending: false }).order('id'))) as Promise<unknown[]>,
       (this.pages(complete, () => c.from('booking_notes').select('booking_id,body').order('booking_id')) as Promise<{ booking_id: string; body: string }[]>).catch(unless(complete)),
       this.details(c).catch(unless(complete)),
     ])
@@ -540,13 +541,13 @@ export class SupabaseStore implements DataStore {
     return r.bookings.map(withDates)
   }
   async attendingBooking(id: string): Promise<GuestBooking> { return this.attendingAction('attending-get', id) }
-  async cancelAttending(id: string): Promise<void> { await this.attendingAction('attending-cancel', id) }
-  async moveAttending(id: string, start: Date): Promise<GuestBooking> { return this.attendingAction('attending-move', id, start) }
+  async cancelAttending(id: string, cantCome?: true): Promise<void> { await this.attendingAction('attending-cancel', id, { cantCome }) }
+  async moveAttending(id: string, start: Date): Promise<GuestBooking> { return this.attendingAction('attending-move', id, { start }) }
   /** One booking through host-actions: as its guest (attending-*) or as its host (host-*). */
-  private async attendingAction(action: string, id: string, start?: Date) {
+  private async attendingAction(action: string, id: string, more: { start?: Date; cantCome?: true } = {}) {
     await this.requireUser()
     this.firstView = null
-    return withDates(await this.hostFn<GuestView>('host-actions', { action, id, ...(start ? { start: start.toISOString() } : {}) }))
+    return withDates(await this.hostFn<GuestView>('host-actions', { action, id, ...more }))
   }
 
   private pushAction(action: string, more: object) { return this.hostFn<PushStatus>('host-actions', { action, ...more }) }
@@ -564,19 +565,25 @@ export class SupabaseStore implements DataStore {
 
   async myBooking(id: string): Promise<GuestBooking> { return this.attendingAction('host-get', id) }
   /** Through the server, so the Google Calendar event moves too (and Google tells the guest). */
-  async moveMyBooking(id: string, start: Date): Promise<GuestBooking> { return this.attendingAction('host-move', id, start) }
+  async moveMyBooking(id: string, start: Date): Promise<GuestBooking> { return this.attendingAction('host-move', id, { start }) }
 
   /** Through the server, so the Google Calendar event is removed too (and Google tells the guest). */
   async cancelBooking(bookingId: string): Promise<void> {
     await this.requireUser()
     await this.hostFn('host-actions', { action: 'cancel', id: bookingId })
   }
+
+  async markAttended(id: string, came: boolean | null): Promise<void> {
+    await this.requireUser()
+    const { error } = await (await this.client()).rpc('mark_attended', { p_booking: id, p_came: came })
+    if (error) throw error.code === 'P0002' ? avaError('AVA-2007') : toAvaError(error)
+  }
 }
 
-const withDates = (v: GuestView): GuestBooking => ({ ...v, start: new Date(v.start), end: new Date(v.end) })
+const withDates = (v: GuestView): GuestBooking => ({ ...v, start: new Date(v.start), end: new Date(v.end), changeUntil: v.changeUntil ? new Date(v.changeUntil) : undefined })
 
 interface BookingJoin {
-  id: string; event_type_id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; meet_url?: string | null; source?: string | null
+  id: string; event_type_id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; answers?: Answer[] | null; attended?: boolean | null; late_cancel?: boolean; meet_url?: string | null; source?: string | null
   start_utc: string; end_utc: string; status: HostBooking['status']; created_at: string
   event_types: { title: string; duration_min: number; meeting: string } | null
 }
@@ -586,4 +593,5 @@ export const hostBookingFromJoin = (b: BookingJoin): HostBooking => ({
   id: b.id, eventTitle: b.event_types?.title ?? 'Meeting', durationMin: b.event_types?.duration_min ?? 0, meeting: b.event_types?.meeting ?? '',
   guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined, meetUrl: b.meet_url ?? undefined,
   start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status, createdAt: new Date(b.created_at), source: b.source ?? undefined,
+  ...(b.late_cancel === undefined ? {} : { answers: b.answers ?? undefined, attended: b.attended, lateCancel: b.late_cancel }),
 })

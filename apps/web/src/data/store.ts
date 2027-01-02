@@ -1,6 +1,7 @@
 // The one contract every screen uses for data. Adapters: LocalStore (now, in this browser),
 // SupabaseStore (shared database; supabase-store.ts), SQLite (P8 self-hosting). Screens never import an adapter.
 import type { EventType, HostAccount, PublicHost } from '@core/model.ts'
+import type { Answer, GivenAnswers } from '@core/questions.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { cloudConfig } from './config'
 import { LocalStore } from './local-store'
@@ -11,6 +12,8 @@ export interface GuestDetails {
   email: string
   phone?: string
   notes?: string
+  /** Answers to the host's own questions, by question id. */
+  answers?: GivenAnswers
 }
 
 export interface BookingReceipt {
@@ -28,6 +31,8 @@ export interface BookingReceipt {
   invited?: boolean
   /** Google didn't answer just now; the invite is being tried again. */
   inviteLater?: boolean
+  /** The guest may move or cancel until then. Missing: until the start. */
+  changeUntil?: Date
 }
 
 export interface SetupInput {
@@ -76,6 +81,8 @@ export interface DataStore {
   listMyBookings(): Promise<HostBooking[]>
   /** Host cancels a booking (status -> cancelled; the time becomes free again). */
   cancelBooking(id: string): Promise<void>
+  /** Did the guest come? null takes the mark away. AVA-2007 unless it is the host's own confirmed booking and has started. */
+  markAttended(id: string, came: boolean | null): Promise<void>
   /** One of the host's own bookings, shaped like the guest's view (meeting name, link name), for moving it. */
   myBooking(id: string): Promise<GuestBooking>
   /** The host moves their own booking to another free time (same checks as the guest's move; Google tells the guest). */
@@ -85,7 +92,7 @@ export interface DataStore {
   // ---- "I'm attending": meetings this signed-in person booked with others (matched by their confirmed email) ----
   listAttending(): Promise<GuestBooking[]>
   attendingBooking(id: string): Promise<GuestBooking>
-  cancelAttending(id: string): Promise<void>
+  cancelAttending(id: string, cantCome?: true): Promise<void>
   moveAttending(id: string, start: Date): Promise<GuestBooking>
   /** Booking alerts on this phone or computer (host-actions, _shared/push-api.ts). Not in the demo. */
   readonly push?: {
@@ -107,7 +114,8 @@ export interface DataStore {
   // ---- Guest "Manage booking" (no account; the secret token from the confirmation link) ----
   /** The guest's booking, if the token matches (AVA-3006 otherwise). */
   getGuestBooking(id: string, token: string): Promise<GuestBooking>
-  guestCancel(id: string, token: string): Promise<void>
+  /** AVA-3011 after the host's time limit, unless `cantCome`: then the booking is cancelled and marked late. */
+  guestCancel(id: string, token: string, cantCome?: true): Promise<void>
   /** Moves the booking to a new free start (re-checked like a new booking). */
   guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking>
 }
@@ -139,6 +147,9 @@ export interface GuestBooking {
   description?: string
   /** Google also emailed the guest an invite. */
   invited?: boolean
+  /** The guest may move or cancel until then. Missing: until the start (and always for the host). */
+  changeUntil?: Date
+  answers?: Answer[]
 }
 
 export interface HostBooking {
@@ -163,6 +174,11 @@ export interface HostBooking {
   source?: string
   /** Private: only the host sees it. */
   hostNote?: string
+  /** These three are missing until the database has them (0016). `attended`: null = not marked. */
+  answers?: Answer[]
+  attended?: boolean | null
+  /** The guest said "I can't come" after the time limit. */
+  lateCancel?: boolean
 }
 
 export interface MyData { host: HostAccount; bookings: HostBooking[] }
