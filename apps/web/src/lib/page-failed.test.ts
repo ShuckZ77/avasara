@@ -29,5 +29,5 @@ it('once per page view, and not while offline', () => {
 })
 
 it('route patterns hold no name and no id', () => {
-  expect(['/u/anita', '/app/bookings/1111/move', '/app/hours', '/status', '/secret'].map(routePattern)).toEqual(['/u/:handle', '/app/bookings/:id/move', '/app/hours', '/status', '404'])
+  expect(['/u/anita', `/c/1111/${TOKEN}`, '/app/bookings/1111/move', '/app/hours', '/status', '/secret'].map(routePattern)).toEqual(['/u/:handle', '/c/:id', '/app/bookings/:id/move', '/app/hours', '/status', '404'])
 })

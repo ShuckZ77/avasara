@@ -45,7 +45,7 @@ const home = (guides: string) => `<main>
       </ul>
       <h2>Guides</h2>
       <ul>${guides}</ul>
-      <p>This site needs JavaScript to book a time or sign in.</p>
+      <p>This site needs JavaScript to book a time, to save your answer or to sign in.</p>
       <p><a href="/status">Help and status</a> · <a href="/developers">Website embed and API</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a> · <a href="${REPO}">Source code</a></p>
     </main>`
 

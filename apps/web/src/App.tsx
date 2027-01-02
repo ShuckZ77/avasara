@@ -13,6 +13,7 @@ import { hostSource } from '@/lib/source'
 const Landing = lazy(() => pages.landing().then((m) => ({ default: m.Landing })))
 const Login = lazy(() => pages.login().then((m) => ({ default: m.Login })))
 const Dashboard = lazy(() => pages.dashboard().then((m) => ({ default: m.Dashboard })))
+const Coming = lazy(() => pages.coming().then((m) => ({ default: m.Coming })))
 const BookingPage = lazy(() => pages.booking().then((m) => ({ default: m.BookingPage })))
 const Embed = lazy(() => pages.embed().then((m) => ({ default: m.Embed })))
 const DemoBooking = lazy(() => pages.demo().then((m) => ({ default: m.DemoBooking })))
@@ -122,6 +123,8 @@ export function App() {
         <Route path="/embed/:handle" element={<Embed />} />
         <Route path="/b/:id/:token" element={<ManageBooking />} />
         <Route path="/b/:id" element={<ManageBooking />} />
+        <Route path="/c/:id/:token" element={<Coming />} />
+        <Route path="/c/:id" element={<Coming />} />
         {/* Demo: sample data in the visitor's browser, in every mode. */}
         <Route path="/demo" element={<DemoBooking />} />
         <Route path="/demo/b/:id/:token" element={<DemoManage />} />

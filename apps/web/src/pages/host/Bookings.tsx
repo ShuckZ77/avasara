@@ -17,6 +17,7 @@ import { cancelledText, movedText } from '@/lib/host-messages'
 import { linkFor } from '@/lib/links'
 import { useNewMark } from '@/lib/new-mark'
 import { Reschedule } from '@/pages/ManageBooking'
+import { useComingLinks } from '@/hooks/useComingLinks'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
@@ -50,6 +51,7 @@ export function Bookings() {
 function BookedWithMe() {
   const { host } = useHostArea()
   const { items: saved, error, reload } = useMyBookings()
+  const coming = useComingLinks(saved)
   const [marks, setMarks] = useState<Record<string, boolean | null>>({}) // made here, on top of the list
   const items = useMemo(() => saved && saved.map((b) => (b.id in marks ? { ...b, attended: marks[b.id] } : b)), [saved, marks])
   const [only, setOnly] = useState<Set<string> | null>(null) // "Show only these": kept as they were, so a marked one stays in view
@@ -178,6 +180,7 @@ function BookedWithMe() {
                     lastTime={lastTime(b)}
                     onCancel={tab === 'upcoming' ? cancel : undefined}
                     remindAs={b.start.getTime() > clock ? host.profile.name : undefined}
+                    coming={coming[b.id]}
                     onMark={b.attended !== undefined && b.status === 'confirmed' && b.start.getTime() <= clock ? mark : undefined}
                     over={tab === 'past'}
                   />

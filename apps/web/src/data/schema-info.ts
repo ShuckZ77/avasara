@@ -51,6 +51,7 @@ export const SCHEMA: TableInfo[] = [
       { name: 'created_at', type: 'timestamptz' },
       { name: 'change_notice_min', type: 'int', note: 'the rule when it was booked; null = until the start' }, { name: 'answers', type: 'jsonb' },
       { name: 'late_cancel', type: 'boolean', note: "“I can't come” after the limit" }, { name: 'attended', type: 'boolean', note: 'null = not marked' },
+      { name: 'coming_start', type: 'timestamptz', note: 'the start the guest said yes to' },
     ],
   },
 ]

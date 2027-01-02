@@ -1,6 +1,11 @@
 // Display helpers: time zones and dates for the guest. All math stays in core/tz.ts.
 import { zonedToUtc } from '@core/tz.ts'
 
+/** The zone a guest chose on a booking page, else this device's. */
+export function guestZone(): string {
+  try { return localStorage.getItem('avasara-guest-tz') || detectTimeZone() } catch { return detectTimeZone() }
+}
+
 export function detectTimeZone(fallback = 'Asia/Kolkata'): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || fallback

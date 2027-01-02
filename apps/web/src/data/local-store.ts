@@ -11,11 +11,12 @@ import { fail } from './errors'
 import { badDaysOff, badEventType, badHours, badProfile, badSetup, slugFor } from './rules'
 import { defaultBackend, JsonBackend, JSON_KEY, type Backend } from './backend'
 import {
-  availabilityFromRows, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, weeklyToRows,
+  availabilityFromRows, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, saidYes, weeklyToRows,
   type BookingRow, type EventTypeRow, type Tables,
 } from './rows'
-import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, MyData, PageViews, ProfileInput, SetupInput } from './store'
+import type { BookingReceipt, ComingBooking, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, MyData, PageViews, ProfileInput, SetupInput } from './store'
 import { SEED_HOST_ID, seedBusy, seedPriya } from './seed'
+import { appUrl, comingPath } from '@/lib/routing'
 import { PRIYA } from '@/lib/sample-host'
 
 export const DB_KEY = JSON_KEY
@@ -325,7 +326,7 @@ export class LocalStore implements DataStore {
           guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined,
           start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at), source: b.source ?? undefined, hostNote: b.host_note ?? undefined,
           joinUrl: (!!e && usesOwnLink(e.meeting) && e.join_link) || undefined, address: e?.address || undefined,
-          answers: b.answers ?? undefined, attended: b.attended ?? null, lateCancel: !!b.late_cancel,
+          answers: b.answers ?? undefined, attended: b.attended ?? null, lateCancel: !!b.late_cancel, saidYes: saidYes(b),
         }
       })
       .sort((a, b) => b.start.getTime() - a.start.getTime())
@@ -435,6 +436,33 @@ export class LocalStore implements DataStore {
     await this.init()
     const hash = await sha256(token)
     return this.backend.write((t) => this.moveRow(t, this.inTime(t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash) ?? fail('AVA-3006')), start))
+  }
+
+  /** Worked out from what is stored, like the server's (_shared/coming-api.ts). */
+  private comingToken(b: BookingRow) { return sha256(`coming|${b.manage_token_hash}`).then((h) => h.slice(0, 32)) }
+
+  async comingLinks(ids: string[]): Promise<Record<string, string>> {
+    const mine = (await this.tables()).bookings.filter((b) => b.host_id === this.sessionHostId() && ids.includes(b.id) && b.status === 'confirmed' && new Date(b.start_utc) > this.now())
+    return Object.fromEntries(await Promise.all(mine.map(async (b) => [b.id, appUrl(comingPath(b.id, await this.comingToken(b)))])))
+  }
+
+  async coming(what: 'get' | 'yes' | 'no', id: string, token: string, start?: Date): Promise<ComingBooking> {
+    const found = (await this.tables()).bookings.find((b) => b.id === id)
+    if (!found || token !== await this.comingToken(found)) return fail('AVA-3006')
+    const answer = (t: Tables): ComingBooking => {
+      const b = t.bookings.find((x) => x.id === id)!
+      if (what !== 'get') {
+        if (b.status === 'cancelled') { if (what === 'yes') return fail('AVA-3007') }
+        else if (new Date(b.start_utc) <= this.now()) return fail('AVA-3010')
+        else if (start?.toISOString() === b.start_utc) {
+          if (what === 'yes') b.coming_start = b.start_utc
+          else this.inTime(b, true).status = 'cancelled'
+        }
+      }
+      const { hostName, hostHandle, hostTimeZone, eventTitle, eventSlug, durationMin, meeting, start: at, end, status } = this.guestView(t, b)
+      return { hostName, hostHandle, hostTimeZone, eventTitle, eventSlug, durationMin, meeting, start: at, end, status: status === 'cancelled' ? status : 'confirmed', saidYes: status !== 'cancelled' && saidYes(b), started: at <= this.now() }
+    }
+    return what === 'get' ? answer(await this.tables()) : this.backend.write(answer)
   }
 
   /** Re-checks the new time like a new booking, ignoring this booking's own current slot. */

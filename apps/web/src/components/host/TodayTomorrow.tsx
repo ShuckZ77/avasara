@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { BookingItem } from '@/components/host/BookingItem'
 import { LoadError } from '@/components/layout/LoadError'
 import type { HostBooking } from '@/data/store'
+import { useComingLinks } from '@/hooks/useComingLinks'
 import { useHostArea } from '@/hooks/useHostArea'
 import type { useMyBookings } from '@/hooks/useMyBookings'
 import { useNow } from '@/hooks/useNow'
@@ -19,6 +20,7 @@ type Day = 'today' | 'tomorrow'
 export function TodayTomorrow({ items, error, reload, className, style }: ReturnType<typeof useMyBookings> & { className?: string; style?: CSSProperties }) {
   const { host } = useHostArea()
   const now = useNow()
+  const coming = useComingLinks(items)
   const [all, setAll] = useState<Partial<Record<Day, boolean>>>({})
   const tz = host.profile.timeZone
   const a = agenda(items, now, tz)
@@ -44,7 +46,7 @@ export function TodayTomorrow({ items, error, reload, className, style }: Return
             <div key={day} className="mt-3">
               <h3 className="mb-1 font-sans text-[12.5px] font-medium text-muted-foreground">{day === 'today' ? 'Today' : 'Tomorrow'}</h3>
               <ul className="grid gap-2">
-                {shown(day).map((b) => <BookingItem key={b.id} b={b} timeZone={tz} isNew={isNew(b)} remindAs={b.start.getTime() > now ? host.profile.name : undefined} compact />)}
+                {shown(day).map((b) => <BookingItem key={b.id} b={b} timeZone={tz} isNew={isNew(b)} remindAs={b.start.getTime() > now ? host.profile.name : undefined} coming={coming[b.id]} compact />)}
               </ul>
               {a[day].length > FIRST && (
                 <button type="button" aria-expanded={!!all[day]} onClick={() => setAll({ ...all, [day]: !all[day] })} className="tap mt-2.5 text-[14px] font-medium text-accent-ink hover:underline">

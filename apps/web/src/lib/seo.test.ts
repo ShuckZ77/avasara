@@ -23,6 +23,7 @@ it('private pages get a plain title and no canonical address; public ones get th
   const link = doc.querySelector('link')!
   applySeo('/u/anita', doc)
   expect(doc.title).toBe('Book a time | Avasara')
+  expect(titleFor('/c/123/abc')).toBe('Your booking | Avasara')
   expect(titleFor('/b/123')).toBe('Your booking | Avasara')
   expect(link.hasAttribute('href')).toBe(false)
   applySeo('/privacy', doc)
