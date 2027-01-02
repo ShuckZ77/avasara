@@ -64,6 +64,13 @@ function DeleteBox({ handle, notOver, onClose }: { handle: string; notOver: numb
   }, [])
   const done = typeof state === 'object'
   const close = () => { if (done) navigate('/', { replace: true }); else if (state !== 'busy') onClose() }
+  // Chrome closes a dialog on repeated Escape even when onCancel says no. While deleting it opens again, so the result is seen.
+  // https://html.spec.whatwg.org/multipage/interaction.html#close-request
+  const closed = () => {
+    const d = ref.current
+    if (!d || d.open) return
+    if (state === 'busy') d.showModal(); else close()
+  }
 
   async function remove(e: React.FormEvent) {
     e.preventDefault()
@@ -76,7 +83,7 @@ function DeleteBox({ handle, notOver, onClose }: { handle: string; notOver: numb
   return (
     <dialog
       ref={ref} tabIndex={-1} aria-labelledby="delete-title"
-      onCancel={(e) => { e.preventDefault(); close() }}
+      onCancel={(e) => { e.preventDefault(); close() }} onClose={closed}
       className="pop-in m-auto w-[min(440px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-5 text-ink shadow-lg outline-none backdrop:bg-black/50"
     >
       {done ? (

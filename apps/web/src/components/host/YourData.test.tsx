@@ -59,6 +59,22 @@ it('a failure is shown in the box, and can be tried again', async () => {
   await screen.findByRole('heading', { name: 'Your account is deleted' })
 })
 
+it('closed by the browser while deleting (repeated Escape): opens again and shows the result', async () => {
+  const box = await open() as HTMLDialogElement
+  let finish = (_: { googleRevoked: boolean }) => {}
+  store.deleteMyAccount = () => new Promise((r) => { finish = r })
+  fireEvent.change(screen.getByLabelText(/Type your link name/), { target: { value: 'anita' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Delete for good' }))
+  box.close()
+  fireEvent(box, new Event('close'))
+  expect(box.open).toBe(true)
+  finish({ googleRevoked: true })
+  await screen.findByRole('heading', { name: 'Your account is deleted' })
+  box.close()
+  fireEvent(box, new Event('close'))
+  await screen.findByText('Front page')
+})
+
 it('Google did not confirm: the host learns where to remove Avasara', async () => {
   store.deleteMyAccount = async () => ({ googleRevoked: false })
   await open()

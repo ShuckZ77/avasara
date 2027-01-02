@@ -41,6 +41,7 @@ test('a host downloads their data, and can delete the account once no meeting is
 
   await page.getByRole('navigation', { name: 'Host menu' }).getByRole('link', { name: 'Profile' }).click()
   await page.getByRole('button', { name: 'Delete my account' }).click()
+  await expect(box).toBeVisible()
   await page.keyboard.press('Escape') // changed their mind
   await expect(box).toBeHidden()
   await page.getByRole('button', { name: 'Delete my account' }).click()
@@ -50,6 +51,7 @@ test('a host downloads their data, and can delete the account once no meeting is
   await expect(box.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible()
   await box.getByRole('button', { name: 'Go to the front page' }).click()
   await expect(page).toHaveURL(/#\/$/)
+  await expect(page.getByRole('navigation', { name: 'Host menu' })).toHaveCount(0) // the front page is really there
   await page.goto('#/app')
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible() // signed out
   await page.goto('#/u/anita')
