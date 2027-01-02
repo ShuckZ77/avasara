@@ -9,7 +9,7 @@ import { shareOnWhatsApp } from '@/lib/host-messages'
 import type { Next } from '@/lib/next-step'
 
 /** My Home: at most one card, with the one thing worth doing next (lib/next-step.ts). */
-export function NextStep({ step, google, url, onLater, style }: { step: Next; google: Google; url: string; onLater: () => void; style?: CSSProperties }) {
+export function NextStep({ step, google, url, onLater, onPress, style }: { step: Next; google: Google; url: string; onLater: () => void; onPress: () => void; style?: CSSProperties }) {
   const [error, setError] = useState('')
   const { kind, meeting } = step
   const withGoogle = kind === 'reconnect' || kind === 'connect'
@@ -17,7 +17,7 @@ export function NextStep({ step, google, url, onLater, style }: { step: Next; go
   useEffect(() => { if (withGoogle) loadGoogleIdentity().catch(() => {}) }, [withGoogle])
 
   const [title, line, action] = {
-    reconnect: ['Reconnect Google Calendar', 'Booking pauses 48 hours after the connection breaks.', 'Reconnect'],
+    reconnect: ['Reconnect Google Calendar', 'Booking stops 48 hours after the connection breaks, until you reconnect.', 'Reconnect'],
     connect: ['Connect Google Calendar', 'Until then, guests get no invite.', 'Connect Google Calendar'],
     address: ['Say where you meet', `${meeting?.title} is in person, but guests see no address.`, 'Add the address'],
     link: ['Add your meeting link', `Guests can book ${meeting?.title}, but they get no link to join.`, 'Add the link'],
@@ -25,8 +25,8 @@ export function NextStep({ step, google, url, onLater, style }: { step: Next; go
   }[kind]
 
   return (
-    <section aria-label="Next step" className="stagger rounded-2xl border border-gold bg-surface p-5" style={style}>
-      <h2 className="font-sans text-[16px] font-semibold break-words">{title}</h2>
+    <section aria-label="Next step" onClick={onPress} className="stagger rounded-2xl border border-gold bg-surface p-5" style={style}>
+      <h2 id="h-next" tabIndex={-1} className="font-sans text-[16px] font-semibold break-words outline-none">{title}</h2>
       <p className="mt-1 text-[14.5px] break-words text-muted-foreground">{line}</p>
       <div className="mt-3 flex flex-wrap items-center gap-y-2">
         {withGoogle ? (
@@ -36,7 +36,7 @@ export function NextStep({ step, google, url, onLater, style }: { step: Next; go
             <a href={shareOnWhatsApp(url)} target="_blank" rel="noopener noreferrer" onClick={() => track('link_shared', { via: 'whatsapp' })} className="text-on-action no-underline"><MessageCircle className="size-4" aria-hidden="true" />{action}</a>
           </Button>
         ) : (
-          <Button variant="action" asChild><Link to="/app/meetings" state={{ edit: meeting!.id }} className="text-on-action no-underline">{action}</Link></Button>
+          <Button variant="action" asChild><Link to="/app/meetings" state={{ edit: meeting!.id, field: kind }} className="text-on-action no-underline">{action}</Link></Button>
         )}
         {kind !== 'reconnect' && <Button variant="ghost" className="px-3 text-muted-foreground" onClick={onLater}>Later</Button>}
       </div>

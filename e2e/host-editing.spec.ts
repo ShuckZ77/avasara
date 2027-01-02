@@ -113,6 +113,32 @@ test('a link to one meeting; an empty week leads to the next free time; My Home 
   await expect(page.getByText('Exam prep').filter({ visible: true }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Find the next free time' }).click()
   await expect(page.getByText(/Monday,? .*11/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pick a time' })).toBeFocused()
   await page.getByRole('group', { name: /times$/ }).getByRole('button').first().click()
   await expect(page.getByRole('button', { name: /^Continue/ })).toBeEnabled()
+})
+
+test('"Add the address" leads to the address field; a reload does not open the editor again', async ({ page }) => {
+  await setUpHost(page, 'anita')
+  // An in-person meeting from before addresses existed.
+  await page.evaluate(async () => {
+    const req = indexedDB.open('avasara')
+    const db: IDBDatabase = await new Promise((res) => { req.onsuccess = () => res(req.result) })
+    const table = db.transaction('event_types', 'readwrite').objectStore('event_types')
+    const rows: object[] = await new Promise((res) => { const r = table.getAll(); r.onsuccess = () => res(r.result) })
+    for (const r of rows) table.put({ ...r, meeting: 'In person' })
+    await new Promise((res) => { table.transaction.oncomplete = res })
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Your link is ready' })).toHaveCount(0) // said once
+  await page.getByRole('region', { name: 'Next step' }).getByRole('link', { name: 'Add the address' }).click()
+  const address = page.getByLabel('Where do you meet?')
+  await expect(address).toBeFocused()
+  await expect(address).toBeInViewport()
+  await address.fill('12 MG Road')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('Saved')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Edit Intro call' })).toBeVisible()
+  await expect(page.getByRole('form', { name: 'Edit meeting type' })).toHaveCount(0)
 })

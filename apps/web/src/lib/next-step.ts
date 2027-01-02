@@ -14,7 +14,7 @@ export function nextStep({ cloud, status, eventTypes, addresses, bookings, later
   if (cloud && !status) return null
   if (cloud && status!.connected && !status!.healthy) return { kind: 'reconnect' }
   if (cloud && !status!.calendar && !later('connect')) return { kind: 'connect' }
-  const open = eventTypes.filter((e) => e.active)
+  const open = eventTypes.filter((e) => e.active && !e.detailsUnknown)
   const noAddress = addresses && open.find((e) => e.meeting === IN_PERSON && !e.address)
   if (noAddress && !later('address')) return { kind: 'address', meeting: noAddress }
   const noLink = open.find((e) => usesOwnLink(e.meeting) && !e.joinLink)

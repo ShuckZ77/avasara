@@ -47,6 +47,7 @@ function SetupForm({ host }: { host: HostAccount }) {
   const navigate = useNavigate()
   const [steps] = useState(() => ['Link', 'Hours', 'Meeting', ...(googleClientId() ? ['Google'] : [])])
   const [home, setHome] = useState<object>({}) // what My Home should say after this
+  const [placed, setPlaced] = useState(false)
   const [step, setStep] = useState(0)
   // Start from what the host already has (a returning host who left mid-setup).
   const [name, setName] = useState(host.profile.name)
@@ -115,6 +116,7 @@ function SetupForm({ host }: { host: HostAccount }) {
       const state = { welcome: true, ...(saved ? {} : { unsaved }) }
       if (steps.length < 4) return navigate('/app', { replace: true, state })
       setHome(state)
+      setPlaced(!!saved && !!(where || joinLink))
       setStep(3)
       setSaving(false)
     } catch (e) {
@@ -235,7 +237,7 @@ function SetupForm({ host }: { host: HostAccount }) {
             </>
           )}
 
-          {step === 3 && <ConnectStep meeting={meeting} heading={heading} onDone={(connected) => navigate('/app', { replace: true, state: { ...home, ...(connected ? { connected } : {}) } })} />}
+          {step === 3 && <ConnectStep meeting={meeting} placed={placed} heading={heading} onDone={(connected) => navigate('/app', { replace: true, state: { ...home, ...(connected ? { connected } : {}) } })} />}
 
           {error && <p role="alert" className="mt-5 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{error}</p>}
 

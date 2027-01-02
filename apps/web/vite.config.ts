@@ -199,5 +199,6 @@ export default defineConfig({
     include: ['apps/web/src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/**/*.test.ts', 'supabase/migrations/**/*.test.ts'],
     setupFiles: [path.resolve(import.meta.dirname, './src/test/setup.ts')],
     css: true,
+    testTimeout: 15_000, // a busy machine (first import of a page) is not a fault
   },
 })

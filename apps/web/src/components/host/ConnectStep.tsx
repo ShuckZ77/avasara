@@ -7,8 +7,8 @@ import { connectGoogle, connectProblem } from '@/hooks/useGoogle'
 import { loadGoogleIdentity } from '@/lib/google-identity'
 import { googleBtn } from './CalendarCard'
 
-/** Last step of setup. The link exists already, so leaving here loses nothing. */
-export function ConnectStep({ meeting, heading, onDone }: { meeting: string; heading: Ref<HTMLHeadingElement>; onDone: (connected: boolean) => void }) {
+/** Last step of setup. The link exists already, so leaving here loses nothing. `placed`: the address or own link was saved. */
+export function ConnectStep({ meeting, placed, heading, onDone }: { meeting: string; placed: boolean; heading: Ref<HTMLHeadingElement>; onDone: (connected: boolean) => void }) {
   const [state, setState] = useState<'loading' | 'ready' | 'connecting'>('loading')
   const [closed, setClosed] = useState(false)
   const [error, setError] = useState('')
@@ -21,6 +21,7 @@ export function ConnectStep({ meeting, heading, onDone }: { meeting: string; hea
   }, [])
 
   async function connect() {
+    if (state !== 'ready') return
     setState('connecting'); setClosed(false); setError('')
     try {
       await connectGoogle('calendar')
@@ -37,8 +38,8 @@ export function ConnectStep({ meeting, heading, onDone }: { meeting: string; hea
   }
 
   const invite = meeting === GOOGLE_MEET ? 'Guests get an invite with the Meet link'
-    : meeting === IN_PERSON ? 'Guests get an invite with the address'
-    : usesOwnLink(meeting) ? 'Guests get an invite with your link' : 'Guests get a calendar invite'
+    : placed && meeting === IN_PERSON ? 'Guests get an invite with the address'
+    : placed && usesOwnLink(meeting) ? 'Guests get an invite with your link' : 'Guests get a calendar invite'
   return (
     <>
       <p className="flex items-center gap-1.5 text-[14px] font-medium text-success"><Check className="size-4" aria-hidden="true" />Your link is ready</p>
@@ -49,7 +50,7 @@ export function ConnectStep({ meeting, heading, onDone }: { meeting: string; hea
           <li key={t} className="flex items-start gap-2"><Check className="mt-1 size-4 shrink-0 text-success" aria-hidden="true" /><span>{t}</span></li>
         ))}
       </ul>
-      <button type="button" onClick={connect} disabled={state !== 'ready'} className={`mt-6 max-w-full ${googleBtn}`}>
+      <button type="button" onClick={connect} aria-disabled={state !== 'ready'} className={`mt-6 max-w-full ${googleBtn}`}>
         <GoogleG className="size-5" />{state === 'loading' ? 'Getting Google ready…' : state === 'connecting' ? 'Connecting…' : 'Connect Google Calendar'}
       </button>
       <p role="status" className="mt-2 text-[14px] empty:hidden">{closed ? 'Not connected yet. Try again when you are ready.' : ''}</p>

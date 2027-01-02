@@ -171,6 +171,9 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   }, [slotsKey, event, week, timesIn])
   const loadingSlots = !free || free.key !== slotsKey
   const slotsError = loadingSlots ? undefined : free.error
+  // "Find the next free time" moved to another week: its button is gone, so go on from the heading.
+  const jumped = useRef(false)
+  useEffect(() => { if (jumped.current && !loadingSlots) { jumped.current = false; heading.current?.focus() } }, [loadingSlots])
 
   const days = useMemo(() => {
     if (!event || loadingSlots) return []
@@ -443,7 +446,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
               <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
               {firstOpen === -1
-                ? <NoTimes key={slotsKey} week={week} windowDays={event.windowDays} today={today} host={host.name} look={async (w) => (await timesIn(event.slug, w)).length} onFound={(w) => { changeWeek(w - week); heading.current?.focus() }} />
+                ? <NoTimes key={slotsKey} week={week} windowDays={event.windowDays} today={today} host={host.name} look={async (w) => (await timesIn(event.slug, w)).length} onFound={(w) => { changeWeek(w - week); jumped.current = true }} />
                 : <SlotPicker key={`${day.date}-${tz}`} slots={day.slots} timeZone={tz} picked={pick} onPick={pickTime} dir={dir} />}
 
               <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">

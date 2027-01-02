@@ -52,6 +52,8 @@ export interface EventType extends EventRules {
   /** For IN_PERSON: where. Like joinLink, never part of a public page; `hasAddress` is all a guest sees before booking. */
   address?: string
   hasAddress?: boolean
+  /** The host's private details (link, words, address) couldn't be read: missing here doesn't mean empty. */
+  detailsUnknown?: true
 }
 
 /** `availability`: weekly hours + date overrides, in the host's time zone. */

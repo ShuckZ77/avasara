@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Check, ChevronDown, Copy, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { AvasaraError, GOOGLE_MEET, IN_PERSON, usesOwnLink, type EventType } from '@core/model.ts'
@@ -17,6 +17,7 @@ import { useSchema } from '@/hooks/useSchema'
 import { linkFor } from '@/lib/links'
 import { cn } from '@/lib/utils'
 import { PLACEHOLDER } from '@/lib/personas'
+import { forgetLinkState } from '@/lib/routing'
 import { TemplateChips } from '@/components/host/TemplateChips'
 
 const DURATIONS = [15, 30, 45, 60, 90]
@@ -29,7 +30,8 @@ const blank = (): EventTypeInput => ({ title: '', durationMin: 30, meeting: GOOG
 /** Meeting types: list, add, edit, pause, delete. */
 export function Meetings() {
   const { host, setHost } = useHostArea()
-  const { edit } = (useLocation().state ?? {}) as { edit?: string } // My Home's next step opens one meeting to complete
+  const { edit, field } = (useLocation().state ?? {}) as { edit?: string; field?: 'address' | 'link' } // My Home's next step opens one meeting to complete
+  useEffect(() => { if (edit) forgetLinkState() }, [edit])
   const [editing, setEditing] = useState<EventTypeInput | null>(() => host.eventTypes.find((e) => e.id === edit) ?? null)
   const { copied, copy } = useCopy()
   const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
@@ -52,6 +54,17 @@ export function Meetings() {
     } finally {
       busy.current = false
     }
+  }
+
+  async function open(e: EventType) {
+    setStatus({ kind: 'idle' })
+    if (!e.detailsUnknown) return setEditing({ ...e })
+    // Its link, address and message didn't load with the page. An empty field would look as if there were none.
+    const fresh = await getStore().currentHost().catch(() => null)
+    const again = fresh?.eventTypes.find((x) => x.id === e.id)
+    if (!again || again.detailsUnknown) return setStatus({ kind: 'error', message: `${e.title} could not be opened. Check your connection and try again.`, retry: () => void open(e) })
+    setHost(fresh!)
+    setEditing(again)
   }
 
   async function remove(e: EventType) {
@@ -81,6 +94,7 @@ export function Meetings() {
           value={editing}
           hostName={host.profile.name}
           addresses={addresses}
+          field={editing.id === edit ? field : undefined}
           onCancel={() => setEditing(null)}
           onSave={async (v) => { if (await run(() => getStore().saveEventType(v))) setEditing(null) }}
           saving={status.kind === 'saving'}
@@ -98,11 +112,11 @@ export function Meetings() {
                 {!e.active && <span className="rounded-full bg-warning-tint px-2 py-0.5 text-[12px] font-medium text-warning">Paused</span>}
               </p>
               <p className="text-[13.5px] text-muted-foreground">
-                {e.durationMin} min · {e.meeting}{addresses && e.meeting === IN_PERSON && !e.address && <> · <span className="text-warning">No address yet</span></>}{usesOwnLink(e.meeting) && !e.joinLink && <> · <span className="text-warning">No link yet</span></>} · notice {NOTICE.find(([m]) => m === (e.minNoticeMin ?? 0))?.[1] ?? `${e.minNoticeMin} min`} · up to {e.windowDays ?? 60} days ahead
+                {e.durationMin} min · {e.meeting}{addresses && e.meeting === IN_PERSON && !e.address && !e.detailsUnknown && <> · <span className="text-warning">No address yet</span></>}{usesOwnLink(e.meeting) && !e.joinLink && !e.detailsUnknown && <> · <span className="text-warning">No link yet</span></>} · notice {NOTICE.find(([m]) => m === (e.minNoticeMin ?? 0))?.[1] ?? `${e.minNoticeMin} min`} · up to {e.windowDays ?? 60} days ahead
               </p>
             </div>
             <div className="-ml-2 flex flex-wrap gap-1 max-sm:w-full">
-              <Tip text="Change the name, length, place or message"><Button variant="ghost" className="px-2.5" onClick={() => { setEditing({ ...e }); setStatus({ kind: 'idle' }) }} aria-label={`Edit ${e.title}`}><Pencil className="size-4" aria-hidden="true" />Edit</Button></Tip>
+              <Tip text="Change the name, length, place or message"><Button variant="ghost" className="px-2.5" onClick={() => void open(e)} aria-label={`Edit ${e.title}`}><Pencil className="size-4" aria-hidden="true" />Edit</Button></Tip>
               {e.active && <Tip text="A link that opens your page at this meeting"><Button variant="ghost" className="px-2.5" onClick={() => copy(`${linkFor(host.profile.handle)}?meeting=${e.slug}`, e.id)} aria-label={`Copy link for ${e.title}`}>
                 {copied === e.id ? <><Check className="size-4" aria-hidden="true" /><span role="status">Copied</span></> : <><Copy className="size-4" aria-hidden="true" />Copy link</>}
               </Button></Tip>}
@@ -142,11 +156,12 @@ function InvitePreview({ v, hostName }: { v: EventTypeInput; hostName: string })
   )
 }
 
-function Editor({ value, hostName, addresses, onSave, onCancel, saving }: { value: EventTypeInput; hostName: string; addresses: boolean; onSave: (v: EventTypeInput) => void; onCancel: () => void; saving: boolean }) {
+function Editor({ value, hostName, addresses, field, onSave, onCancel, saving }: { value: EventTypeInput; hostName: string; addresses: boolean; /** What the host came to fill in. */ field?: 'address' | 'link'; onSave: (v: EventTypeInput) => void; onCancel: () => void; saving: boolean }) {
   const [v, setV] = useState(value)
   const [more, setMore] = useState(false)
   const [missing, setMissing] = useState(false)
   const address = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { if (field) document.getElementById(`m-${field}`)?.focus() }, [field, addresses]) // the address shows a moment later
   // In-person meetings from before addresses existed can still be saved without one.
   const needsAddress = addresses && v.meeting === IN_PERSON && !v.address?.trim() && !(value.id && value.meeting === IN_PERSON && !value.address)
   const link = v.joinLink?.trim() ?? ''

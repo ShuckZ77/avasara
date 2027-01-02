@@ -48,7 +48,7 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
 - **Moving a booking**: its own time is cut out of any Google busy block that contains it, because Google can join back-to-back meetings into one block.
 - **A meeting that has started**: the guest can't move or cancel it any more (AVA-3010), on the private link and in "I'm attending". The host and their API still can, to put a past booking right.
 - **Store UTC only** (`timestamptz`); convert at the edges. Time zone math only in `tz.ts`.
-- **Empty week**: "Find the next free time" (`NoTimes.tsx`) asks week by week, only after a tap, and stops at the booking window or after 12 weeks. Each week is one call on Google's busy times, so never make it automatic.
+- **Empty week**: "Find the next free time" (`NoTimes.tsx`) asks week by week, only after a tap, and stops at the booking window or after 12 weeks. Then it tries the weeks before the one on screen. Each week is one call on Google's busy times, so never make it automatic.
 - **Half-done booking**: the booking is saved as `confirmed` first, then the Google event is made. If Google fails, the booking stands and the event is tried again in the background (docs/modules/google.md, "When Google fails").
 - **Spam** (`_shared/guard.ts`; numbers and the words people read in `core/limits.ts`; hosts see them in the "Room to grow" card under Insights):
 

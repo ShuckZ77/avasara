@@ -42,7 +42,7 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
   },
   '/status': {
     title: 'Is Avasara working? Live status | Avasara',
-    description: 'See whether Avasara booking pages, sign-in and Google Calendar are working right now.',
+    description: 'See whether Avasara booking pages, free times and Google Calendar are working right now, and how to get help.',
     updated: '2027-01-02',
   },
   '/privacy': {

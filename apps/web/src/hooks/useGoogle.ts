@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
 import type { CalendarStatus, SupabaseStore } from '@/data/supabase-store'
@@ -25,26 +25,28 @@ let last: { who: string; status: CalendarStatus } | undefined
 export function useGoogle(who?: string) {
   const [cloud] = useState(() => !!googleClientId())
   // Coming back to My Home: show what we knew while asking again, so nothing jumps.
-  const [status, setStatus] = useState<CalendarStatus | null>(() => (who && last?.who === who ? last.status : null))
+  const [status, setKnown] = useState<CalendarStatus | null>(() => (who && last?.who === who ? last.status : null))
   const [failed, setFailed] = useState('')
+  const [tries, setTries] = useState(0)
+  const setStatus = useCallback((s: CalendarStatus) => { setFailed(''); setKnown(s) }, [])
   const [busy, setBusy] = useState<'' | 'calendar' | 'sheet'>('')
   useEffect(() => {
     if (!cloud) return
     let alive = true
     ;(getStore() as SupabaseStore).calendarStatus().then((s) => { if (alive) setStatus(s) }, (e) => { if (alive) setFailed(messageOf(e)) })
     return () => { alive = false }
-  }, [cloud])
+  }, [cloud, tries, setStatus])
   useEffect(() => { if (who && status) last = { who, status } }, [who, status])
 
   const needsReconnect = !!status?.connected && (!status.healthy || (status.mode === 'avasara' && !status.calendar))
   /** '' when it worked or the host closed Google's window, otherwise what to tell them. */
   async function connect(feature: 'calendar' | 'sheet'): Promise<string> {
-    setBusy(feature)
+    setBusy(feature); setFailed('')
     try {
       setStatus(await connectGoogle(feature, { calendar: feature === 'calendar' || !!status?.calendar || needsReconnect, sheet: feature === 'sheet' || !!status?.sheetId }))
       return ''
     } catch (e) { return connectProblem(e) } finally { setBusy('') }
   }
-  return { cloud, status, setStatus, failed, busy, connect, needsReconnect }
+  return { cloud, status, setStatus, failed, retry: () => { setFailed(''); setTries((n) => n + 1) }, busy, connect, needsReconnect }
 }
 export type Google = ReturnType<typeof useGoogle>

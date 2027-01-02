@@ -25,6 +25,7 @@ it.each([
   ['nothing once somebody has', { bookings: 1 }, undefined],
   ['no address question before the database can keep one', { addresses: false, eventTypes: [demo({ meeting: 'In person' })] }, 'share'],
   ['paused meetings don\'t count', { eventTypes: [demo({ meeting: 'In person', active: false })] }, 'share'],
+  ['details that could not be read are not missing', { eventTypes: [demo({ meeting: 'In person', detailsUnknown: true }), demo({ meeting: 'Zoom', detailsUnknown: true })] }, 'share'],
   ['Google not known yet: nothing', { status: null }, undefined],
   ['bookings not known yet: nothing', { bookings: null }, undefined],
   ['no Google in this build', { cloud: false, status: null }, 'share'],
@@ -55,6 +56,7 @@ it('asks Google\'s state once for both cards, connects from the top, then moves 
   connectCalendar.mockResolvedValue({ ...ON, mode: 'avasara' })
   fireEvent.click(top.querySelector('button')!)
   expect(await screen.findByText('Send it to one person you already know.')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Share your link' })).toHaveFocus()
   expect(screen.getByText('1 of 2 on')).toBeInTheDocument()
 })
 
@@ -72,6 +74,7 @@ it('"Later" hides a card on this device for 7 days', async () => {
   await screen.findByText('Share your link')
   fireEvent.click(screen.getByRole('button', { name: 'Later' }))
   expect(card()).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Your booking link' })).toHaveFocus()
   cleanup()
   const in7 = Date.now() + 7 * 86_400_000
   await home()
@@ -84,9 +87,13 @@ it('"Later" hides a card on this device for 7 days', async () => {
   clock.mockRestore()
 })
 
-it('no card when the state of Google could not be read: its own card says so', async () => {
-  status.mockRejectedValue(new Error('down'))
+it('no card when the state of Google could not be read: its own card says so, and can ask again', async () => {
+  status.mockRejectedValueOnce(new Error('down'))
   await home()
   await screen.findByText('Something went wrong. Try again.')
   expect(card()).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Connect Google Calendar' })).toBeNull() // we don't know that it is off
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('region', { name: 'Next step' })).toHaveTextContent('Connect Google Calendar')
+  expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
 })

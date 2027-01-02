@@ -213,6 +213,10 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
 
   const loading = !free || free.key !== key
   const loadError = loading ? undefined : free.error
+  // "Find the next free time" moved to another week: its button is gone, so go on from the day it opened.
+  const jumped = useRef(false)
+  const dayLine = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { if (jumped.current && !loading) { jumped.current = false; dayLine.current?.focus() } }, [loading])
   const days = loading ? [] : Array.from({ length: WEEK }, (_, i) => {
     const date = addDays(start, i)
     const noon = noonOf(date, tz)
@@ -280,9 +284,9 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
       ) : (
         <>
           <DayStrip days={days} active={active} onSelect={(i) => { setDayIdx(i); setPick(null) }} />
-          <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
+          <p ref={dayLine} tabIndex={-1} className="mt-4 mb-2 text-[13px] text-muted-foreground outline-none">{day.long}</p>
           {firstOpen === -1
-            ? <NoTimes key={key} week={week} windowDays={90} today={today} host={token ? booking.hostName : undefined} look={async (w) => (await timesIn(w)).length} onFound={(w) => { setWeek(w); setDayIdx(null); setPick(null) }} />
+            ? <NoTimes key={key} week={week} windowDays={90} today={today} host={token ? booking.hostName : undefined} look={async (w) => (await timesIn(w)).length} onFound={(w) => { jumped.current = true; setWeek(w); setDayIdx(null); setPick(null) }} />
             : <SlotPicker key={day.date} slots={day.slots} timeZone={tz} picked={pick} onPick={setPick} />}
           <Button variant="action" size="lg" className="mt-5 w-full" disabled={!pick || saving} onClick={confirm}>
             {saving ? 'Moving…' : pick ? `Move to ${fmtDow.format(pick)} ${timeFormatter(tz).format(pick)}` : 'Pick a new time'}

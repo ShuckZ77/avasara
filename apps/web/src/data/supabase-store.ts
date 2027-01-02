@@ -154,10 +154,11 @@ export class SupabaseStore implements DataStore {
     // The host's own links and invite words are kept apart from public meeting data; trouble there must not lock them out.
     const [row, details] = await Promise.all([
       this.run(c.from('profiles').select(ACCOUNT_QUERY).eq('id', id).maybeSingle()),
-      this.details(c).catch(() => []),
+      this.details(c).catch(() => null),
     ])
     if (!row) return null
     const account = accountFromRow(row as unknown as AccountRow)
+    if (!details) for (const e of account.eventTypes) e.detailsUnknown = true
     for (const d of details ?? []) {
       const e = account.eventTypes.find((x) => x.id === d.event_type_id)
       if (e) Object.assign(e, d.join_link ? { joinLink: d.join_link } : {}, d.invite_note ? { inviteNote: d.invite_note } : {}, d.address && e.meeting === IN_PERSON ? { address: d.address } : {})
@@ -183,7 +184,7 @@ export class SupabaseStore implements DataStore {
 
   /** Saves the link, address and invite words, or clears them. Doesn't touch the table when there is nothing to change. */
   private async saveDetails(eventTypeId: string, input: EventTypeInput, before?: EventType) {
-    const join_link = usesOwnLink(input.meeting) ? input.joinLink!.trim() : null
+    const join_link = usesOwnLink(input.meeting) ? input.joinLink?.trim() || null : null
     const invite_note = input.inviteNote?.trim() || null
     const address = input.meeting === IN_PERSON ? input.address?.trim() || null : null
     if (join_link === (before?.joinLink ?? null) && invite_note === (before?.inviteNote ?? null) && address === (before?.address ?? null)) return
@@ -419,12 +420,16 @@ export class SupabaseStore implements DataStore {
     return this.account(id)
   }
 
-  async saveEventType(input: EventTypeInput): Promise<HostAccount> {
+  async saveEventType(given: EventTypeInput): Promise<HostAccount> {
     const id = await this.requireUser()
-    if (badEventType(input)) return fail('AVA-2005')
+    if (!given.detailsUnknown && badEventType(given)) return fail('AVA-2005')
     const mine = (await this.account(id)).eventTypes
-    const existing = input.id ? mine.find((e) => e.id === input.id) : undefined
-    if (input.id && !existing) return fail('AVA-2002')
+    const existing = given.id ? mine.find((e) => e.id === given.id) : undefined
+    if (given.id && !existing) return fail('AVA-2002')
+    if (existing?.detailsUnknown) return fail('AVA-9003') // saving now could delete what we can't see
+    // The page never saw the private details: what it doesn't name stays as it is.
+    const input = given.detailsUnknown ? { ...given, joinLink: given.joinLink || existing?.joinLink, inviteNote: given.inviteNote || existing?.inviteNote, address: given.address || existing?.address } : given
+    if (given.detailsUnknown && badEventType(input)) return fail('AVA-2005')
     const others = mine.filter((e) => e.id !== input.id)
     if (!input.active && !others.some((e) => e.active)) return fail('AVA-2006')
     const title = input.title.trim()

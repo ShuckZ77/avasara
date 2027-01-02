@@ -465,6 +465,23 @@ describe('SupabaseStore: own meeting link and invite words', () => {
     expect(Object.keys(details(d.calls)[0] as object)).not.toContain('address')
     expect(await code(d.store.saveEventType({ ...at, address: 'x'.repeat(201) }))).toBe('AVA-2005')
   })
+  it('details that could not be read are never taken for empty: a later save keeps them', async () => {
+    let down = true
+    const row = { event_type_id: 'e1', join_link: null, invite_note: 'Hi', address: '12 MG Road' }
+    const { store, calls } = storeWith((c) => {
+      if (c.path === 'profiles') return { body: [accountRow({ event_types: [eventRow({ meeting: 'In person' })] })] }
+      if (c.path === 'meeting_details' && c.method === 'GET') return down ? { status: 500, body: {} } : { body: [row] }
+      return { status: 201, body: null }
+    }, { signedIn: true })
+    const seen = (await store.currentHost())!.eventTypes[0]
+    expect(seen.detailsUnknown).toBe(true)
+    const changes = () => calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`)
+    expect(await code(store.saveEventType({ ...seen, title: 'New name' }))).toBe('AVA-9003') // still unknown: nothing is changed
+    expect(changes()).toEqual([])
+    down = false
+    expect((await store.saveEventType({ ...seen, title: 'New name' })).eventTypes[0]).toMatchObject({ address: '12 MG Road', inviteNote: 'Hi' })
+    expect(changes()).toEqual(['PATCH event_types'])
+  })
   it('refuses an unsafe link before any request', async () => {
     const { store } = storeWith(() => ({ body: [accountRow()] }), { signedIn: true })
     for (const joinLink of ['', 'http://zoom.us/j/1', 'javascript:alert(1)', 'https://zoom.us@evil.io/', 'https://a b.io']) expect(await code(store.saveEventType({ ...input, joinLink })), joinLink).toBe('AVA-2005')

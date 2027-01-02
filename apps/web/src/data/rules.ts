@@ -30,7 +30,7 @@ export const badEventType = (input: EventTypeInput) => {
   return !title || title.length > 80 || input.durationMin < 5 || input.durationMin > 480
     || (input.bufferBeforeMin ?? 0) < 0 || (input.bufferAfterMin ?? 0) < 0 || (input.minNoticeMin ?? 0) < 0
     || (input.windowDays ?? 60) < 1 || (input.windowDays ?? 60) > 365 || (input.dailyCap !== undefined && input.dailyCap < 1)
-    || (usesOwnLink(input.meeting) && !goodJoinLink(input.joinLink ?? '')) || (input.inviteNote ?? '').length > INVITE_NOTE_MAX
+    || (usesOwnLink(input.meeting) && (input.active || !!input.joinLink) && !goodJoinLink(input.joinLink ?? '')) || (input.inviteNote ?? '').length > INVITE_NOTE_MAX
     || (input.address ?? '').length > ADDRESS_MAX
 }
 

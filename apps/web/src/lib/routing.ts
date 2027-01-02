@@ -12,6 +12,9 @@ export function appUrl(path: string, origin = window.location.origin): string {
   return PATH_ROUTES ? `${origin}${BASENAME}${path}` : `${origin}${import.meta.env.BASE_URL}#${path}`
 }
 
+/** What a link told this page (React Router keeps it in history.state.usr) is said once, not again after a reload. */
+export const forgetLinkState = () => window.history.replaceState({ ...window.history.state, usr: null }, '')
+
 /** In-app path of a guest's manage page. Path mode: /b/<id>#<token>; hash mode: /b/<id>/<token> (all after the #). */
 export const managePath = (base: string, id: string, token: string) =>
   PATH_ROUTES ? `${base}/b/${id}#${token}` : `${base}/b/${id}/${token}`

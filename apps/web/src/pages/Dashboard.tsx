@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CalendarDays, Check, Clock, Code, Copy, ExternalLink, Info, MessageCircle, Video } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import type { HostAccount } from '@core/model.ts'
@@ -17,6 +17,7 @@ import { shareOnWhatsApp } from '@/lib/host-messages'
 import { hoursLine } from '@/lib/hours'
 import { linkFor } from '@/lib/links'
 import { isLater, nextStep, putOff } from '@/lib/next-step'
+import { forgetLinkState } from '@/lib/routing'
 import { LoadError } from '@/components/layout/LoadError'
 import { cn } from '@/lib/utils'
 import { CalendarCard } from '@/components/host/CalendarCard'
@@ -35,12 +36,19 @@ export function Dashboard() {
   const { welcome, connected, unsaved } = (location.state ?? {}) as { welcome?: boolean; connected?: boolean; unsaved?: string[] }
   const at = (n: number) => ({ '--d': n }) as CSSProperties
   const step = nextStep({ cloud: google.cloud, status: google.status, eventTypes: host.eventTypes, addresses, bookings: bookings.items && bookings.items.length, later: isLater })
+  useEffect(() => { if (location.state) forgetLinkState() }, [location.state])
+  // A press that finishes a step takes its button away: go on from what comes next.
+  const pressed = useRef(false)
+  useEffect(() => {
+    if (pressed.current) (document.getElementById('h-next') ?? document.getElementById('h-link'))?.focus()
+    pressed.current = false
+  }, [step?.kind])
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Greeting welcome={!!welcome} connected={!!connected} items={bookings.items} style={at(0)} />
-      {unsaved?.length && <p role="alert" className="rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5 text-[14px] text-warning">We couldn't save your {unsaved.join(', ')}. Add {unsaved.length > 1 ? 'them' : 'it'} in <Link to="/app/meetings">Meetings</Link>.</p>}
-      {step && <NextStep key={step.kind} step={step} google={google} url={linkFor(host.profile.handle)} style={at(1)} onLater={() => { putOff(step.kind); setPutOff((n) => n + 1) }} />}
+      {unsaved?.length && <p role="alert" className="rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5 text-[14px] text-warning">We couldn't save your {unsaved.join(', ')}. Add {unsaved.join().match(/,| and /) ? 'them' : 'it'} in <Link to="/app/meetings">Meetings</Link>.</p>}
+      {step && <NextStep key={step.kind} step={step} google={google} url={linkFor(host.profile.handle)} style={at(1)} onPress={() => { pressed.current = true }} onLater={() => { putOff(step.kind); setPutOff((n) => n + 1) }} />}
       <div className="stagger" style={at(2)}><LinkCard host={host} quiet={!!step} /></div>
       <UpcomingPreview {...bookings} className="stagger" style={at(3)} />
       <div className="stagger" style={at(4)}><CalendarCard google={google} asked={step?.kind === 'connect'} /></div>
@@ -79,6 +87,8 @@ function SetupCard({ host, style }: { host: HostAccount; style: CSSProperties })
 function Greeting({ welcome, connected, items, style }: { welcome: boolean; connected: boolean; items: HostBooking[] | null; style: CSSProperties }) {
   const { host } = useHostArea()
   const [now] = useState(() => Date.now())
+  const ready = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { ready.current?.focus() }, [])
   const tz = host.profile.timeZone
   const dateLine = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }).format(now)
   if (welcome) {
@@ -86,7 +96,7 @@ function Greeting({ welcome, connected, items, style }: { welcome: boolean; conn
       <header className="stagger flex items-center gap-3" style={style}>
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success-tint"><Check className="size-5 text-success" aria-hidden="true" /></span>
         <div>
-          <h1 className="text-3xl">Your link is ready</h1>
+          <h1 ref={ready} tabIndex={-1} className="text-3xl outline-none">Your link is ready</h1>
           <p className="mt-0.5 text-[14.5px] text-muted-foreground">{connected ? 'Google Calendar is connected.' : 'Share it anywhere. Guests pick a free time and it shows up here.'}</p>
         </div>
       </header>
@@ -124,7 +134,7 @@ function LinkCard({ host, quiet }: { host: HostAccount; quiet: boolean }) {
   const cut = url.lastIndexOf('/') + 1
   return (
     <section aria-labelledby="h-link" className="rounded-2xl border border-gold bg-surface p-5 sm:p-6">
-      <h2 id="h-link" className="font-sans text-[12px] font-semibold tracking-[0.14em] text-gold-ink uppercase">Your booking link</h2>
+      <h2 id="h-link" tabIndex={-1} className="outline-none font-sans text-[12px] font-semibold tracking-[0.14em] text-gold-ink uppercase">Your booking link</h2>
       {/* The address, with the part that is yours in full ink. */}
       <p className="mt-3 rounded-xl border border-line bg-paper px-4 py-3 text-[17px] sm:text-xl">
         <span className="break-all text-muted-foreground">{url.slice(0, cut).replace(/^https?:\/\//, '')}</span><span className="font-semibold whitespace-nowrap">{url.slice(cut)}</span>

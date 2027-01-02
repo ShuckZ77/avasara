@@ -268,7 +268,7 @@ export class LocalStore implements DataStore {
       if (!input.active && !others.some((e) => e.active)) return fail('AVA-2006')
       const slug = existing?.slug ?? slugFor(title, others.map((e) => e.slug))
       const row = eventTypeToRow({ ...input, title, id: existing?.id ?? uuid(), hostId: id, slug }, existing?.created_at)
-      Object.assign(row, { join_link: usesOwnLink(input.meeting) ? input.joinLink!.trim() : null, invite_note: input.inviteNote?.trim() || null, address: input.meeting === IN_PERSON ? input.address?.trim() || null : null })
+      Object.assign(row, { join_link: usesOwnLink(input.meeting) ? input.joinLink?.trim() || null : null, invite_note: input.inviteNote?.trim() || null, address: input.meeting === IN_PERSON ? input.address?.trim() || null : null })
       t.event_types = [...t.event_types.filter((e) => e.id !== row.id), row]
     })
   }

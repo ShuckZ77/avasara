@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/hooks/useConfirm'
 import { Tip } from '@/components/ui/tip'
 import { GoogleG } from '@/components/brand/GoogleG'
+import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
 import type { CalendarStatus, Reminders, SupabaseStore } from '@/data/supabase-store'
@@ -11,7 +12,7 @@ import type { Google } from '@/hooks/useGoogle'
 import { cn } from '@/lib/utils'
 
 /** Google's own button colours (brand exception, docs/design.md). */
-export const googleBtn = 'flex h-11 items-center whitespace-nowrap gap-3 rounded-full border border-[#747775] bg-white px-5 text-[15px] font-medium text-[#1F1F1F] transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#F8F8F8] hover:shadow-sm active:scale-[0.98] disabled:opacity-60 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]'
+export const googleBtn = 'flex h-11 items-center whitespace-nowrap gap-3 rounded-full border border-[#747775] bg-white px-5 text-[15px] font-medium text-[#1F1F1F] transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#F8F8F8] hover:shadow-sm active:scale-[0.98] disabled:opacity-60 aria-disabled:opacity-60 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]'
 /** Quiet secondary actions inside a row. */
 const chip = 'tap inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[13.5px] font-medium text-ink no-underline transition-[border-color,background-color,transform] duration-200 hover:border-gold hover:bg-muted active:scale-[0.97] disabled:opacity-60'
 
@@ -48,7 +49,7 @@ export function CalendarCard({ google, asked = false }: { google: Google; asked?
   const [synced, setSynced] = useState(false)
   const [privacy, setPrivacy] = useState(false)
   const [problem, setError] = useState<ReactNode>('')
-  const error = problem || google.failed
+  const error = problem || (status ? google.failed : '')
   const [ask, question] = useConfirm()
 
   useEffect(() => {
@@ -96,7 +97,9 @@ export function CalendarCard({ google, asked = false }: { google: Google; asked?
     <section aria-labelledby="h-cal" className="overflow-hidden rounded-2xl border border-line bg-surface">
       <Header email={status?.email ?? null} count={status ? count : undefined} />
 
-      {status === null && !error ? (
+      {status === null && google.failed ? (
+        <LoadError className="mx-4 mb-4 sm:mx-5" message={google.failed} onRetry={google.retry} />
+      ) : status === null ? (
         <div aria-busy="true" className="loading-in grid gap-3 border-t border-line p-5">
           {[0, 1].map((i) => <div key={i} className="h-14 rounded-xl bg-muted/70" />)}
         </div>

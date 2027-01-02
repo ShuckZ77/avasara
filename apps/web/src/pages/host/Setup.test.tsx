@@ -69,11 +69,11 @@ it('connects Google as the last step; Google\'s script is loaded before the tap'
   expect(loadGoogleIdentity).not.toHaveBeenCalled()
   fireEvent.click(button('Create my link'))
   expect(await screen.findByRole('heading', { name: 'Connect Google Calendar' })).toHaveFocus()
-  expect(button('Getting Google ready…').disabled).toBe(true)
+  expect(button('Getting Google ready…').getAttribute('aria-disabled')).toBe('true')
   expect(screen.getByText('Guests get an invite with the Meet link')).toBeInTheDocument()
   expect((await store.currentHost())!.setupComplete).toBe(true) // nothing is lost from here on
   ready()
-  await waitFor(() => expect(button('Connect Google Calendar').disabled).toBe(false))
+  await waitFor(() => expect(button('Connect Google Calendar').getAttribute('aria-disabled')).toBe('false'))
   fireEvent.click(button('Connect Google Calendar'))
   expect((await screen.findByText(/My Home/)).textContent).toContain('"connected":true')
   expect(connectCalendar).toHaveBeenCalledWith('code', ['calendar'])
@@ -96,4 +96,15 @@ it.each([
   expect(await screen.findByText(words)).toHaveAttribute('role', role)
   fireEvent.click(button('Not now'))
   expect((await screen.findByText(/My Home/)).textContent).not.toContain('connected')
+})
+
+it.each([[15, 'Guests get an invite with the address'], [14, 'Guests get a calendar invite']])('database %i: promises the address only when one was saved', async (version, words) => {
+  cloud()
+  store.schema = async () => version
+  await toMeeting()
+  fireEvent.click(button('In person'))
+  const field = screen.queryByLabelText('Where do you meet?')
+  if (field) fireEvent.change(field, { target: { value: '12 MG Road' } })
+  fireEvent.click(button('Create my link'))
+  expect(await screen.findByText(words)).toBeInTheDocument()
 })

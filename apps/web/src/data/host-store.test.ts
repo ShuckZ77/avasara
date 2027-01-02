@@ -89,6 +89,15 @@ describe('host editing (local mode)', () => {
     await expect(s.saveEventType({ ...meeting, durationMin: 2 })).rejects.toMatchObject({ code: 'AVA-2005' })
   })
 
+  it('a meeting that lost its link can be paused, but not shown again without one', async () => {
+    const s = await ready()
+    const a = await s.completeSetup({ ...setup, firstEvent: { title: 'Zoom class', durationMin: 30, meeting: 'Zoom' } })
+    const e = a.eventTypes.find((x) => x.title === 'Zoom class')!
+    expect((await s.saveEventType({ ...e, active: false })).eventTypes.find((x) => x.id === e.id)!.active).toBe(false)
+    await expect(s.saveEventType({ ...e, active: true })).rejects.toMatchObject({ code: 'AVA-2005' })
+    await expect(s.saveEventType({ ...e, active: false, joinLink: 'http://x' })).rejects.toMatchObject({ code: 'AVA-2005' })
+  })
+
   it('in person: the address is for the host and people who booked; the public page only says there is one', async () => {
     const s = await ready()
     const a = await s.saveEventType({ ...meeting, meeting: 'In person', address: ' 12 MG Road ', minNoticeMin: 0 })
