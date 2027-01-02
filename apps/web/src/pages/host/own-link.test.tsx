@@ -54,7 +54,7 @@ it('the link could not be saved: the booking link still works, and both pages sa
   typeLink(ZOOM)
   vi.spyOn(store, 'saveEventType').mockRejectedValue(new Error('offline'))
   fireEvent.click(button('Create my link'))
-  expect((await screen.findByText(/My Home/)).textContent).toContain('"unsaved":"meeting link"')
+  expect((await screen.findByText(/My Home/)).textContent).toContain('"unsaved":["meeting link"]')
   const host = (await store.currentHost())!
   expect(host.setupComplete).toBe(true)
   expect(host.eventTypes[0]).toMatchObject({ meeting: 'Zoom', active: true })

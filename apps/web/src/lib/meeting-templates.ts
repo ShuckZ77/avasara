@@ -10,6 +10,14 @@ export interface MeetingTemplate {
   description?: string
 }
 
+/** "Includes 4 hours notice and a 10 minute break." Empty when the template brings neither. */
+export function includes({ minNoticeMin: n = 0, bufferAfterMin: gap }: MeetingTemplate): string {
+  const days = n >= 1440
+  const size = n / (days ? 1440 : 60)
+  const parts = [n && `${size} ${days ? 'day' : 'hour'}${size === 1 ? '' : 's'} notice`, gap && `a ${gap} minute break`].filter(Boolean)
+  return parts.length ? `Includes ${parts.join(' and ')}.` : ''
+}
+
 export const MEETING_TEMPLATES: MeetingTemplate[] = [
   { title: 'Quick chat', durationMin: 15, meeting: WHATSAPP_CALL, minNoticeMin: 60 },
   { title: 'Demo class', durationMin: 30, meeting: GOOGLE_MEET, minNoticeMin: 240, bufferAfterMin: 10, description: 'A short trial lesson, so we can see what you need.' },

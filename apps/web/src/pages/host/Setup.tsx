@@ -8,11 +8,13 @@ import { linkPlace } from '@core/place.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ConnectStep } from '@/components/host/ConnectStep'
 import { HoursEditor } from '@/components/host/HoursEditor'
 import { MeetingPlace } from '@/components/host/MeetingPlace'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { getStore } from '@/data/store'
 import { LoadError } from '@/components/layout/LoadError'
+import { googleClientId } from '@/hooks/useGoogle'
 import { useHost } from '@/hooks/useHost'
 import { useSchema } from '@/hooks/useSchema'
 import { track } from '@/lib/analytics'
@@ -20,17 +22,18 @@ import { zoneLongName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { messageOf } from '@/data/errors'
 import { linkFor } from '@/lib/links'
+import { includes, type MeetingTemplate } from '@/lib/meeting-templates'
+import { hostSource } from '@/lib/source'
 import { PLACEHOLDER } from '@/lib/personas'
 import { TemplateChips } from '@/components/host/TemplateChips'
 
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 
-const STEPS = ['Your link', 'Your hours', 'First meeting'] as const
 const DURATIONS = [15, 30, 45, 60, 90]
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30)
 
-/** Three steps from sign-in to a working booking link: link name -> hours -> first meeting. */
+/** From sign-in to a working booking link: link name -> hours -> first meeting. Then, where there is a Google to connect, the calendar. */
 export function Setup() {
   const { host, error, retry } = useHost()
   if (error) return <div className="mx-auto max-w-lg px-5 py-16"><LoadError message={error} onRetry={retry} /></div>
@@ -42,6 +45,8 @@ export function Setup() {
 
 function SetupForm({ host }: { host: HostAccount }) {
   const navigate = useNavigate()
+  const [steps] = useState(() => ['Link', 'Hours', 'Meeting', ...(googleClientId() ? ['Google'] : [])])
+  const [home, setHome] = useState<object>({}) // what My Home should say after this
   const [step, setStep] = useState(0)
   // Start from what the host already has (a returning host who left mid-setup).
   const [name, setName] = useState(host.profile.name)
@@ -55,6 +60,7 @@ function SetupForm({ host }: { host: HostAccount }) {
   const [duration, setDuration] = useState(30)
   const [meeting, setMeeting] = useState(GOOGLE_MEET)
   const [link, setLink] = useState('')
+  const [template, setTemplate] = useState<MeetingTemplate>()
   const addresses = (useSchema() ?? 0) >= 15
   const [address, setAddress] = useState('')
   const [missing, setMissing] = useState(false)
@@ -99,12 +105,18 @@ function SetupForm({ host }: { host: HostAccount }) {
     setError(null)
     try {
       const { eventTypes } = await getStore().completeSetup({ name, handle, timeZone: tz, weekly, firstEvent: { title, durationMin: duration, meeting: joinLink ? linkPlace(joinLink) : meeting } })
-      track('setup_completed', { days_per_week: weekly.length, duration_min: duration })
-      // The address or meeting link is a second save: if it fails, the booking link still works, and My Home says what is missing.
+      track('setup_completed', { days_per_week: weekly.length, duration_min: duration, src: hostSource() })
+      // All else is a second save: if it fails, the booking link still works, and My Home says what is missing.
       const first = eventTypes.filter((e) => e.title === title.trim()).at(-1)
-      const more = where ? { address: where } : joinLink ? { joinLink } : null
-      const saved = !more || await getStore().saveEventType({ ...first!, ...more }).catch(() => null)
-      navigate('/app', { replace: true, state: { welcome: true, ...(saved ? {} : { unsaved: where ? 'address' : 'meeting link' }) } })
+      const kept = template && Object.fromEntries((['minNoticeMin', 'bufferAfterMin', 'description'] as const).flatMap((k) => (template[k] ? [[k, template[k]]] : [])))
+      const more = { ...kept, ...(where ? { address: where } : joinLink ? { joinLink } : {}) }
+      const saved = !Object.keys(more).length || await getStore().saveEventType({ ...first!, ...more }).catch(() => null)
+      const unsaved = [where && 'address', joinLink && 'meeting link', template && 'notice and break'].filter(Boolean)
+      const state = { welcome: true, ...(saved ? {} : { unsaved }) }
+      if (steps.length < 4) return navigate('/app', { replace: true, state })
+      setHome(state)
+      setStep(3)
+      setSaving(false)
     } catch (e) {
       setSaving(false)
       setError(e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.')
@@ -119,8 +131,8 @@ function SetupForm({ host }: { host: HostAccount }) {
       <SiteHeader />
       <main className="mx-auto w-full max-w-xl flex-1 px-[clamp(16px,4vw,32px)] py-8 md:py-12">
         {/* Progress */}
-        <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Setup progress">
-          {STEPS.map((s, i) => (
+        <ol className={cn('mb-8 grid gap-2', steps.length === 4 ? 'grid-cols-4' : 'grid-cols-3')} aria-label="Setup progress">
+          {steps.map((s, i) => (
             <li key={s} aria-current={i === step ? 'step' : undefined}>
               <div className={cn('h-1.5 rounded-full transition-colors duration-300', i <= step ? 'bg-accent-ink' : 'bg-line-strong')} />
               <p className={cn('mt-2 text-[12.5px]', i === step ? 'font-semibold text-ink' : 'text-muted-foreground')}>
@@ -198,7 +210,10 @@ function SetupForm({ host }: { host: HostAccount }) {
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Your first meeting</h1>
               <p className="mt-1 text-[14.5px] text-muted-foreground">You can add more types later, like a longer paid session.</p>
               <div className="mt-6 grid gap-5">
-                <TemplateChips onPick={(t) => { setTitle(t.title); setDuration(t.durationMin); setMeeting(t.meeting) }} />
+                <div>
+                  <TemplateChips onPick={(t) => { setTemplate(t); setTitle(t.title); setDuration(t.durationMin); setMeeting(t.meeting) }} />
+                  <p role="status" className="mt-2 text-[13.5px] text-muted-foreground empty:hidden">{template && includes(template) && `${includes(template)} Change it later in Meetings.`}</p>
+                </div>
                 <div>
                   <label htmlFor="s-title" className="mb-1.5 block text-[14px] font-medium">Meeting name</label>
                   <Input id="s-title" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={PLACEHOLDER.meetingTitle} />
@@ -220,13 +235,15 @@ function SetupForm({ host }: { host: HostAccount }) {
             </>
           )}
 
+          {step === 3 && <ConnectStep meeting={meeting} heading={heading} onDone={(connected) => navigate('/app', { replace: true, state: { ...home, ...(connected ? { connected } : {}) } })} />}
+
           {error && <p role="alert" className="mt-5 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{error}</p>}
 
-          <div className="mt-7 flex items-center justify-between gap-3">
+          {step < 3 && <div className="mt-7 flex items-center justify-between gap-3">
             {step > 0 ? (
               <Button variant="ghost" onClick={() => setStep(step - 1)} disabled={saving}><ArrowLeft className="size-4" aria-hidden="true" />Back</Button>
             ) : <span />}
-            {step < STEPS.length - 1 ? (
+            {step < 2 ? (
               <Button variant="action" size="lg" disabled={!canNext} onClick={() => setStep(step + 1)}>
                 Next <ArrowRight className="size-4" aria-hidden="true" />
               </Button>
@@ -235,7 +252,7 @@ function SetupForm({ host }: { host: HostAccount }) {
                 {saving ? 'Creating your link…' : 'Create my link'}
               </Button>
             )}
-          </div>
+          </div>}
         </div>
       </main>
     </div>

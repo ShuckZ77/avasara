@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronDown, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { Check, ChevronDown, Copy, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { AvasaraError, GOOGLE_MEET, IN_PERSON, usesOwnLink, type EventType } from '@core/model.ts'
 import { fillNote, goodJoinLink, INVITE_NOTE_MAX } from '@core/invite.ts'
 import { linkPlace } from '@core/place.ts'
@@ -9,10 +9,12 @@ import { Input } from '@/components/ui/input'
 import { MeetingPlace } from '@/components/host/MeetingPlace'
 import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
 import { getStore, type EventTypeInput } from '@/data/store'
+import { useCopy } from '@/hooks/useCopy'
 import { useConfirm } from '@/hooks/useConfirm'
 import { Tip } from '@/components/ui/tip'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useSchema } from '@/hooks/useSchema'
+import { linkFor } from '@/lib/links'
 import { cn } from '@/lib/utils'
 import { PLACEHOLDER } from '@/lib/personas'
 import { TemplateChips } from '@/components/host/TemplateChips'
@@ -27,7 +29,9 @@ const blank = (): EventTypeInput => ({ title: '', durationMin: 30, meeting: GOOG
 /** Meeting types: list, add, edit, pause, delete. */
 export function Meetings() {
   const { host, setHost } = useHostArea()
-  const [editing, setEditing] = useState<EventTypeInput | null>(null)
+  const { edit } = (useLocation().state ?? {}) as { edit?: string } // My Home's next step opens one meeting to complete
+  const [editing, setEditing] = useState<EventTypeInput | null>(() => host.eventTypes.find((e) => e.id === edit) ?? null)
+  const { copied, copy } = useCopy()
   const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
   const [ask, question] = useConfirm()
   const addresses = (useSchema() ?? 0) >= 15
@@ -99,6 +103,9 @@ export function Meetings() {
             </div>
             <div className="-ml-2 flex flex-wrap gap-1 max-sm:w-full">
               <Tip text="Change the name, length, place or message"><Button variant="ghost" className="px-2.5" onClick={() => { setEditing({ ...e }); setStatus({ kind: 'idle' }) }} aria-label={`Edit ${e.title}`}><Pencil className="size-4" aria-hidden="true" />Edit</Button></Tip>
+              {e.active && <Tip text="A link that opens your page at this meeting"><Button variant="ghost" className="px-2.5" onClick={() => copy(`${linkFor(host.profile.handle)}?meeting=${e.slug}`, e.id)} aria-label={`Copy link for ${e.title}`}>
+                {copied === e.id ? <><Check className="size-4" aria-hidden="true" /><span role="status">Copied</span></> : <><Copy className="size-4" aria-hidden="true" />Copy link</>}
+              </Button></Tip>}
               <Tip text={!e.active ? 'Show it on your page again' : activeCount === 1 ? 'Keep at least one meeting on your page' : 'Hide it from your page. Existing bookings stay.'}>
                 <Button variant="ghost" className="px-2.5" disabled={status.kind === 'saving' || (e.active && activeCount === 1)} onClick={() => setActive(e, !e.active)} aria-label={`${e.active ? 'Pause' : 'Resume'} ${e.title}`}>
                   {e.active ? <><Pause className="size-4" aria-hidden="true" />Pause</> : <><Play className="size-4" aria-hidden="true" />Resume</>}

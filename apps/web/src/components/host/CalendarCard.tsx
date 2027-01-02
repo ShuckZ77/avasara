@@ -7,11 +7,11 @@ import { GoogleG } from '@/components/brand/GoogleG'
 import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
 import type { CalendarStatus, Reminders, SupabaseStore } from '@/data/supabase-store'
-import { requestCalendarCode, scopesFor } from '@/lib/google-identity'
+import type { Google } from '@/hooks/useGoogle'
 import { cn } from '@/lib/utils'
 
 /** Google's own button colours (brand exception, docs/design.md). */
-const googleBtn = 'flex h-11 items-center whitespace-nowrap gap-3 rounded-full border border-[#747775] bg-white px-5 text-[15px] font-medium text-[#1F1F1F] transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#F8F8F8] hover:shadow-sm active:scale-[0.98] disabled:opacity-60 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]'
+export const googleBtn = 'flex h-11 items-center whitespace-nowrap gap-3 rounded-full border border-[#747775] bg-white px-5 text-[15px] font-medium text-[#1F1F1F] transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#F8F8F8] hover:shadow-sm active:scale-[0.98] disabled:opacity-60 dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]'
 /** Quiet secondary actions inside a row. */
 const chip = 'tap inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[13.5px] font-medium text-ink no-underline transition-[border-color,background-color,transform] duration-200 hover:border-gold hover:bg-muted active:scale-[0.97] disabled:opacity-60'
 
@@ -36,39 +36,32 @@ const TILE: Record<State, string> = {
 }
 
 /** My Home: the host's Google features as rows (calendar with reminders, bookings sheet), each with its state at a
- *  glance and one clear action. Only non-sensitive permissions (Phase 0.3, 30 Dec 2026). */
-export function CalendarCard() {
+ *  glance and one clear action. Only non-sensitive permissions (Phase 0.3, 30 Dec 2026). `asked`: the Next step card
+ *  above already offers the same connection, so its warning isn't said twice. */
+export function CalendarCard({ google, asked = false }: { google: Google; asked?: boolean }) {
   const store = getStore()
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
-  const cloud = store.kind === 'supabase' && !!clientId
-  const [status, setStatus] = useState<CalendarStatus | null>(null)
-  const [busy, setBusy] = useState<'' | 'calendar' | 'sheet' | 'off' | 'sync'>('')
+  const { cloud, status, setStatus, needsReconnect } = google
+  const [working, setBusy] = useState<'' | 'off' | 'sync'>('')
+  const busy = google.busy || working
   const [reminders, setReminders] = useState<Reminders | undefined>(undefined)
   const [saved, setSaved] = useState('')
   const [synced, setSynced] = useState(false)
   const [privacy, setPrivacy] = useState(false)
-  const [error, setError] = useState<ReactNode>('')
+  const [problem, setError] = useState<ReactNode>('')
+  const error = problem || google.failed
   const [ask, question] = useConfirm()
 
   useEffect(() => {
     if (!cloud) return
     let alive = true
-    ;(store as SupabaseStore).calendarStatus().then((s) => { if (alive) setStatus(s) }, (e) => { if (alive) setError(messageOf(e)) })
     // Before migration 0014 is run this answers nothing, and the reminder setting stays hidden.
     ;(store as SupabaseStore).reminders().then((r) => { if (alive) setReminders(r) }, () => {})
     return () => { alive = false }
   }, [cloud, store])
 
   async function connect(feature: 'calendar' | 'sheet') {
-    setBusy(feature); setError('')
-    try {
-      // Exactly what the host will have on after this, never old permissions bundled in (they bring Google's warning).
-      const code = await requestCalendarCode(clientId!, scopesFor({ calendar: feature === 'calendar' || !!status?.calendar || needsReconnect, sheet: feature === 'sheet' || !!status?.sheetId }))
-      setStatus(await (store as SupabaseStore).connectCalendar(code, [feature]))
-    } catch (e) {
-      const m = e instanceof Error ? e.message : ''
-      if (m !== 'popup_closed') setError(m === 'popup_failed_to_open' ? 'Your browser blocked the Google window. Allow pop-ups for this site and try again.' : messageOf(e))
-    } finally { setBusy('') }
+    setError('')
+    setError(await google.connect(feature))
   }
   /** Saved as soon as it changes; applies to bookings made from now on. */
   async function remind(next: Reminders) {
@@ -95,7 +88,6 @@ export function CalendarCard() {
   }
 
   const own = status?.mode === 'avasara'
-  const needsReconnect = !!status?.connected && (!status.healthy || (own && !status.calendar))
   const calendarOn = !!status?.connected && status.healthy && status.calendar
   const sheetOn = !!status?.connected && status.healthy && !!status.sheetId
   const count = [calendarOn, sheetOn].filter(Boolean).length
@@ -151,7 +143,7 @@ export function CalendarCard() {
                   <p className="text-muted-foreground">{own
                     ? 'Guests only see times you are free. Avasara makes a calendar of its own, called "Avasara", in your Google account and puts each booking there with a Meet link. It sees only when you are busy and can change only its own calendar.'
                     : 'Guests only see times you are free; each booking lands in your calendar with a Meet link and an invite to the guest. Avasara sees only when you are busy, never titles or details.'}</p>
-                  <p className="mt-2"><span className="font-medium">Until you connect, guests get no calendar invite.</span> <span className="text-muted-foreground">New bookings still show here under Upcoming.</span></p>
+                  {!asked && <p className="mt-2"><span className="font-medium">Until you connect, guests get no calendar invite.</span> <span className="text-muted-foreground">New bookings still show here under Upcoming.</span></p>}
                   <button type="button" onClick={() => connect('calendar')} disabled={!!busy} className={cn('mt-3', googleBtn)}>
                     <GoogleG className="size-5" />{busy === 'calendar' ? 'Connecting…' : needsReconnect ? 'Reconnect Google Calendar' : 'Connect Google Calendar'}
                   </button>

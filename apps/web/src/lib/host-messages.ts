@@ -35,9 +35,13 @@ export function cancelledText(b: Pick<HostBooking, 'guestName' | 'eventTitle' | 
 export const whatsAppTo = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
 export const emailTo = (to: string, subject: string, body: string) => `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 
+/** The host's own link, ready to send to anyone. https://faq.whatsapp.com/5913398998672934 */
+export const shareOnWhatsApp = (url: string) => `https://wa.me/?text=${encodeURIComponent(`Book a time with me here: ${tagged(url, 'whatsapp')}`)}`
+
 /** Texts to paste where people already find the host. */
 export const shareTexts = (name: string, url: string): { where: string; hint: string; text: string }[] => [
   { where: 'WhatsApp greeting', hint: 'WhatsApp Business: Tools, then Greeting message', text: `Hi! Thanks for your message. To book a time with me, pick any free slot here: ${tagged(url, 'whatsapp')}` },
   { where: 'Instagram or LinkedIn bio', hint: 'Edit profile', text: `Book a time with me: ${tagged(url, 'bio')}` },
+  { where: 'Google Maps listing', hint: 'Google Business Profile: Edit profile, then Bookings', text: tagged(url, 'maps') },
   { where: 'Email signature', hint: 'Gmail: Settings, then Signature', text: `${name}\nBook a time: ${tagged(url, 'email')}` },
 ]

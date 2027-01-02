@@ -1,103 +1,82 @@
 import { useState, type CSSProperties } from 'react'
-import { ArrowRight, CalendarDays, Check, Clock, Code, Copy, ExternalLink, Info, MessageCircle, Video } from 'lucide-react'
+import { CalendarDays, Check, Clock, Code, Copy, ExternalLink, Info, MessageCircle, Video } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import type { HostAccount } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { getStore, type HostBooking } from '@/data/store'
 import { Tip } from '@/components/ui/tip'
+import { useCopy } from '@/hooks/useCopy'
+import { useGoogle } from '@/hooks/useGoogle'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
+import { useSchema } from '@/hooks/useSchema'
 import { BookingItem } from '@/components/host/BookingItem'
 import { toZoned } from '@core/tz.ts'
 import { track } from '@/lib/analytics'
-import { zoneLongName } from '@/lib/format'
+import { shareOnWhatsApp } from '@/lib/host-messages'
+import { hoursLine } from '@/lib/hours'
 import { linkFor } from '@/lib/links'
-import { tagged } from '@/lib/source'
+import { isLater, nextStep, putOff } from '@/lib/next-step'
 import { LoadError } from '@/components/layout/LoadError'
 import { cn } from '@/lib/utils'
 import { CalendarCard } from '@/components/host/CalendarCard'
-import { RoomCard } from '@/components/host/RoomCard'
+import { NextStep } from '@/components/host/NextStep'
 import { ShareKit } from '@/components/host/ShareKit'
 import { EMPTY_UPCOMING, useFunLine } from '@/lib/fun'
 
-const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const fmt = (t: string) => {
-  const [h, m] = t.split(':').map(Number)
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h % 24, m)))
-}
-
-/** Home. Right after setup: the link first (it is the product). Every visit after that: the next meetings first,
- *  because that is what a returning host comes for; then the link, connections, and the setup at a glance. */
+/** Home, in the owner's order (2 Jan 2027): the next step, the link, the next meetings, Google, and the setup at a glance. */
 export function Dashboard() {
   const { host } = useHostArea()
   const location = useLocation()
   const bookings = useMyBookings()
-  const { welcome, unsaved } = (location.state ?? {}) as { welcome?: boolean; unsaved?: 'address' | 'meeting link' }
-  // Order of arrival: with welcome the bookings move to the end, so everything else moves up one.
-  const at = (n: number) => ({ '--d': welcome && n > 1 ? n - 1 : n }) as CSSProperties
+  const google = useGoogle(host.profile.handle)
+  const addresses = (useSchema() ?? 0) >= 15
+  const [, setPutOff] = useState(0) // "Later" is kept on the device; this only shows it
+  const { welcome, connected, unsaved } = (location.state ?? {}) as { welcome?: boolean; connected?: boolean; unsaved?: string[] }
+  const at = (n: number) => ({ '--d': n }) as CSSProperties
+  const step = nextStep({ cloud: google.cloud, status: google.status, eventTypes: host.eventTypes, addresses, bookings: bookings.items && bookings.items.length, later: isLater })
 
   return (
     <div className="grid gap-6">
-      <Greeting welcome={!!welcome} items={bookings.items} style={at(0)} />
-      {unsaved && <p role="alert" className="rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5 text-[14px] text-warning">We couldn't save your {unsaved}. Add it in <Link to="/app/meetings">Meetings</Link>.</p>}
-      {!welcome && <UpcomingPreview {...bookings} className="stagger" style={at(1)} />}
-      <div className="stagger" style={at(2)}><LinkCard host={host} /></div>
-
-      <section aria-label="Connected" className="stagger grid gap-3" style={at(3)}>
-        <SectionLabel>Connected</SectionLabel>
-        <CalendarCard />
-        <Link to="/app/connect" className="group flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-ink no-underline transition-[border-color,transform] duration-200 hover:border-gold active:scale-[0.99] sm:p-5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-action-tint text-accent-ink"><Code className="size-5" aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold">Put it on your website</span>
-            <span className="block text-[14px] text-muted-foreground">Two lines of code. Or connect your CRM with an API key.</span>
-          </span>
-          <ArrowRight className="size-5 shrink-0 text-accent-ink transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
-        </Link>
-      </section>
-
-      <section aria-label="Your setup" className="stagger grid gap-3" style={at(4)}>
-        <SectionLabel>Your setup</SectionLabel>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <section aria-labelledby="h-types" className="rounded-2xl border border-line bg-surface p-5">
-            <CardHead id="h-types" Icon={Video} title="Meeting types" to="/app/meetings" />
-            <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
-              {host.eventTypes.map((e) => (
-                <li key={e.id} className={cn('flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-[14px] transition-colors hover:border-gold', !e.active && 'opacity-60')}>
-                  <span className={cn('size-2 shrink-0 rounded-full', e.active ? 'bg-success' : 'bg-line-strong')} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate font-medium">{e.title}{!e.active && <span className="font-normal text-muted-foreground"> · paused</span>}</span>
-                  <span className="tabular shrink-0 text-muted-foreground">{e.durationMin} min</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <HoursCard host={host} />
-        </div>
-      </section>
-
-      {welcome && <UpcomingPreview {...bookings} className="stagger" style={at(6)} />}
-      <div className="stagger" style={at(7)}><RoomCard bookings={bookings.items} meetingTypes={host.eventTypes.length} /></div>
+      <Greeting welcome={!!welcome} connected={!!connected} items={bookings.items} style={at(0)} />
+      {unsaved?.length && <p role="alert" className="rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5 text-[14px] text-warning">We couldn't save your {unsaved.join(', ')}. Add {unsaved.length > 1 ? 'them' : 'it'} in <Link to="/app/meetings">Meetings</Link>.</p>}
+      {step && <NextStep key={step.kind} step={step} google={google} url={linkFor(host.profile.handle)} style={at(1)} onLater={() => { putOff(step.kind); setPutOff((n) => n + 1) }} />}
+      <div className="stagger" style={at(2)}><LinkCard host={host} quiet={!!step} /></div>
+      <UpcomingPreview {...bookings} className="stagger" style={at(3)} />
+      <div className="stagger" style={at(4)}><CalendarCard google={google} asked={step?.kind === 'connect'} /></div>
+      <SetupCard host={host} style={at(5)} />
     </div>
   )
 }
 
-/** Small spaced caps that group the cards below it. */
-function SectionLabel({ children }: { children: string }) {
-  return <p className="mt-2 text-[12px] font-semibold tracking-[0.14em] text-gold-ink uppercase">{children}</p>
-}
-
-function CardHead({ id, Icon, title, to, link = 'Edit' }: { id: string; Icon: typeof Video; title: string; to: string; link?: string }) {
+/** What guests can book and when, one line each. */
+function SetupCard({ host, style }: { host: HostAccount; style: CSSProperties }) {
+  const rows = [
+    { Icon: Video, title: 'Meeting types', to: '/app/meetings', link: 'Edit', line: host.eventTypes.map((e) => (e.active ? e.title : `${e.title} (paused)`)).join(', ') },
+    { Icon: Clock, title: 'Your hours', to: '/app/hours', link: 'Edit', line: hoursLine(host.availability.weekly) },
+    { Icon: Code, title: 'Website and API', to: '/app/connect', link: 'Open', line: 'Put your link on your website, or connect your CRM.' },
+  ]
   return (
-    <h2 id={id} className="flex items-center gap-2.5 font-sans text-[16px] font-semibold">
-      <span className="grid size-8 place-items-center rounded-lg bg-action-tint text-accent-ink"><Icon className="size-4" aria-hidden="true" /></span>
-      {title}
-      <Link to={to} className="tap ml-auto rounded-full px-2.5 py-1 text-[13px] font-medium transition-colors hover:bg-action-tint">{link}</Link>
-    </h2>
+    <section aria-labelledby="h-setup" className="stagger rounded-2xl border border-line bg-surface p-5" style={style}>
+      <h2 id="h-setup" className="font-sans text-[16px] font-semibold">Your setup</h2>
+      <ul className="mt-2 divide-y divide-line">
+        {rows.map(({ Icon, title, to, link, line }) => (
+          <li key={to} className="flex items-center gap-3 py-3 last:pb-0">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-action-tint text-accent-ink"><Icon className="size-4" aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14.5px] font-medium">{title}</p>
+              <p className="line-clamp-2 text-[13.5px] wrap-anywhere text-muted-foreground">{line}</p>
+            </div>
+            <Link to={to} aria-label={`${link} ${title.toLowerCase().replace('api', 'API')}`} className="tap shrink-0 rounded-full px-2.5 py-1 text-[13px] font-medium transition-colors hover:bg-action-tint">{link}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
 /** Today's date, a hello, and one line about the day: what is left today, or when the next meeting is. */
-function Greeting({ welcome, items, style }: { welcome: boolean; items: HostBooking[] | null; style: CSSProperties }) {
+function Greeting({ welcome, connected, items, style }: { welcome: boolean; connected: boolean; items: HostBooking[] | null; style: CSSProperties }) {
   const { host } = useHostArea()
   const [now] = useState(() => Date.now())
   const tz = host.profile.timeZone
@@ -108,7 +87,7 @@ function Greeting({ welcome, items, style }: { welcome: boolean; items: HostBook
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success-tint"><Check className="size-5 text-success" aria-hidden="true" /></span>
         <div>
           <h1 className="text-3xl">Your link is ready</h1>
-          <p className="mt-0.5 text-[14.5px] text-muted-foreground">Share it anywhere. Guests pick a free time and it shows up here.</p>
+          <p className="mt-0.5 text-[14.5px] text-muted-foreground">{connected ? 'Google Calendar is connected.' : 'Share it anywhere. Guests pick a free time and it shows up here.'}</p>
         </div>
       </header>
     )
@@ -136,45 +115,11 @@ function upcoming(items: HostBooking[] | null, now: number) {
   return (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() >= now).sort((a, b) => a.start.getTime() - b.start.getTime())
 }
 
-/** The week at a glance; today is marked. */
-function HoursCard({ host }: { host: HostAccount }) {
-  const [today] = useState(() => toZoned(new Date(), host.profile.timeZone).weekday)
-  return (
-    <section aria-labelledby="h-hours" className="rounded-2xl border border-line bg-surface p-5">
-      <CardHead id="h-hours" Icon={Clock} title="Your hours" to="/app/hours" />
-      <ul className="mt-3 grid gap-0.5 text-[14px]">
-        {[1, 2, 3, 4, 5, 6, 0].map((d) => {
-          const h = host.availability.weekly.filter((w) => w.weekday === d)
-          return (
-            <li key={d} className={cn('flex justify-between gap-3 rounded-lg px-2.5 py-1', d === today && 'bg-action-tint')}>
-              <span className="font-medium">{DAY_SHORT[d]}{d === today && <span className="sr-only"> (today)</span>}</span>
-              <span className={cn('tabular text-right', h.length ? 'text-ink' : 'text-muted-foreground')}>{h.length ? h.map((w) => `${fmt(w.start)}–${fmt(w.end)}`).join(', ') : 'Off'}</span>
-            </li>
-          )
-        })}
-      </ul>
-      <p className="mt-3 px-2.5 text-[13px] text-muted-foreground">Times in {zoneLongName(host.profile.timeZone)}</p>
-    </section>
-  )
-}
-
-function LinkCard({ host }: { host: HostAccount }) {
-  const [copied, setCopied] = useState(false)
+/** `quiet`: the next step above is the one gold button, so copying steps back. */
+function LinkCard({ host, quiet }: { host: HostAccount; quiet: boolean }) {
+  const { copied, copy } = useCopy()
   const url = linkFor(host.profile.handle)
   const local = getStore().kind === 'local'
-  // WhatsApp click-to-chat with prefilled text: https://faq.whatsapp.com/5913398998672934
-  const wa = `https://wa.me/?text=${encodeURIComponent(`Book a time with me here: ${tagged(url, 'whatsapp')}`)}`
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2000)
-      track('link_shared', { via: 'copy' })
-    } catch {
-      window.prompt('Copy your link:', url)
-    }
-  }
 
   const cut = url.lastIndexOf('/') + 1
   return (
@@ -185,11 +130,11 @@ function LinkCard({ host }: { host: HostAccount }) {
         <span className="break-all text-muted-foreground">{url.slice(0, cut).replace(/^https?:\/\//, '')}</span><span className="font-semibold whitespace-nowrap">{url.slice(cut)}</span>
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="action" onClick={copy} aria-live="polite" className="active:scale-[0.97]">
+        <Button variant={quiet ? 'default' : 'action'} onClick={() => copy(url)} aria-live="polite" className="active:scale-[0.97]">
           {copied ? <span key="c" className="swap inline-flex items-center gap-2"><Check className="size-4" aria-hidden="true" />Copied</span> : <span key="n" className="inline-flex items-center gap-2"><Copy className="size-4" aria-hidden="true" />Copy link</span>}
         </Button>
         <Button variant="outline" asChild>
-          <a href={wa} target="_blank" rel="noopener noreferrer" onClick={() => track('link_shared', { via: 'whatsapp' })} className="text-ink no-underline active:scale-[0.97]">
+          <a href={shareOnWhatsApp(url)} target="_blank" rel="noopener noreferrer" onClick={() => track('link_shared', { via: 'whatsapp' })} className="text-ink no-underline active:scale-[0.97]">
             <MessageCircle className="size-4" aria-hidden="true" />Share on WhatsApp
           </a>
         </Button>

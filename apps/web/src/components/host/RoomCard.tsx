@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 const [[PER_HOUR], [PER_DAY]] = LIMITS.email
 const MOVES = LIMITS.move[0][0]
 
-/** Home: how much room is left, and the honest limits. Numbers come from the same list the server enforces. */
+/** Insights: how much room is left, and the honest limits. Numbers come from the same list the server enforces. */
 export function RoomCard({ bookings, meetingTypes }: { bookings: HostBooking[] | null; meetingTypes: number }) {
   const [open, setOpen] = useState(false)
   const [since] = useState(() => Date.now() - 86_400_000)
