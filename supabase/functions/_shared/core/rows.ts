@@ -32,6 +32,9 @@ export interface BookingRow {
   change_notice_min?: number | null; answers?: Answer[] | null; late_cancel?: boolean; coming_start?: string | null; attended?: boolean | null
 }
 
+/** "Yes, I'm coming" counts for the start time it was said for: after a move it doesn't. */
+export const saidYes = (b: Pick<BookingRow, 'start_utc' | 'coming_start'>) => !!b.coming_start && Date.parse(b.coming_start) === Date.parse(b.start_utc)
+
 /** The whole local database: one array per table, same names as SQL. */
 export interface Tables {
   profiles: ProfileRow[]

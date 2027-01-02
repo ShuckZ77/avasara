@@ -10,6 +10,7 @@ import type { AttendingDeps } from './attending-api.ts'
 import type { BookingQuery } from './public-api.ts'
 import type { CleanEvent } from './track-api.ts'
 import { IN_PERSON, usesOwnLink } from './core/model.ts'
+import type { ComingLinkDeps } from './coming-api.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps, RemovedDeps } from './host-api.ts'
 import { notifier, type PushDeps } from './push-api.ts'
@@ -417,6 +418,22 @@ export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps & Remo
     sheets: sheets(),
     log,
   }
+}
+
+/** "Still coming?" links (coming-api.ts). A new server key ends the links already sent. */
+export const comingToken = (bookingId: string) => keyedHash(`coming|${serverKey()}`, bookingId)
+export const comingLinkDeps: ComingLinkDeps = {
+  async userFromJwt(jwt) {
+    const { data, error } = await sb.auth.getUser(jwt)
+    return error ? null : data.user?.id ?? null
+  },
+  async bookingsOf(hostId, ids) {
+    const { data, error } = await sb.from('bookings').select('*').eq('host_id', hostId).in('id', ids)
+    if (error) throw error
+    return data ?? []
+  },
+  token: comingToken,
+  clock: { now: () => new Date(), site: SITE_URL },
 }
 
 /** Dependencies of "Delete my account" (account-api.ts). */

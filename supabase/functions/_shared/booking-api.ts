@@ -79,7 +79,7 @@ export interface Db {
   meetingDetails?(eventTypeId: string): Promise<MeetingDetails | null>
   /** Throws { code: '23P01' } when the time overlaps (the database's double-booking guard). */
   insertBooking(row: Omit<BookingRecord, 'created_at' | 'google_event_id' | 'meet_url'>): Promise<void>
-  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url' | 'google_calendar_id' | 'change_notice_min' | 'late_cancel' | 'attended'>>): Promise<void>
+  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url' | 'google_calendar_id' | 'change_notice_min' | 'late_cancel' | 'attended' | 'coming_start'>>): Promise<void>
 }
 
 /** `address`: missing until migration 0015 is run. */
@@ -128,7 +128,7 @@ const MESSAGES: Record<string, string> = {
   'AVA-3011': "It's too late to change this booking here. Contact the host.",
   'AVA-3012': 'The questions changed. Check your answers and confirm again.',
 }
-const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code] ?? 'Something went wrong. Try again.') }
+export const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code] ?? 'Something went wrong. Try again.') }
 
 // ---------------- input checks (same limits as the SQL CHECK constraints) ----------------
 type Body = Record<string, unknown>
@@ -163,7 +163,7 @@ async function sha256(text: string) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))))
 }
 /** Compares two hex strings in constant time (no early exit that leaks how many characters matched). */
-function sameHex(a: string, b: string) {
+export function sameHex(a: string, b: string) {
   if (a.length !== b.length) return false
   let diff = 0
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
