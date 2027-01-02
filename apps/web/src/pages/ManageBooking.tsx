@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, Info, Video, X } from 'lucide-react'
+import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, Info, X } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AvasaraError } from '@core/model.ts'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
@@ -8,6 +8,7 @@ import { useConfirm } from '@/hooks/useConfirm'
 import { Tip } from '@/components/ui/tip'
 import { AddToCalendar } from '@/components/booking/AddToCalendar'
 import { MeetingAbout } from '@/components/booking/MeetingAbout'
+import { Address, PlaceIcon } from '@/components/booking/Place'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { StillLoading } from '@/components/booking/StillLoading'
@@ -145,7 +146,8 @@ export function ManageBooking() {
           <span className="block text-[13px] text-muted-foreground">Times in {zoneLongName(tz, b.start)}{differentZone && <> · {hostTime.format(b.start)} for {b.hostName.split(' ')[0]}</>}</span>
         </dd>
         <dt className="sr-only">Where</dt>
-        <dd className="flex items-center gap-2 text-muted-foreground"><Video className="size-4" aria-hidden="true" />{b.meeting}{!cancelled && (b.joinUrl ?? b.meetUrl) && <> · <a href={b.joinUrl ?? b.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join</a></>}</dd>
+        <dd className="flex items-center gap-2 text-muted-foreground"><PlaceIcon meeting={b.meeting} />{b.meeting}{!cancelled && (b.joinUrl ?? b.meetUrl) && <> · <a href={b.joinUrl ?? b.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join</a></>}</dd>
+        {b.address && !cancelled && <><dt className="sr-only">Address</dt><dd><Address text={b.address} className="pl-6" /></dd></>}
         {b.description && <><dt className="sr-only">About</dt><dd><MeetingAbout text={b.description} className="border-t border-line pt-2.5" /></dd></>}
       </dl>
 
@@ -164,7 +166,7 @@ export function ManageBooking() {
       {!cancelled && b.end.getTime() > now && (
         <div className="mt-6">
           <AddToCalendar event={{
-            uid: b.id, start: b.start, end: b.end, title: `${b.eventTitle} with ${b.hostName}`,
+            uid: b.id, start: b.start, end: b.end, title: `${b.eventTitle} with ${b.hostName}`, location: b.address,
             description: [b.joinUrl ?? b.meetUrl ? `Join: ${b.joinUrl ?? b.meetUrl}` : '', b.description, 'Booked with Avasara.'].filter(Boolean).join('\n'),
           }} />
           <p className="mt-2 text-[13px] text-muted-foreground">{b.invited ? 'Google also emailed you an invite. Add it here only if you can’t find that one.' : 'If you move this booking later, add it again and delete the old one.'}</p>

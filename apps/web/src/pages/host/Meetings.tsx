@@ -1,15 +1,17 @@
 import { useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
-import { AvasaraError, GOOGLE_MEET, hostCalls, MEETING_PLACES as MEETINGS, ONLINE_LINK, WHATSAPP_CALL, type EventType } from '@core/model.ts'
+import { AvasaraError, GOOGLE_MEET, IN_PERSON, MEETING_PLACES as MEETINGS, ONLINE_LINK, type EventType } from '@core/model.ts'
 import { fillNote, goodJoinLink, INVITE_NOTE_MAX } from '@core/invite.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { MeetingPlace } from '@/components/host/MeetingPlace'
 import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
 import { getStore, type EventTypeInput } from '@/data/store'
 import { useConfirm } from '@/hooks/useConfirm'
 import { Tip } from '@/components/ui/tip'
 import { useHostArea } from '@/hooks/useHostArea'
+import { useSchema } from '@/hooks/useSchema'
 import { cn } from '@/lib/utils'
 import { PLACEHOLDER } from '@/lib/personas'
 import { TemplateChips } from '@/components/host/TemplateChips'
@@ -27,6 +29,7 @@ export function Meetings() {
   const [editing, setEditing] = useState<EventTypeInput | null>(null)
   const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
   const [ask, question] = useConfirm()
+  const addresses = (useSchema() ?? 0) >= 15
 
   // One change at a time: each check ("keep one active") runs against the result of the previous change.
   const busy = useRef(false)
@@ -72,6 +75,7 @@ export function Meetings() {
         <Editor
           value={editing}
           hostName={host.profile.name}
+          addresses={addresses}
           onCancel={() => setEditing(null)}
           onSave={async (v) => { if (await run(() => getStore().saveEventType(v))) setEditing(null) }}
           saving={status.kind === 'saving'}
@@ -89,7 +93,7 @@ export function Meetings() {
                 {!e.active && <span className="rounded-full bg-warning-tint px-2 py-0.5 text-[12px] font-medium text-warning">Paused</span>}
               </p>
               <p className="text-[13.5px] text-muted-foreground">
-                {e.durationMin} min · {e.meeting} · notice {NOTICE.find(([m]) => m === (e.minNoticeMin ?? 0))?.[1] ?? `${e.minNoticeMin} min`} · up to {e.windowDays ?? 60} days ahead
+                {e.durationMin} min · {e.meeting}{addresses && e.meeting === IN_PERSON && !e.address && <> · <span className="text-warning">No address yet</span></>} · notice {NOTICE.find(([m]) => m === (e.minNoticeMin ?? 0))?.[1] ?? `${e.minNoticeMin} min`} · up to {e.windowDays ?? 60} days ahead
               </p>
             </div>
             <div className="-ml-2 flex flex-wrap gap-1 max-sm:w-full">
@@ -122,6 +126,7 @@ function InvitePreview({ v, hostName }: { v: EventTypeInput; hostName: string })
       <p className="mt-1.5 font-semibold break-words">{meeting}: {hostName} and Rahul Verma</p>
       {note && <p className="mt-1.5 break-words whitespace-pre-line">{note}</p>}
       {v.meeting === ONLINE_LINK && v.joinLink && <p className="mt-1.5 break-all">Join: {v.joinLink}</p>}
+      {v.meeting === IN_PERSON && v.address?.trim() && <p className="mt-1.5 wrap-anywhere whitespace-pre-line">Where: {v.address.trim()}</p>}
       <p className="mt-1.5">Need to change it? <span className="text-accent-ink underline">Reschedule or cancel</span></p>
       <p className="mt-1.5">Rahul's notes and phone, if given.</p>
       <p className="mt-1.5 text-muted-foreground">Google adds the date, {v.meeting === GOOGLE_MEET ? 'the Meet link, ' : ''}and Yes, No and Maybe buttons.</p>
@@ -129,9 +134,13 @@ function InvitePreview({ v, hostName }: { v: EventTypeInput; hostName: string })
   )
 }
 
-function Editor({ value, hostName, onSave, onCancel, saving }: { value: EventTypeInput; hostName: string; onSave: (v: EventTypeInput) => void; onCancel: () => void; saving: boolean }) {
+function Editor({ value, hostName, addresses, onSave, onCancel, saving }: { value: EventTypeInput; hostName: string; addresses: boolean; onSave: (v: EventTypeInput) => void; onCancel: () => void; saving: boolean }) {
   const [v, setV] = useState(value)
   const [more, setMore] = useState(false)
+  const [missing, setMissing] = useState(false)
+  const address = useRef<HTMLTextAreaElement>(null)
+  // In-person meetings from before addresses existed can still be saved without one.
+  const needsAddress = addresses && v.meeting === IN_PERSON && !v.address?.trim() && !(value.id && value.meeting === IN_PERSON && !value.address)
   const badLink = v.meeting === ONLINE_LINK && !goodJoinLink((v.joinLink ?? '').trim())
   const set = (patch: Partial<EventTypeInput>) => setV((x) => ({ ...x, ...patch }))
   const chip = (on: boolean) => cn('rounded-full border px-3.5 py-1.5 text-[14px] transition-colors', on ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')
@@ -140,7 +149,7 @@ function Editor({ value, hostName, onSave, onCancel, saving }: { value: EventTyp
   return (
     <form
       className="enter mt-5 grid gap-5 rounded-2xl border-2 border-gold bg-surface p-5"
-      onSubmit={(e) => { e.preventDefault(); onSave({ ...v, title: v.title.trim(), joinLink: v.joinLink?.trim() }) }}
+      onSubmit={(e) => { e.preventDefault(); if (needsAddress) { setMissing(true); address.current?.focus(); return } onSave({ ...v, title: v.title.trim(), joinLink: v.joinLink?.trim() }) }}
       aria-label={v.id ? 'Edit meeting type' : 'New meeting type'}
     >
       <h2 className="text-xl">{v.id ? 'Edit meeting type' : 'New meeting type'}</h2>
@@ -160,12 +169,8 @@ function Editor({ value, hostName, onSave, onCancel, saving }: { value: EventTyp
           </label>
         </div>
       </fieldset>
-      <fieldset>
-        <legend className="mb-2 text-[14px] font-medium">Where</legend>
-        <div className="flex flex-wrap gap-2">
-          {MEETINGS.map((m) => <button key={m} type="button" aria-pressed={v.meeting === m} onClick={() => set({ meeting: m })} className={chip(v.meeting === m)}>{m}</button>)}
-        </div>
-        {hostCalls(v.meeting) && <p className="mt-2 text-[13.5px] text-muted-foreground">You call the guest{v.meeting === WHATSAPP_CALL ? ' on WhatsApp' : ''}. They must leave a phone number when they book.</p>}
+      <MeetingPlace places={MEETINGS} meeting={v.meeting} onMeeting={(m) => set({ meeting: m })}
+        address={addresses ? { value: v.address ?? '', onChange: (a) => set({ address: a || undefined }), missing: missing && needsAddress, field: address } : undefined}>
         {v.meeting === ONLINE_LINK && (
           <div className="mt-3">
             <label htmlFor="m-link" className="mb-1.5 block text-[14px] font-medium">Your meeting link</label>
@@ -175,7 +180,7 @@ function Editor({ value, hostName, onSave, onCancel, saving }: { value: EventTyp
             </p>
           </div>
         )}
-      </fieldset>
+      </MeetingPlace>
       <div>
         <label htmlFor="m-desc" className="mb-1.5 block text-[14px] font-medium">Description <span className="font-normal text-muted-foreground">(optional, shown to guests)</span></label>
         <textarea id="m-desc" rows={2} maxLength={500} value={v.description ?? ''} onChange={(e) => set({ description: e.target.value || undefined })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base" />

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info, Video } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import { AvasaraError, hostCalls, linkInName, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
@@ -8,6 +8,7 @@ import { Tip } from '@/components/ui/tip'
 import { Input } from '@/components/ui/input'
 import { AddToCalendar } from '@/components/booking/AddToCalendar'
 import { MeetingAbout } from '@/components/booking/MeetingAbout'
+import { Address, PlaceIcon } from '@/components/booking/Place'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { StillLoading } from '@/components/booking/StillLoading'
@@ -32,6 +33,7 @@ import { currentSource } from '@/lib/source'
 import { botCheckKey, useBotCheck } from '@/lib/turnstile'
 
 const WEEK = 7
+const ADDRESS_LATER = 'You get the address after you book.'
 const TZ_KEY = 'avasara-guest-tz'
 
 type Step = 'type' | 'time' | 'details' | 'booking' | 'done'
@@ -294,6 +296,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
         start: pick,
         end: receipt?.end ?? new Date(pick.getTime() + event.durationMin * 60_000),
         title: `${event.title} with ${host.name}`,
+        location: receipt?.address,
         description: [receipt?.joinUrl ? `Join: ${receipt.joinUrl}` : '', event.description, store.kind === 'local' ? 'Booked with Avasara (demo).' : 'Booked with Avasara.'].filter(Boolean).join('\n'),
       }
     : null
@@ -344,6 +347,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               )}
             </p>
           )}
+          {event?.hasAddress && step !== 'done' && <p className="mt-1 text-[13.5px] text-muted-foreground md:hidden">{ADDRESS_LATER}</p>}
           {event && step === 'time' && <MeetingAbout key={event.slug} text={event.description} className="mt-2 md:hidden" />}
           {/* Larger screens: the full summary card. */}
           {event && (
@@ -353,7 +357,8 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               <dt className="sr-only">Length</dt>
               <dd className="flex items-center gap-2 text-muted-foreground"><Clock className="size-4" strokeWidth={1.5} aria-hidden="true" />{event.durationMin} minutes</dd>
               <dt className="sr-only">Where</dt>
-              <dd className="flex items-center gap-2 text-muted-foreground"><Video className="size-4" strokeWidth={1.5} aria-hidden="true" />{event.meeting}</dd>
+              <dd className="flex items-center gap-2 text-muted-foreground"><PlaceIcon meeting={event.meeting} />{event.meeting}</dd>
+              {event.hasAddress && step !== 'done' && <dd className="text-[13.5px] text-muted-foreground">{ADDRESS_LATER}</dd>}
               {event.description && <><dt className="sr-only">About</dt><dd><MeetingAbout key={event.slug} text={event.description} /></dd></>}
               {pick && step !== 'time' && (
                 <>
@@ -508,6 +513,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 {event.title} with {host.name}, {event.durationMin} min · {event.meeting}
                 {differentZone && <><br />That's {fmtHost.format(pick)} {zoneCity(host.timeZone)} time for {host.name.split(' ')[0]}.</>}
               </p>
+              {receipt?.address && <Address text={receipt.address} className="mx-auto mt-3 max-w-sm text-[14.5px]" />}
               <p className="mx-auto mt-4 max-w-sm text-[13.5px] wrap-anywhere text-muted-foreground">
                 {store.kind === 'local'
                   ? <>In the real app, a calendar invite{wantsMeet(event.meeting) ? ' with a Meet link' : ''} goes to {details.email.trim()}. This demo doesn't send emails.</>

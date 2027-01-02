@@ -1,7 +1,7 @@
 // Local mode: the whole data model in this browser (IndexedDB via Dexie; localStorage fallback).
 // Same contract as the Supabase adapter, including the server-style re-check before saving a booking.
 // Tables mirror supabase/migrations/0001_init.sql exactly (see rows.ts). Not shared between devices.
-import { handleProblem, ONLINE_LINK, type HostAccount, type PublicHost } from '@core/model.ts'
+import { handleProblem, IN_PERSON, ONLINE_LINK, type HostAccount, type PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from '@core/scheduling.ts'
 import { fail } from './errors'
@@ -98,6 +98,9 @@ export class LocalStore implements DataStore {
     } catch { /* ignore */ }
   }
 
+  /** This browser's tables always have every column. */
+  async schema() { return 16 }
+
   private async tables() {
     await this.init()
     return this.backend.read()
@@ -130,7 +133,7 @@ export class LocalStore implements DataStore {
     const t = await this.tables()
     const prow = t.profiles.find((p) => p.handle === handle.toLowerCase())
     if (!prow) return null
-    return { profile: profileFromRow(prow), eventTypes: t.event_types.filter((e) => e.host_id === prow.id && e.active).map((e) => eventTypeFromRow({ ...e, join_link: null, invite_note: null })) }
+    return { profile: profileFromRow(prow), eventTypes: t.event_types.filter((e) => e.host_id === prow.id && e.active).map((e) => eventTypeFromRow({ ...e, join_link: null, invite_note: null, address: null, ...(e.address ? { has_address: true } : {}) })) }
   }
 
   async getFreeSlots(q: { handle: string; eventSlug: string; from: Date; to: Date }): Promise<Date[]> {
@@ -156,7 +159,8 @@ export class LocalStore implements DataStore {
       }
       t.bookings.push(row)
       const joinUrl = ctx.eventType.meeting === ONLINE_LINK ? ctx.eventType.joinLink : undefined
-      return { id: row.id, start: input.start, end: check.end, cancelToken: token, ...(joinUrl ? { joinUrl } : {}) }
+      const { address } = ctx.eventType
+      return { id: row.id, start: input.start, end: check.end, cancelToken: token, ...(joinUrl ? { joinUrl } : {}), ...(address ? { address } : {}) }
     })
   }
 
@@ -264,7 +268,7 @@ export class LocalStore implements DataStore {
       if (!input.active && !others.some((e) => e.active)) return fail('AVA-2006')
       const slug = existing?.slug ?? slugFor(title, others.map((e) => e.slug))
       const row = eventTypeToRow({ ...input, title, id: existing?.id ?? uuid(), hostId: id, slug }, existing?.created_at)
-      Object.assign(row, { join_link: input.meeting === ONLINE_LINK ? input.joinLink!.trim() : null, invite_note: input.inviteNote?.trim() || null })
+      Object.assign(row, { join_link: input.meeting === ONLINE_LINK ? input.joinLink!.trim() : null, invite_note: input.inviteNote?.trim() || null, address: input.meeting === IN_PERSON ? input.address?.trim() || null : null })
       t.event_types = [...t.event_types.filter((e) => e.id !== row.id), row]
     })
   }
@@ -309,7 +313,7 @@ export class LocalStore implements DataStore {
           id: b.id, eventTitle: e?.title ?? 'Meeting', durationMin: e?.duration_min ?? 0, meeting: e?.meeting ?? '',
           guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined,
           start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at), source: b.source ?? undefined, hostNote: b.host_note ?? undefined,
-          joinUrl: (e?.meeting === ONLINE_LINK && e.join_link) || undefined,
+          joinUrl: (e?.meeting === ONLINE_LINK && e.join_link) || undefined, address: e?.address || undefined,
         }
       })
       .sort((a, b) => b.start.getTime() - a.start.getTime())
@@ -350,6 +354,7 @@ export class LocalStore implements DataStore {
       eventSlug: e.slug, eventTitle: e.title, durationMin: e.duration_min, meeting: e.meeting,
       start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status === 'failed' ? 'cancelled' : b.status,
       ...(e.meeting === ONLINE_LINK && e.join_link && b.status !== 'cancelled' ? { joinUrl: e.join_link } : {}),
+      ...(e.address && b.status !== 'cancelled' ? { address: e.address } : {}),
       description: e.description ?? undefined,
     }
   }

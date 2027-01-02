@@ -22,6 +22,8 @@ export interface BookingReceipt {
   meetUrl?: string
   /** The host's own meeting link (Zoom, Teams...). */
   joinUrl?: string
+  /** Where an in-person meeting happens. */
+  address?: string
   /** Google is emailing the guest a calendar invite. */
   invited?: boolean
   /** Google didn't answer just now; the invite is being tried again. */
@@ -38,6 +40,8 @@ export interface SetupInput {
 
 export interface DataStore {
   readonly kind: 'local' | 'supabase'
+  /** Which database file was run last: 14, 15 or 16. Only for showing or hiding settings; never asked for a guest. */
+  schema(): Promise<number>
   /** Public profile + active meeting types, or null if no such link (AVA-2001). */
   getPublicHost(handle: string): Promise<PublicHost | null>
   /** Free start times in [from, to) for one meeting type. Guests never see bookings themselves. */
@@ -112,6 +116,8 @@ export interface GuestBooking {
   status: 'pending' | 'confirmed' | 'cancelled'
   meetUrl?: string
   joinUrl?: string
+  /** Where an in-person meeting happens; not once cancelled. */
+  address?: string
   /** The host's words about this meeting. */
   description?: string
   /** Google also emailed the guest an invite. */
@@ -130,6 +136,8 @@ export interface HostBooking {
   meetUrl?: string
   /** The host's own meeting link (Zoom, Teams...), as it is now. */
   joinUrl?: string
+  /** Where an in-person meeting happens, as it is now. */
+  address?: string
   start: Date
   end: Date
   status: 'pending' | 'confirmed' | 'cancelled'

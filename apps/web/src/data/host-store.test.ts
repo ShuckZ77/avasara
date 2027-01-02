@@ -89,6 +89,26 @@ describe('host editing (local mode)', () => {
     await expect(s.saveEventType({ ...meeting, durationMin: 2 })).rejects.toMatchObject({ code: 'AVA-2005' })
   })
 
+  it('in person: the address is for the host and people who booked; the public page only says there is one', async () => {
+    const s = await ready()
+    const a = await s.saveEventType({ ...meeting, meeting: 'In person', address: ' 12 MG Road ', minNoticeMin: 0 })
+    const e = a.eventTypes.find((x) => x.slug === 'exam-prep')!
+    expect(e.address).toBe('12 MG Road')
+    const pub = (await s.getPublicHost('anita'))!.eventTypes.find((x) => x.slug === 'exam-prep')!
+    expect(pub).toMatchObject({ hasAddress: true })
+    expect(JSON.stringify(pub)).not.toContain('MG Road')
+    const [start] = await s.getFreeSlots({ handle: 'anita', eventSlug: 'exam-prep', from: new Date('2027-01-03T18:30:00Z'), to: new Date('2027-01-04T18:30:00Z') })
+    const r = await s.createBooking({ handle: 'anita', eventSlug: 'exam-prep', start, guest: { name: 'Rahul', email: 'r@example.com' } })
+    expect(r.address).toBe('12 MG Road')
+    expect((await s.getGuestBooking(r.id, r.cancelToken)).address).toBe('12 MG Road')
+    expect((await s.listMyBookings())[0].address).toBe('12 MG Road')
+    await s.guestCancel(r.id, r.cancelToken)
+    expect((await s.getGuestBooking(r.id, r.cancelToken)).address).toBeUndefined()
+    await s.saveEventType({ ...e, meeting: 'Google Meet' })
+    expect((await s.currentHost())!.eventTypes.find((x) => x.id === e.id)!.address).toBeUndefined()
+    await expect(s.saveEventType({ ...e, address: 'x'.repeat(201) })).rejects.toMatchObject({ code: 'AVA-2005' })
+  })
+
   it('deleting a meeting with bookings pauses it (history kept); without bookings removes it', async () => {
     const s = await ready()
     let a = await s.saveEventType(meeting)

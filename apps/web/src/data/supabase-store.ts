@@ -7,7 +7,7 @@
 //   network loss; a booking is never retried automatically (it could otherwise be made twice).
 // Docs: https://supabase.com/docs/reference/javascript/introduction
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AvasaraError, handleProblem, ONLINE_LINK, type EventType, type HostAccount, type PublicHost } from '@core/model.ts'
+import { AvasaraError, handleProblem, IN_PERSON, ONLINE_LINK, type EventType, type HostAccount, type PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import type { CloudConfig } from './config'
 import { avaError, fail, MESSAGES } from './errors'
@@ -18,9 +18,8 @@ import {
 import { badDaysOff, badEventType, badHours, badProfile, badSetup, slugFor } from './rules'
 import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, PageViews, ProfileInput, SetupInput } from './store'
 
-const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,interval_min,buffer_before_min,buffer_after_min,min_notice_min,window_days,daily_cap,active,created_at'
 /** One request for the whole host account (embedded via the foreign keys to profiles). */
-const ACCOUNT_QUERY = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)`
+const ACCOUNT_QUERY = 'id,handle,name,headline,time_zone,place,role,created_at,event_types(*),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)'
 
 /** The host's own reminders on each new booking, minutes before; null = off. `undefined` from reminders(): not available yet. */
 export interface Reminders { email: number | null; popup: number | null }
@@ -40,6 +39,10 @@ const FIRST_VIEW_MS = 60_000 // free times that came with the page are shown for
 declare global { interface Window { __avasaraPage?: { handle: string; from: number; to: number; reply: Promise<Response> } } }
 type AccountRow = ProfileRow & { event_types: EventTypeRow[]; availability_weekly: WeeklyRow[]; availability_overrides: OverrideRow[] }
 interface PgError { code?: string; message?: string; status?: number }
+/** A host's private words about one meeting type. `address`: missing before migration 0015. */
+interface DetailsRow { event_type_id: string; join_link: string | null; invite_note: string | null; address?: string | null }
+/** The function isn't there: its migration hasn't been run. https://docs.postgrest.org/en/stable/references/errors.html */
+const notRunYet = (e: PgError | null) => e?.code === 'PGRST202' || e?.code === '42883'
 
 /** Database / network error -> AVA code (docs/errors.md). Exported for tests. */
 export function toAvaError(e: PgError | null | undefined, fallback = 'AVA-9001'): AvasaraError {
@@ -157,22 +160,37 @@ export class SupabaseStore implements DataStore {
     const account = accountFromRow(row as unknown as AccountRow)
     for (const d of details ?? []) {
       const e = account.eventTypes.find((x) => x.id === d.event_type_id)
-      if (e) Object.assign(e, d.join_link ? { joinLink: d.join_link } : {}, d.invite_note ? { inviteNote: d.invite_note } : {})
+      if (e) Object.assign(e, d.join_link ? { joinLink: d.join_link } : {}, d.invite_note ? { inviteNote: d.invite_note } : {}, d.address && e.meeting === IN_PERSON ? { address: d.address } : {})
     }
     return account
   }
 
   private details(c: SupabaseClient) {
-    return this.run(c.from('meeting_details').select('event_type_id,join_link,invite_note')) as Promise<{ event_type_id: string; join_link: string | null; invite_note: string | null }[]>
+    return this.run(c.from('meeting_details').select('*')) as Promise<DetailsRow[]>
   }
 
-  /** Saves the link and invite words, or clears them. Doesn't touch the table when there is nothing to change. */
+  /** Asked once per visit. Trouble is not remembered: the next caller asks again. */
+  private schemaP: Promise<number> | null = null
+  schema(): Promise<number> {
+    this.schemaP ??= (async () => {
+      const { data, error } = await (await this.client()).rpc('schema_version')
+      if (notRunYet(error)) return 14
+      if (error) throw toAvaError(error)
+      return data as number
+    })().catch((e) => { this.schemaP = null; throw e })
+    return this.schemaP
+  }
+
+  /** Saves the link, address and invite words, or clears them. Doesn't touch the table when there is nothing to change. */
   private async saveDetails(eventTypeId: string, input: EventTypeInput, before?: EventType) {
     const join_link = input.meeting === ONLINE_LINK ? input.joinLink!.trim() : null
     const invite_note = input.inviteNote?.trim() || null
-    if (join_link === (before?.joinLink ?? null) && invite_note === (before?.inviteNote ?? null)) return
+    const address = input.meeting === IN_PERSON ? input.address?.trim() || null : null
+    if (join_link === (before?.joinLink ?? null) && invite_note === (before?.inviteNote ?? null) && address === (before?.address ?? null)) return
+    // The column is named only when there is an address to save or clear, and only once it exists (0015).
+    const place = (address || before?.address) && await this.schema() >= 15 ? { address } : {}
     const t = (await this.client()).from('meeting_details')
-    await this.run(join_link || invite_note ? t.upsert({ event_type_id: eventTypeId, join_link, invite_note }, { onConflict: 'event_type_id' }) : t.delete().eq('event_type_id', eventTypeId))
+    await this.run(join_link || invite_note || address ? t.upsert({ event_type_id: eventTypeId, join_link, invite_note, ...place }, { onConflict: 'event_type_id' }) : t.delete().eq('event_type_id', eventTypeId))
   }
 
   private async account(id: string): Promise<HostAccount> {
@@ -214,13 +232,13 @@ export class SupabaseStore implements DataStore {
   async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string; source?: string }): Promise<BookingReceipt> {
     this.firstView = null // whatever happens next, show fresh times afterwards
     const { name, email, phone, notes } = input.guest
-    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; joinUrl?: string | null; invited?: boolean; inviteLater?: boolean }>('book', {
+    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; joinUrl?: string | null; address?: string; invited?: boolean; inviteLater?: boolean }>('book', {
       handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
       guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}) },
       ...(input.botToken ? { botToken: input.botToken } : {}),
       ...(input.source ? { source: input.source } : {}),
     }, false)
-    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, ...(r.joinUrl ? { joinUrl: r.joinUrl } : {}), invited: r.invited ?? !!r.meetUrl, ...(r.inviteLater ? { inviteLater: true } : {}) }
+    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, ...(r.joinUrl ? { joinUrl: r.joinUrl } : {}), ...(r.address ? { address: r.address } : {}), invited: r.invited ?? !!r.meetUrl, ...(r.inviteLater ? { inviteLater: true } : {}) }
   }
 
   /** Guest manage link: a malformed id or token is answered locally, like a wrong one (AVA-3006). */
@@ -367,6 +385,8 @@ export class SupabaseStore implements DataStore {
     const h = handle.toLowerCase()
     if (handleProblem(h)) return false
     const c = await this.client()
+    const now = await c.rpc('handle_taken', { p_handle: h }) // also names someone gave up in the last 12 months
+    if (!notRunYet(now.error)) return !(await this.run(Promise.resolve(now)))
     const [me, taken] = await Promise.all([
       this.userId(),
       this.run(c.from('public_profiles').select('id').eq('handle', h).maybeSingle()),
@@ -468,10 +488,10 @@ export class SupabaseStore implements DataStore {
       this.details(c).catch(() => []),
     ])
     const noteOf = new Map((notes ?? []).map((n) => [n.booking_id, n.body]))
-    const linkOf = new Map((details ?? []).map((d) => [d.event_type_id, d.join_link]))
+    const detailsOf = new Map((details ?? []).map((d) => [d.event_type_id, d]))
     return (rows as unknown as BookingJoin[]).map((r) => {
-      const b = hostBookingFromJoin(r)
-      return { ...b, hostNote: noteOf.get(r.id), joinUrl: (b.meeting === ONLINE_LINK && linkOf.get(r.event_type_id)) || undefined }
+      const b = hostBookingFromJoin(r), d = detailsOf.get(r.event_type_id)
+      return { ...b, hostNote: noteOf.get(r.id), joinUrl: (b.meeting === ONLINE_LINK && d?.join_link) || undefined, address: (b.meeting === IN_PERSON && d?.address) || undefined }
     })
   }
 

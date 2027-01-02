@@ -17,7 +17,7 @@ export function DoctorsAndClinics() {
 
       <h2>A setup to start from</h2>
       <ul>
-        <li><b>Clinic visit, 15 minutes, in person.</b> Put the address in the description.</li>
+        <li><b>Clinic visit, 15 minutes, in person.</b> Add the address under “Where do you meet?”. Only people who book see it.</li>
         <li><b>Follow-up by phone, 10 minutes.</b> The patient must leave a number, and you call them.</li>
         <li><b>Video consultation, 20 minutes, on Google Meet.</b></li>
         <li>Add a break after each appointment, a minimum notice and a daily limit.</li>

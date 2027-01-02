@@ -26,6 +26,7 @@ export interface CalendarEvent {
   end: Date
   title: string
   description: string
+  location?: string
 }
 
 export function icsFile(e: CalendarEvent): string {
@@ -41,6 +42,7 @@ export function icsFile(e: CalendarEvent): string {
     `DTEND:${stamp(e.end)}`,
     `SUMMARY:${esc(e.title)}`,
     `DESCRIPTION:${esc(e.description)}`,
+    ...(e.location ? [`LOCATION:${esc(e.location)}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
     '',
@@ -48,6 +50,6 @@ export function icsFile(e: CalendarEvent): string {
 }
 
 export function googleCalendarUrl(e: CalendarEvent): string {
-  const p = new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: `${stamp(e.start)}/${stamp(e.end)}`, details: e.description })
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: `${stamp(e.start)}/${stamp(e.end)}`, details: e.description, ...(e.location ? { location: e.location } : {}) })
   return `https://calendar.google.com/calendar/render?${p}`
 }

@@ -33,7 +33,7 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
   '/guides/doctors-and-clinics': {
     title: 'Appointment booking link for doctors | Avasara',
     description: 'A simple appointment link for individual doctors, therapists and small clinics: in person, by phone or on video. What it does, and what it is not for.',
-    updated: '2026-12-15',
+    updated: '2027-01-02',
   },
   '/developers': {
     title: 'Booking API and website embed | Avasara',

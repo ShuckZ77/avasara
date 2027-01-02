@@ -321,6 +321,34 @@ describe('SupabaseStore (host side)', () => {
     expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1)
   })
 
+  it('a link name is checked one at a time by the database; before 0015 the old list is asked', async () => {
+    let after = true, taken: boolean | { id: string } = true
+    const { store, calls } = storeWith((c) => {
+      if (c.path === 'rpc/handle_taken') return after ? { body: taken } : pgError(404, 'PGRST202')
+      if (c.path === 'public_profiles') return { body: taken ? [taken] : [] }
+    }, { signedIn: true })
+    expect(await store.isHandleAvailable('Cara')).toBe(false)
+    expect(calls).toHaveLength(1)
+    expect(calls[0].body).toEqual({ p_handle: 'cara' })
+    taken = false
+    expect(await store.isHandleAvailable('cara')).toBe(true)
+    after = false
+    expect(await store.isHandleAvailable('cara')).toBe(true)
+    taken = { id: 'someone' }
+    expect(await store.isHandleAvailable('cara')).toBe(false)
+    taken = { id: UID }
+    expect(await store.isHandleAvailable('cara')).toBe(true)
+  })
+
+  it('which SQL has been run: asked once per visit, 14 when the function is missing, and trouble is not remembered', async () => {
+    const replies: Reply[] = [{ status: 500, body: { code: 'XX000', message: 'x' } }, { body: 15 }]
+    const { store, calls } = storeWith((c) => (c.path === 'rpc/schema_version' ? replies.shift() : undefined), { signedIn: true })
+    expect(await code(store.schema())).toBe('AVA-9001')
+    expect([await store.schema(), await store.schema()]).toEqual([15, 15])
+    expect(calls).toHaveLength(2)
+    for (const missing of ['PGRST202', '42883']) expect(await storeWith(() => pgError(404, missing), { signedIn: true }).store.schema()).toBe(14)
+  })
+
   it('deleting a meeting type that has bookings pauses it instead', async () => {
     const { store, calls } = storeWith((c) => {
       if (c.path === 'profiles') return { body: [accountRow({ event_types: [eventRow(), eventRow({ id: 'e2', slug: 'deep' })] })] }
@@ -331,15 +359,15 @@ describe('SupabaseStore (host side)', () => {
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ active: false })
   })
 
-  it("a booking on the host's own link carries that link, for reminders", async () => {
+  it("a booking on the host's own link carries that link, and one in person its address, for reminders", async () => {
     const row = (id: string, meeting: string) => ({ id, event_type_id: 'e1', guest_name: 'R', guest_email: 'r@x.io', guest_phone: null, notes: null, start_utc: '2027-01-04T05:00:00Z',
       end_utc: '2027-01-04T05:30:00Z', status: 'confirmed', created_at: '2026-12-14T00:00:00Z', event_types: { title: 'T', duration_min: 30, meeting } })
     let broken = false
     const { store } = storeWith((c) => {
       if (c.path === 'bookings') return { body: [row('b1', 'Online link'), row('b2', 'In person')] }
-      if (c.path === 'meeting_details') return broken ? { status: 500, body: {} } : { body: [{ event_type_id: 'e1', join_link: 'https://zoom.us/j/1', invite_note: null }] }
+      if (c.path === 'meeting_details') return broken ? { status: 500, body: {} } : { body: [{ event_type_id: 'e1', join_link: 'https://zoom.us/j/1', invite_note: null, address: '12 MG Road' }] }
     }, { signedIn: true })
-    expect((await store.listMyBookings()).map((b) => b.joinUrl)).toEqual(['https://zoom.us/j/1', undefined])
+    expect((await store.listMyBookings()).map((b) => [b.joinUrl, b.address])).toEqual([['https://zoom.us/j/1', undefined], [undefined, '12 MG Road']])
     broken = true // trouble there must not hide the bookings
     expect(await store.listMyBookings()).toHaveLength(2)
   })
@@ -400,6 +428,42 @@ describe('SupabaseStore: own meeting link and invite words', () => {
     fail = true
     expect(await code(store.saveEventType(input))).toBe('AVA-2005')
     expect(calls.at(-1)).toMatchObject({ path: 'event_types', method: 'DELETE' })
+  })
+  it('address of an in-person meeting: kept with the private details, and named only once 0015 has been run', async () => {
+    const at = { ...input, meeting: 'In person', joinLink: undefined, address: ' 12 MG Road ' }
+    let version: Reply = { body: 15 }
+    const make = (rows: object[] = []) => storeWith((c) => {
+      if (c.path === 'profiles') return { body: [accountRow({ event_types: [eventRow({ meeting: 'In person' })] })] }
+      if (c.path === 'rpc/schema_version') return version
+      if (c.path === 'meeting_details' && c.method === 'GET') return { body: rows }
+      return { status: 201, body: null }
+    }, { signedIn: true })
+    const details = (calls: Call[]) => calls.filter((c) => c.path === 'meeting_details').map((c) => c.body)
+
+    const a = make()
+    await a.store.saveEventType(at)
+    expect(details(a.calls)).toEqual([expect.objectContaining({ join_link: null, invite_note: null, address: '12 MG Road' })])
+    expect(JSON.stringify(a.calls.find((c) => c.path === 'event_types')!.body)).not.toMatch(/MG Road|address/)
+
+    const row = { event_type_id: 'e1', join_link: null, invite_note: null, address: '12 MG Road' }
+    const b = make([row])
+    const mine = (await b.store.currentHost())!.eventTypes[0]
+    expect(mine.address).toBe('12 MG Road')
+    await b.store.saveEventType({ ...mine, active: true, title: 'New name' }) // unchanged: that table is left alone
+    expect(details(b.calls)).toEqual([])
+    await b.store.saveEventType({ ...mine, inviteNote: 'Hi' })
+    await b.store.saveEventType({ ...mine, inviteNote: 'Hi', meeting: 'Google Meet' }) // no longer in person: the address goes
+    expect(details(b.calls)).toMatchObject([{ invite_note: 'Hi', address: '12 MG Road' }, { invite_note: 'Hi', address: null }])
+
+    version = pgError(404, 'PGRST202')
+    const c = make()
+    await c.store.saveEventType({ ...at, inviteNote: 'Hi' })
+    expect(details(c.calls)).toEqual([expect.not.objectContaining({ address: expect.anything() })])
+    const d = make()
+    await d.store.saveEventType({ ...input, meeting: 'Google Meet', inviteNote: 'Hi' }) // no address anywhere: not even asked
+    expect(d.calls.some((x) => x.path === 'rpc/schema_version')).toBe(false)
+    expect(Object.keys(details(d.calls)[0] as object)).not.toContain('address')
+    expect(await code(d.store.saveEventType({ ...at, address: 'x'.repeat(201) }))).toBe('AVA-2005')
   })
   it('refuses an unsafe link before any request', async () => {
     const { store } = storeWith(() => ({ body: [accountRow()] }), { signedIn: true })

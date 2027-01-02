@@ -2,15 +2,17 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { HostAccount } from '@core/model.ts'
 import { ArrowLeft, ArrowRight, Check, Globe, Loader2 } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { AvasaraError, handleProblem, MEETING_PLACES, ONLINE_LINK } from '@core/model.ts'
+import { AvasaraError, handleProblem, IN_PERSON, MEETING_PLACES, ONLINE_LINK } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { HoursEditor } from '@/components/host/HoursEditor'
+import { MeetingPlace } from '@/components/host/MeetingPlace'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { getStore } from '@/data/store'
 import { LoadError } from '@/components/layout/LoadError'
 import { useHost } from '@/hooks/useHost'
+import { useSchema } from '@/hooks/useSchema'
 import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -51,6 +53,10 @@ function SetupForm({ host }: { host: HostAccount }) {
   const [title, setTitle] = useState('Intro call')
   const [duration, setDuration] = useState(30)
   const [meeting, setMeeting] = useState(MEETINGS[0])
+  const addresses = (useSchema() ?? 0) >= 15
+  const [address, setAddress] = useState('')
+  const [missing, setMissing] = useState(false)
+  const addressField = useRef<HTMLTextAreaElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -84,12 +90,17 @@ function SetupForm({ host }: { host: HostAccount }) {
   ][step]
 
   async function finish() {
+    const where = addresses && meeting === IN_PERSON ? address.trim() : null
+    if (where === '') { setMissing(true); addressField.current?.focus(); return }
     setSaving(true)
     setError(null)
     try {
-      await getStore().completeSetup({ name, handle, timeZone: tz, weekly, firstEvent: { title, durationMin: duration, meeting } })
+      const { eventTypes } = await getStore().completeSetup({ name, handle, timeZone: tz, weekly, firstEvent: { title, durationMin: duration, meeting } })
       track('setup_completed', { days_per_week: weekly.length, duration_min: duration })
-      navigate('/app', { replace: true, state: { welcome: true } })
+      // The address is a second save: if it fails, the link still works, and My Home says what is missing.
+      const first = eventTypes.filter((e) => e.title === title.trim()).at(-1)
+      const noAddress = !!where && !await getStore().saveEventType({ ...first!, address: where }).catch(() => null)
+      navigate('/app', { replace: true, state: { welcome: true, noAddress } })
     } catch (e) {
       setSaving(false)
       setError(e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.')
@@ -199,17 +210,8 @@ function SetupForm({ host }: { host: HostAccount }) {
                     ))}
                   </div>
                 </fieldset>
-                <fieldset>
-                  <legend className="mb-2 text-[14px] font-medium">Where</legend>
-                  <div className="flex flex-wrap gap-2">
-                    {MEETINGS.map((m) => (
-                      <button key={m} type="button" aria-pressed={m === meeting} onClick={() => setMeeting(m)}
-                        className={cn('rounded-full border px-4 py-1.5 pointer-coarse:py-2.5 text-[14px] transition-colors', m === meeting ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')}>
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
+                <MeetingPlace places={MEETINGS} meeting={meeting} onMeeting={setMeeting}
+                  address={addresses ? { value: address, onChange: setAddress, missing: missing && !address.trim(), field: addressField } : undefined} />
               </div>
             </>
           )}

@@ -39,6 +39,26 @@ afterEach(() => {
 })
 
 describe('BookingPage', () => {
+  it('in person: promises the address before booking, and shows it after', async () => {
+    const store = new LocalStore({ now: () => NOW })
+    setStore(store)
+    await store.signIn()
+    const { eventTypes: [visit] } = await store.completeSetup({ name: 'Anita Rao', handle: 'anita', timeZone: 'Asia/Kolkata', weekly: [{ weekday: 1, start: '12:00', end: '15:00' }], firstEvent: { title: 'Visit', durationMin: 30, meeting: 'In person' } })
+    await store.saveEventType({ ...visit, address: '12 MG Road, Pune' })
+    renderAt('/u/anita')
+    fireEvent.click((await screen.findAllByRole('button', { name: /^12:00/ }))[0])
+    expect(screen.getAllByText('You get the address after you book.').length).toBeGreaterThan(0)
+    expect(document.body.textContent).not.toContain('MG Road')
+    fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rahul Verma' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rahul@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+    expect(await screen.findByText('12 MG Road, Pune')).toBeInTheDocument()
+    expect(screen.queryByText('You get the address after you book.')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Open in Maps' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Add to Google Calendar/ })).toHaveAttribute('href', expect.stringContaining('location=12+MG+Road'))
+  })
+
   it('unknown link explains itself', async () => {
     renderAt('/u/nobody')
     expect(await screen.findByRole('heading', { name: 'No booking page here yet' })).toBeInTheDocument()

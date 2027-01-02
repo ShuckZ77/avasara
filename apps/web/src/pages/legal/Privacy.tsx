@@ -21,7 +21,7 @@ export function Privacy() {
 
       <h2>What we collect and why</h2>
       <ul>
-        <li><b>Host account</b>: name, email address and profile photo from your sign-in, your link name, headline, place, time zone, working hours, meeting types, and any meeting link or invite message you add. Used to run your booking page.</li>
+        <li><b>Host account</b>: name, email address and profile photo from your sign-in, your link name, headline, place, time zone, working hours, meeting types, and any meeting link, address or invite message you add. Used to run your booking page.</li>
         <li><b>Calendar access (only if you connect Google Calendar)</b>: we check when you are busy so guests only see free times, and we add the meetings guests book (with a video link). We don’t read the titles or details of your other events.</li>
         <li><b>Guest details</b>: name, email, and optionally phone number and notes you choose to share. Used to create the booking, send the invite and let the host contact you about the meeting.</li>
         <li><b>Meetings you attend</b>: if you sign in, you can see, move and cancel bookings made with the email address Google confirmed for your account.</li>

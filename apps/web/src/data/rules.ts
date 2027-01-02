@@ -1,6 +1,6 @@
 // Input rules shared by every DataStore adapter, so local and cloud modes accept exactly the same things.
 // The database repeats the hard limits as CHECK constraints (0001_init.sql); these give friendly errors first.
-import { handleProblem, ONLINE_LINK } from '@core/model.ts'
+import { ADDRESS_MAX, handleProblem, ONLINE_LINK } from '@core/model.ts'
 import { goodJoinLink, INVITE_NOTE_MAX } from '@core/invite.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import type { EventTypeInput, ProfileInput, SetupInput } from './store'
@@ -31,6 +31,7 @@ export const badEventType = (input: EventTypeInput) => {
     || (input.bufferBeforeMin ?? 0) < 0 || (input.bufferAfterMin ?? 0) < 0 || (input.minNoticeMin ?? 0) < 0
     || (input.windowDays ?? 60) < 1 || (input.windowDays ?? 60) > 365 || (input.dailyCap !== undefined && input.dailyCap < 1)
     || (input.meeting === ONLINE_LINK ? !goodJoinLink(input.joinLink ?? '') : false) || (input.inviteNote ?? '').length > INVITE_NOTE_MAX
+    || (input.address ?? '').length > ADDRESS_MAX
 }
 
 export const badDaysOff = (days: string[]) => days.length > 366 || days.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d))

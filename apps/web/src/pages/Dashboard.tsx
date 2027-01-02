@@ -32,13 +32,14 @@ export function Dashboard() {
   const { host } = useHostArea()
   const location = useLocation()
   const bookings = useMyBookings()
-  const welcome = (location.state as { welcome?: boolean } | null)?.welcome
+  const { welcome, noAddress } = (location.state ?? {}) as { welcome?: boolean; noAddress?: boolean }
   // Order of arrival: with welcome the bookings move to the end, so everything else moves up one.
   const at = (n: number) => ({ '--d': welcome && n > 1 ? n - 1 : n }) as CSSProperties
 
   return (
     <div className="grid gap-6">
       <Greeting welcome={!!welcome} items={bookings.items} style={at(0)} />
+      {noAddress && <p role="alert" className="rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5 text-[14px] text-warning">We couldn't save your address. Add it in <Link to="/app/meetings">Meetings</Link>.</p>}
       {!welcome && <UpcomingPreview {...bookings} className="stagger" style={at(1)} />}
       <div className="stagger" style={at(2)}><LinkCard host={host} /></div>
 

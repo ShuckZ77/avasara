@@ -7,6 +7,7 @@ import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
 import { getStore } from '@/data/store'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useHostArea } from '@/hooks/useHostArea'
+import { useSchema } from '@/hooks/useSchema'
 import { zoneLongName } from '@/lib/format'
 import { linkFor } from '@/lib/links'
 import { cn } from '@/lib/utils'
@@ -29,6 +30,7 @@ export function Profile() {
   const [tries, setTries] = useState(0)
   const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
   const [ask, question] = useConfirm()
+  const oldName = (useSchema() ?? 0) >= 15 ? 'Nobody else can take the old name for 12 months.' : 'Someone else could take the old name.'
 
   const handleChanged = handle !== p.handle
   const problem = handleProblem(handle)
@@ -50,7 +52,7 @@ export function Profile() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    if (handleChanged && !await ask({ title: 'Change your link?', body: `Your new link ends in /u/${handle}. The old one, /u/${p.handle}, stops working at once.`, yes: 'Change link', no: 'Keep old link' })) return
+    if (handleChanged && !await ask({ title: 'Change your link?', body: `Your new link ends in /u/${handle}. The old one, /u/${p.handle}, stops working at once. ${oldName}`, yes: 'Change link', no: 'Keep old link' })) return
     setStatus({ kind: 'saving' })
     try {
       setHost(await getStore().saveProfile({ name, headline, place, timeZone: tz, handle }))
@@ -101,7 +103,7 @@ export function Profile() {
           {handleChanged && handleState === 'free' && (
             <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-tint px-3 py-2 text-[13.5px] text-warning">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              Your old link …/u/{p.handle} will stop working. Update it wherever you shared it.
+              Your old link …/u/{p.handle} will stop working. Update it wherever you shared it. {oldName}
             </p>
           )}
         </div>

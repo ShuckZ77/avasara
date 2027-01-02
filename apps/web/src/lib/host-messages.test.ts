@@ -23,6 +23,7 @@ describe('messages a host sends', () => {
     for (const meeting of ['Google Meet', 'Online link']) expect(reminderText(b({ meeting }), 'A', 'Asia/Kolkata')).toContain('Join here: [paste your meeting link]')
     expect(reminderText(b({ meeting: 'WhatsApp call' }), 'A', 'Asia/Kolkata')).toContain("I'll call you on WhatsApp.")
     expect(reminderText(b({ meeting: 'In person' }), 'A', 'Asia/Kolkata')).not.toContain('Join')
+    expect(reminderText(b({ meeting: 'In person', address: '12 MG Road, Pune' }), 'A', 'Asia/Kolkata')).toContain('\n\nWhere: 12 MG Road, Pune\n\n')
   })
   it('links keep special characters safe', () => {
     expect(whatsAppTo('+91 98765-43210', 'a & b #1')).toBe('https://wa.me/919876543210?text=a%20%26%20b%20%231')

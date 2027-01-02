@@ -16,7 +16,7 @@ export const SCHEMA: TableInfo[] = [
     ],
   },
   {
-    name: 'event_types', purpose: 'Bookable meetings.', access: 'Active ones public; owner sees all.',
+    name: 'event_types', purpose: 'Bookable meetings.', access: 'Owner only; guests get the active ones from our server.',
     columns: [
       { name: 'id', type: 'uuid' }, { name: 'host_id', type: 'uuid', note: '→ profiles.id' },
       { name: 'slug', type: 'text', note: 'unique per host' }, { name: 'title', type: 'text' }, { name: 'description', type: 'text' },

@@ -28,6 +28,18 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); setStore(null) })
 
 describe("the guest's private page", () => {
+  it('in person: shows where to go, until it is cancelled', async () => {
+    const b = await booked()
+    const real = store.getGuestBooking.bind(store)
+    store.getGuestBooking = async (id, token) => ({ ...await real(id, token), meeting: 'In person', address: '12 MG Road, Pune' })
+    b.open()
+    expect(await screen.findByText('12 MG Road, Pune')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel booking' }))
+    expect(await screen.findByRole('heading', { name: 'Booking cancelled' })).toBeInTheDocument()
+    expect(screen.queryByText('12 MG Road, Pune')).toBeNull()
+  })
+
   it('offers to move or cancel before the meeting, and no longer once it has started', async () => {
     const b = await booked()
     const first = b.open()
