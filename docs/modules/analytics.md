@@ -36,7 +36,7 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 | `page_failed` | A page crashed, could not load, or a booking's answer was lost | `path`: route pattern · `code`: an AVA code or `crash`. Never the message: it can hold a link or a name |
 | `link_shared` | Host copies, shares or opens their link | `via`: `copy` · `whatsapp` · `open` |
 | `guest_rescheduled` | Guest moves their booking via the manage link | `days_moved` (whole days, signed) |
-| `guest_cancelled` | Guest cancels via the manage link | (none) |
+| `guest_cancelled` | Guest cancels via the manage link, or says "I can't come" on "Still coming?" | (none) |
 
 Every event also carries: `ts` (ISO time), `session` (random id), `width` (`phone` < 640 ≤ `tablet` < 1024 ≤ `desktop`).
 

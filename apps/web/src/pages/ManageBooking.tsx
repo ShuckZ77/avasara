@@ -6,6 +6,7 @@ import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/hooks/useConfirm'
 import { Tip } from '@/components/ui/tip'
+import { GuestShell as Shell } from '@/components/booking/GuestShell'
 import { AddToCalendar } from '@/components/booking/AddToCalendar'
 import { MeetingAbout } from '@/components/booking/MeetingAbout'
 import { Address, PlaceIcon } from '@/components/booking/Place'
@@ -14,21 +15,15 @@ import { SlotPicker } from '@/components/booking/SlotPicker'
 import { NoTimes } from '@/components/booking/NoTimes'
 import { YourAnswers } from '@/components/booking/YourAnswers'
 import { StillLoading } from '@/components/booking/StillLoading'
-import { LogoMark } from '@/components/brand/Logo'
 import type { GuestBooking } from '@/data/store'
 import { track } from '@/lib/analytics'
 import { leftLine, moveLine, shortWhen } from '@/lib/change-limit'
-import { detectTimeZone, noonOf, timeFormatter, weeksToShow, zoneLongName } from '@/lib/format'
+import { guestZone, noonOf, timeFormatter, weeksToShow, zoneLongName } from '@/lib/format'
 import { LoadError } from '@/components/layout/LoadError'
-import { messageOf } from '@/data/errors'
+import { messageOf, noAnswer } from '@/data/errors'
 import { guestPaths, useGuestStore } from '@/data/guest-store'
 
 const WEEK = 7
-/** No answer, or a broken one: nothing is known about the booking itself. */
-const noAnswer = (e: unknown) => !(e instanceof AvasaraError) || e.code === 'AVA-9003' || e.code === 'AVA-9001'
-const guestZone = () => {
-  try { return localStorage.getItem('avasara-guest-tz') || detectTimeZone() } catch { return detectTimeZone() }
-}
 
 /** Guest's private page from the confirmation link: see, reschedule or cancel. No account needed. */
 export function ManageBooking() {
@@ -327,23 +322,6 @@ export function Reschedule({ booking, tz, id, token, onDone, onLate }: { booking
           {limitLine && <p className="mt-2 text-[13.5px] text-muted-foreground">{limitLine}</p>}
         </>
       )}
-    </div>
-  )
-}
-
-function Shell({ children }: { children: React.ReactNode }) {
-  const { signedIn } = useGuestStore()
-  return (
-    <div className="flex min-h-svh flex-col">
-      <main className="mx-auto w-full max-w-lg flex-1 px-[clamp(16px,4vw,32px)] py-10">
-        {signedIn && <Link to="/attending" className="tap mb-4 inline-flex items-center gap-1 text-[13.5px]"><ArrowLeft className="size-4" aria-hidden="true" />I’m attending</Link>}
-        {children}
-      </main>
-      <p className="pb-8 text-center text-[13px]">
-        <Link to="/" className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
-          <LogoMark className="size-5 rounded-md text-[12px]" /> Booked with Avasara
-        </Link>
-      </p>
     </div>
   )
 }

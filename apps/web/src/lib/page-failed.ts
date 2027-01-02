@@ -5,7 +5,7 @@ import { PUBLIC_PAGES } from './seo'
 
 const KNOWN = ['/login', '/app', '/setup', '/attending', '/stats', '/db', '/demo', ...Object.keys(PUBLIC_PAGES)]
 /** Route pattern only: never the handle, the guest's secret token or anything a person typed. */
-export const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/embed/') ? '/embed/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/attending/') ? '/attending/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/bookings/') ? '/app/bookings/:id/move' : p.startsWith('/app/') ? p : '404')
+export const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/embed/') ? '/embed/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/c/') ? '/c/:id' : p.startsWith('/attending/') ? '/attending/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/bookings/') ? '/app/bookings/:id/move' : p.startsWith('/app/') ? p : '404')
 
 export type FailCode = 'crash' | 'chunk' | 'AVA-9001' | 'AVA-9003'
 

@@ -18,3 +18,6 @@ export const forgetLinkState = () => window.history.replaceState({ ...window.his
 /** In-app path of a guest's manage page. Path mode: /b/<id>#<token>; hash mode: /b/<id>/<token> (all after the #). */
 export const managePath = (base: string, id: string, token: string) =>
   PATH_ROUTES ? `${base}/b/${id}#${token}` : `${base}/b/${id}/${token}`
+
+/** The guest's "Still coming?" page, in the same two styles. */
+export const comingPath = (id: string, token: string) => (PATH_ROUTES ? `/c/${id}#${token}` : `/c/${id}/${token}`)

@@ -21,11 +21,11 @@ function openedWords(at: number, timeZone: string) {
 }
 
 /** Opens the reminder in WhatsApp, or in the host's email app. After that it says when it was opened, never "sent": we can't know. */
-export function RemindButton({ b, timeZone, hostName }: { b: HostBooking; timeZone: string; hostName: string }) {
+export function RemindButton({ b, timeZone, hostName, coming }: { b: HostBooking; timeZone: string; hostName: string; /** Their "Still coming?" link. */ coming?: string }) {
   const [opened, setOpened] = useState(() => openedAt(b))
   const wa = waNumber(b.guestPhone, timeZone)
   if (!wa && !b.guestEmail) return null
-  const text = reminderText(b, hostName, timeZone)
+  const text = reminderText(b, hostName, timeZone, coming)
   return (
     <span className="inline-flex flex-wrap items-center justify-end">
       <span role="status" className={cn('tabular text-[13px] text-muted-foreground', opened && 'mr-1')}>{opened && openedWords(opened, timeZone)}</span>
@@ -36,11 +36,11 @@ export function RemindButton({ b, timeZone, hostName }: { b: HostBooking; timeZo
 }
 
 /** Remind, Call, WhatsApp and Email, as far as the guest left the details for them. */
-export function BookingContact({ b, timeZone, remindAs }: { b: HostBooking; timeZone: string; remindAs?: string }) {
+export function BookingContact({ b, timeZone, remindAs, coming }: { b: HostBooking; timeZone: string; remindAs?: string; coming?: string }) {
   const wa = waNumber(b.guestPhone, timeZone)
   return (
     <div className="mt-2.5 flex flex-wrap gap-1.5">
-      {remindAs && b.status !== 'cancelled' && <RemindButton b={b} timeZone={timeZone} hostName={remindAs} />}
+      {remindAs && b.status !== 'cancelled' && <RemindButton b={b} timeZone={timeZone} hostName={remindAs} coming={coming} />}
       {b.meeting === PHONE_CALL && b.guestPhone && (
         // tel: link; the "+" and country code stay in the number: https://www.rfc-editor.org/rfc/rfc3966
         <Button variant="outline" asChild className={action}><a href={`tel:${b.guestPhone.replace(/[^\d+]/g, '')}`} aria-label={`Call ${b.guestName}, ${b.guestPhone}`}><Phone aria-hidden="true" />Call</a></Button>

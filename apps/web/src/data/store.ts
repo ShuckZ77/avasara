@@ -85,6 +85,8 @@ export interface DataStore {
   removedInGoogle?(): Promise<string[]>
   /** Did the guest come? null takes the mark away. AVA-2007 unless it is the host's own confirmed booking and has started. */
   markAttended(id: string, came: boolean | null): Promise<void>
+  /** "Still coming?" links for reminders, by booking id. Left out: no link for that one. */
+  comingLinks?(ids: string[]): Promise<Record<string, string>>
   /** One of the host's own bookings, shaped like the guest's view (meeting name, link name), for moving it. */
   myBooking(id: string): Promise<GuestBooking>
   /** The host moves their own booking to another free time (same checks as the guest's move; Google tells the guest). */
@@ -120,7 +122,15 @@ export interface DataStore {
   guestCancel(id: string, token: string, cantCome?: true): Promise<void>
   /** Moves the booking to a new free start (re-checked like a new booking). */
   guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking>
+
+  // ---- "Still coming?" (the link in a reminder; its token opens nothing else) ----
+  /** 'get' changes nothing. `start`: the time the guest answers for; if it has moved since, nothing is saved. */
+  coming(what: 'get' | 'yes' | 'no', id: string, token: string, start?: Date): Promise<ComingBooking>
 }
+
+/** What the "Still coming?" page shows. `started`: said by the server. */
+export type ComingBooking = Pick<GuestBooking, 'hostName' | 'hostHandle' | 'hostTimeZone' | 'eventTitle' | 'eventSlug' | 'durationMin' | 'meeting' | 'start' | 'end'>
+  & { status: 'confirmed' | 'cancelled'; saidYes: boolean; started: boolean }
 
 /** `key`: for the browser, null while alerts are not set up. `on`: this device. `others`: how many other devices. */
 export interface PushStatus { key: string | null; on: boolean; others: number }
@@ -180,11 +190,13 @@ export interface HostBooking {
   source?: string
   /** Private: only the host sees it. */
   hostNote?: string
-  /** These three are missing until the database has them (0016). `attended`: null = not marked. */
+  /** These four are missing until the database has them (0016). `attended`: null = not marked. */
   answers?: Answer[]
   attended?: boolean | null
   /** The guest said "I can't come" after the time limit. */
   lateCancel?: boolean
+  /** The guest said they are coming, to this time. */
+  saidYes?: boolean
 }
 
 export interface MyData { host: HostAccount; bookings: HostBooking[] }

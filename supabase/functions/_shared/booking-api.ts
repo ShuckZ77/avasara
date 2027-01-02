@@ -79,7 +79,8 @@ export interface Db {
   meetingDetails?(eventTypeId: string): Promise<MeetingDetails | null>
   /** Throws { code: '23P01' } when the time overlaps (the database's double-booking guard). */
   insertBooking(row: Omit<BookingRecord, 'created_at' | 'google_event_id' | 'meet_url'>): Promise<void>
-  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url' | 'google_calendar_id' | 'change_notice_min' | 'late_cancel' | 'attended'>>): Promise<void>
+  /** `still`: only while the booking has this status and start; false when it was cancelled or moved meanwhile. */
+  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url' | 'google_calendar_id' | 'change_notice_min' | 'late_cancel' | 'attended' | 'coming_start'>>, still?: Pick<BookingRecord, 'status' | 'start_utc'>): Promise<boolean | void>
 }
 
 /** `address`: missing until migration 0015 is run. */
@@ -128,7 +129,7 @@ const MESSAGES: Record<string, string> = {
   'AVA-3011': "It's too late to change this booking here. Contact the host.",
   'AVA-3012': 'The questions changed. Check your answers and confirm again.',
 }
-const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code] ?? 'Something went wrong. Try again.') }
+export const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code] ?? 'Something went wrong. Try again.') }
 
 // ---------------- input checks (same limits as the SQL CHECK constraints) ----------------
 type Body = Record<string, unknown>
@@ -163,7 +164,7 @@ async function sha256(text: string) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))))
 }
 /** Compares two hex strings in constant time (no early exit that leaks how many characters matched). */
-function sameHex(a: string, b: string) {
+export function sameHex(a: string, b: string) {
   if (a.length !== b.length) return false
   let diff = 0
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
@@ -346,8 +347,8 @@ export async function manage(input: unknown, db: Db, clock: Clock, calendars: Ca
  *  API key). One path for both, so the rules, Google and the sheet always behave the same.
  *  `guest`: set when the GUEST asks. They can't change a meeting that has started, or after the host's time limit
  *  (core/changes.ts); a host may need to put one right. `cantCome`: after the limit they may still say they can't come,
- *  which cancels and is marked as late. */
-export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', booking: BookingRecord, newStart: () => Date, db: Db, clock: Clock, calendars: Calendars, log: Log, sheets: Sheets, guard: Guard, guest?: { token?: string; cantCome?: true }): Promise<GuestView> {
+ *  which cancels and is marked as late. `onlyThen`: cancel only the time they were looking at, not one the host moved it to. */
+export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', booking: BookingRecord, newStart: () => Date, db: Db, clock: Clock, calendars: Calendars, log: Log, sheets: Sheets, guard: Guard, guest?: { token?: string; cantCome?: true; onlyThen?: true }): Promise<GuestView> {
   const id = booking.id
   const now = clock.now()
   const host = (await db.hostById(booking.host_id, sinceFor(now))) ?? fail('AVA-3006')
@@ -365,7 +366,11 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
   if (action === 'cancel' && row.status !== 'cancelled') {
     // `late` needs a stored rule, so the column is there.
     const change = { status: 'cancelled' as const, ...(late ? { late_cancel: true } : {}) }
-    await db.updateBooking(id, change)
+    // Connecting to Google took a moment: a second tap, or the host, may have been faster. Only one of them tells people.
+    if (await db.updateBooking(id, change, row) === false) {
+      const fresh = (await db.bookingById(id)) ?? fail('AVA-3006')
+      return changeBooking(fresh.status === 'confirmed' && !guest?.onlyThen ? 'cancel' : 'get', fresh, newStart, db, clock, calendars, log, sheets, guard, guest)
+    }
     row = { ...row, ...change }
     invited = !!(await tell('cancel')) && invited
   } else if (action === 'reschedule') {
@@ -384,9 +389,9 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     await guard.move(id) // cancelling is never limited
     const change = {
       start_utc: start.toISOString(), end_utc: check.end.toISOString(),
-      // Once migration 0016 has been run: nobody has come to the new time yet, and when the host picked it, the guest may
+      // Once migration 0016 has been run: nobody has come, or said they will, to the new time yet, and when the host picked it, the guest may
       // answer until it starts.
-      ...('coming_start' in row ? { attended: null, ...(guest ? {} : { change_notice_min: null }) } : {}),
+      ...('coming_start' in row ? { attended: null, coming_start: null, ...(guest ? {} : { change_notice_min: null }) } : {}),
     }
     try {
       await db.updateBooking(id, change)

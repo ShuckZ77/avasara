@@ -8,15 +8,16 @@ import { tagged } from './source'
 import { timeFormatter, zoneLongName } from './format'
 
 /** A reminder for one booking. The time is the host's, and says so: we don't know the guest's time zone.
- *  With no link on record (Google Calendar wasn't connected), the host fills one in before sending. */
-export function reminderText(b: HostBooking, hostName: string, timeZone: string): string {
+ *  With no link on record (Google Calendar wasn't connected), the host fills one in before sending.
+ *  `coming`: the guest's "Still coming?" link, when there is one. */
+export function reminderText(b: HostBooking, hostName: string, timeZone: string, coming?: string): string {
   const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(b.start)
   const where = b.meeting === WHATSAPP_CALL ? "I'll call you on WhatsApp."
     : b.meeting === PHONE_CALL ? "I'll call you on this number."
     : b.address ? `Where: ${b.address}`
     : b.joinUrl ?? b.meetUrl ? `Join here: ${b.joinUrl ?? b.meetUrl}`
     : b.meeting === GOOGLE_MEET || usesOwnLink(b.meeting) ? 'Join here: [paste your meeting link]' : ''
-  return [`Hi ${first(b.guestName)}, a reminder about our ${b.eventTitle} on ${day} at ${timeFormatter(timeZone).format(b.start)} (${zoneLongName(timeZone, b.start)}).`, where, `See you then!\n${first(hostName)}`].filter(Boolean).join('\n\n')
+  return [`Hi ${first(b.guestName)}, a reminder about our ${b.eventTitle} on ${day} at ${timeFormatter(timeZone).format(b.start)} (${zoneLongName(timeZone, b.start)}).`, where, coming && `Still coming? Please tap here: ${coming}`, `See you then!\n${first(hostName)}`].filter(Boolean).join('\n\n')
 }
 
 const dayAt = (d: Date, timeZone: string) =>

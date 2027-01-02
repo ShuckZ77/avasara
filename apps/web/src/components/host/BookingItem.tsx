@@ -17,6 +17,8 @@ interface ItemProps {
   onCancel?: (b: HostBooking) => void
   /** The host's name, to offer a ready-written reminder (opens WhatsApp or the host's email app; the host presses Send). */
   remindAs?: string
+  /** The guest's "Still coming?" link, for that reminder. */
+  coming?: string
   lastTime?: { day: string; text: string }
   /** Made since the last visit here. */
   isNew?: boolean
@@ -33,7 +35,7 @@ interface ItemProps {
 }
 
 /** One booking for the host: time, guest, contact buttons, notes, move and cancel. */
-export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, isNew, found, removed, compact = false, onMark, over }: ItemProps) {
+export function BookingItem({ b, timeZone, onCancel, remindAs, coming, lastTime, isNew, found, removed, compact = false, onMark, over }: ItemProps) {
   const t = timeFormatter(timeZone)
   const cancelled = b.status === 'cancelled'
   const came = useCameOrNot(b, onMark)
@@ -51,6 +53,7 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, isNew, 
           <span className={cn('min-w-0 wrap-anywhere', cancelled && 'line-through')}>{b.guestName}</span>
           {came.pill}
           {isNew && <span className="rounded-full bg-action-tint px-2 py-0.5 text-[12px] font-semibold text-accent-ink">New</span>}
+          {b.saidYes && remindAs && !cancelled && <span className="rounded-full bg-success-tint px-2 py-0.5 text-[12px] font-semibold text-success">Said yes</span>}
           {cancelled && <span className="rounded-full bg-danger-tint px-2 py-0.5 text-[12px] text-danger">{b.lateCancel ? 'Cancelled late' : 'Cancelled'}</span>}
         </p>
         <p className="text-[13.5px] text-muted-foreground">{b.eventTitle}{compact && `, ${b.durationMin} min`} · {b.meeting}</p>
@@ -67,13 +70,13 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, isNew, 
               <span className="min-w-0 break-words">{b.guestEmail}</span>{b.guestPhone && <span>{b.guestPhone}</span>}
             </p>
             {came.row}
-            <BookingContact b={b} timeZone={timeZone} remindAs={remindAs} />
+            <BookingContact b={b} timeZone={timeZone} remindAs={remindAs} coming={coming} />
           </>
         )}
         {!compact && <FromGuest b={b} />}
         {!compact && <HostNote b={b} lastTime={lastTime} />}
       </div>
-      {compact && remindAs && <div className="order-2 -my-1.5 -mr-1.5 lg:order-3"><RemindButton b={b} timeZone={timeZone} hostName={remindAs} /></div>}
+      {compact && remindAs && <div className="order-2 -my-1.5 -mr-1.5 lg:order-3"><RemindButton b={b} timeZone={timeZone} hostName={remindAs} coming={coming} /></div>}
       {over ? <AfterMeeting b={b} /> : <BookingActions b={b} onCancel={onCancel} />}
     </li>
   )

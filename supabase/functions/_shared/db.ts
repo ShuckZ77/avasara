@@ -10,6 +10,7 @@ import type { AttendingDeps } from './attending-api.ts'
 import type { BookingQuery } from './public-api.ts'
 import type { CleanEvent } from './track-api.ts'
 import { IN_PERSON, usesOwnLink } from './core/model.ts'
+import type { ComingLinkDeps } from './coming-api.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps, RemovedDeps } from './host-api.ts'
 import { notifier, type PushDeps } from './push-api.ts'
@@ -76,9 +77,11 @@ export const db: Db = {
     const { error } = await sb.from('bookings').insert(row)
     if (error) throw error // { code: '23P01' } on overlap
   },
-  async updateBooking(id, patch) {
-    const { error } = await sb.from('bookings').update(patch).eq('id', id)
+  async updateBooking(id, patch, still) {
+    const q = sb.from('bookings').update(patch).eq('id', id)
+    const { data, error } = await (still ? q.eq('status', still.status).eq('start_utc', still.start_utc).select('id') : q)
     if (error) throw error
+    return !still || !!data?.length
   },
 }
 
@@ -407,7 +410,7 @@ export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps & Remo
       return error ? null : data.user?.id ?? null
     },
     bookingById: (id) => db.bookingById(id),
-    cancelBooking: (id) => db.updateBooking(id, { status: 'cancelled' }),
+    async cancelBooking(id) { await db.updateBooking(id, { status: 'cancelled' }) },
     async saveNote(hostId, bookingId, note) {
       const t = sb.from('booking_notes')
       const { error } = note ? await t.upsert({ booking_id: bookingId, host_id: hostId, body: note, updated_at: new Date().toISOString() }, { onConflict: 'booking_id' }) : await t.delete().eq('booking_id', bookingId)
@@ -417,6 +420,22 @@ export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps & Remo
     sheets: sheets(),
     log,
   }
+}
+
+/** "Still coming?" links (coming-api.ts). A new server key ends the links already sent. */
+export const comingToken = (bookingId: string) => keyedHash(`coming|${serverKey()}`, bookingId)
+export const comingLinkDeps: ComingLinkDeps = {
+  async userFromJwt(jwt) {
+    const { data, error } = await sb.auth.getUser(jwt)
+    return error ? null : data.user?.id ?? null
+  },
+  async bookingsOf(hostId, ids) {
+    const { data, error } = await sb.from('bookings').select('*').eq('host_id', hostId).in('id', ids)
+    if (error) throw error
+    return data ?? []
+  },
+  token: comingToken,
+  clock: { now: () => new Date(), site: SITE_URL },
 }
 
 /** Dependencies of "Delete my account" (account-api.ts). */

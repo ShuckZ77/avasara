@@ -30,6 +30,14 @@
 - `VAPID_KEY` (phone alerts, [alerts.md](alerts.md)) is made once with `node scripts/make-push-key.mjs` and lives only in Supabase secrets. The browser gets the public half from `push-status`. A new key turns alerts off on every device.
 - Ask for each scope only when its feature is switched on.
 
+## The "Still coming?" link
+
+- **Address:** `<site>/c/<booking id>#<token>`, in the host's reminder. The part after `#` never reaches a server when the page opens.
+- **Token:** the first 128 bits of an HMAC of `coming|` + our server key over the booking id (`comingToken` in `db.ts`). Worked out each time, stored nowhere, compared in constant time. It opens one booking on `/c` only: it is not the private link's token, and `manage get` refuses it.
+- **What it can do:** say yes, or cancel ("I can't come"). It can't move, and the page never shows the phone, email, notes, answers, address, join link or private link, because hosts paste it in chats.
+- **Opening changes nothing.** WhatsApp, Gmail and virus scanners open links by themselves. Only a press on a button sends an answer, by POST (`coming-yes`, `coming-no`). Never add an address that answers by itself, such as `?answer=yes`.
+- **If the Supabase server key is ever replaced**, links already sent stop working: the page says "This link isn't valid". The next reminder carries a new one.
+
 ## How to test
 
 - Unit: encrypt then decrypt returns the same value; a wrong key fails.

@@ -402,14 +402,15 @@ describe('SupabaseStore (host side)', () => {
   describe('after migration 0016', () => {
     const joined = { id: 'b1', event_type_id: 'e1', guest_name: 'Rahul', guest_email: 'r@x.io', guest_phone: null, notes: null, start_utc: '2027-01-04T05:00:00Z', end_utc: '2027-01-04T05:30:00Z', status: 'cancelled', created_at: '2026-12-14T00:00:00Z', event_types: null }
     const list = (version: Reply) => storeWith((c) => c.path === 'rpc/schema_version' ? version
-      : c.path === 'bookings' ? { body: [c.query.get('select')!.includes('late_cancel') ? { ...joined, answers: [{ q: 'Class?', a: '9' }], attended: null, late_cancel: true } : joined] } : undefined, { signedIn: true })
+      : c.path === 'bookings' ? { body: [c.query.get('select')!.includes('late_cancel') ? { ...joined, answers: [{ q: 'Class?', a: '9' }], attended: null, late_cancel: true, coming_start: '2027-01-04T05:00:00+00:00' } : joined] } : undefined, { signedIn: true })
 
     it('asks for answers, marks and late cancels only when the columns are there', async () => {
-      expect((await list({ body: 16 }).store.listMyBookings())[0]).toMatchObject({ answers: [{ q: 'Class?', a: '9' }], attended: null, lateCancel: true })
+      expect((await list({ body: 16 }).store.listMyBookings())[0]).toMatchObject({ answers: [{ q: 'Class?', a: '9' }], attended: null, lateCancel: true, saidYes: true })
       for (const version of [{ body: 15 }, pgError(404, 'PGRST202'), { status: 500, body: {} }]) {
         const [b] = await list(version).store.listMyBookings()
         expect(b.guestName).toBe('Rahul')
         expect(b).not.toHaveProperty('lateCancel')
+        expect(b).not.toHaveProperty('saidYes')
       }
       // The download never leaves something out without saying so.
       expect(await code(list({ status: 500, body: {} }).store.listMyBookings(true))).toBe('AVA-9001')
@@ -422,6 +423,19 @@ describe('SupabaseStore (host side)', () => {
       expect(calls[0].body).toEqual({ p_booking: 'b1', p_came: null })
       reply = pgError(500, 'P0002')
       expect(await code(store.markAttended('b1', true))).toBe('AVA-2007')
+    })
+
+    it('"Still coming?": links for the host; the guest\'s page asks as a guest and answers for the time it shows', async () => {
+      const id = '00000000-0000-4000-8000-000000000001', t = 'a'.repeat(32), start = '2027-01-04T05:00:00.000Z'
+      const { store, calls } = storeWith((c) => ({ body: c.path === 'host-actions' ? { links: { [id]: 'https://x.io/c/1#t' } } : { start, end: start, status: 'confirmed', saidYes: true, started: false } }), { signedIn: true })
+      expect(await store.comingLinks([id])).toEqual({ [id]: 'https://x.io/c/1#t' })
+      expect(calls[0]).toMatchObject({ path: 'host-actions', body: { action: 'coming-links', ids: [id] } })
+      expect(await store.coming('yes', id, t, new Date(start))).toMatchObject({ start: new Date(start), saidYes: true })
+      expect(calls[1]).toMatchObject({ path: 'manage', body: { action: 'coming-yes', id, token: t, start } })
+      await store.coming('get', id, t)
+      expect(calls[2].body).toEqual({ action: 'coming-get', id, token: t })
+      expect(await code(store.coming('get', id, 'x'))).toBe('AVA-3006') // answered here
+      expect(calls).toHaveLength(3)
     })
 
     it('"I can\'t come" and the answers reach the server; the time limit comes back as a date', async () => {
