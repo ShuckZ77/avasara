@@ -7,6 +7,7 @@ import { SiteHeader } from '@/components/layout/SiteHeader'
 import { getStore } from '@/data/store'
 import { useHost } from '@/hooks/useHost'
 import { track } from '@/lib/analytics'
+import { hostSource } from '@/lib/source'
 import { MESSAGES } from '@/data/errors'
 import { AvasaraError } from '@core/model.ts'
 import { hasSessionHint } from '@/lib/session-hint'
@@ -45,7 +46,7 @@ export function Login() {
       const before = await getStore().currentHost().catch(() => null)
       // Cloud mode leaves for Google here and comes back through finishAuthRedirect (main.tsx), which tracks it.
       const account = await getStore().signIn()
-      track('host_signed_in', { new_host: !before && !account.setupComplete })
+      track('host_signed_in', { new_host: !before && !account.setupComplete, src: hostSource() })
       navigate(after(account), { replace: true })
     } catch (e) {
       setError(e instanceof AvasaraError ? e.message : MESSAGES['AVA-1005'])
@@ -58,7 +59,7 @@ export function Login() {
     setError('')
     try {
       const account = await (getStore() as SupabaseStore).signInWithGoogleIdToken(credential, nonce)
-      track('host_signed_in', { new_host: !account.setupComplete })
+      track('host_signed_in', { new_host: !account.setupComplete, src: hostSource() })
       navigate(after(account), { replace: true })
     } catch (e) {
       setError(e instanceof AvasaraError ? e.message : MESSAGES['AVA-1005'])

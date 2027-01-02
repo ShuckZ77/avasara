@@ -5,6 +5,7 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { SAFETY_HEADERS } from './src/lib/site-headers.ts'
 import { staticText } from './static-text.ts'
 
 /**
@@ -73,11 +74,7 @@ function csp(): Plugin {
       writeFileSync(path.join(outDir, '_headers'), [
         '/*',
         `  Content-Security-Policy: ${policy}; frame-ancestors 'none'`,
-        '  X-Frame-Options: DENY',
-        '  X-Content-Type-Options: nosniff',
-        '  Referrer-Policy: strict-origin-when-cross-origin',
-        '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
-        '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
+        ...Object.entries(SAFETY_HEADERS).map(([k, v]) => `  ${k}: ${v}`),
         // The embed page is made for other websites (public/embed.js): drop the two headers that forbid framing. The
         // same policy still applies through the <meta> tag. Must come after the rule above.
         // https://developers.cloudflare.com/pages/configuration/headers/#detach-a-header
@@ -87,6 +84,7 @@ function csp(): Plugin {
         '  X-Robots-Tag: noindex', // in the same block: a second '/embed/*' rule would replace this one
         // Personal and signed-in pages stay out of search results.
         // https://developers.google.com/search/docs/crawling-indexing/block-indexing
+        // (/u/* is answered by functions/u/[[path]].ts, which sends its own; this line is for when that one is skipped.)
         ...['/u/*', '/b/*', '/demo/b/*', '/app', '/app/*', '/setup', '/attending', '/attending/*', '/login', '/stats'].flatMap((p) => [p, '  X-Robots-Tag: noindex']),
         '/sw.js', // a new version must reach every device: never kept
         '  Cache-Control: no-cache',

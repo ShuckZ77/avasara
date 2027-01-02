@@ -2,7 +2,7 @@
 // Docs: /developers and /openapi.json. Keys belong on servers, so no CORS headers are sent: a key pasted into a web
 // page doesn't work there, on purpose. Bookings go through the same code as the booking page (booking-api.ts).
 import { book, changeBooking, isPaused, type BookingRecord, type Calendars, type Clock, type Db, type Sheets } from './booking-api.ts'
-import { ONLINE_LINK, AvasaraError } from './core/model.ts'
+import { AvasaraError, usesOwnLink } from './core/model.ts'
 import type { EventTypeRow } from './core/rows.ts'
 import { freeStarts, schedulingContext } from './core/scheduling.ts'
 import type { Guard } from './guard.ts'
@@ -75,13 +75,13 @@ async function handle(req: Request, d: ApiDeps): Promise<{ status: number; body:
   const bySlug = (v: unknown) => host.eventTypes.find((e) => e.slug === v && e.active) ?? fail('AVA-2002', 'No active meeting has that name. GET /v1/meetings lists them ("meeting").')
 
   const view = async (rows: BookingRecord[]) => {
-    const own = rows.some((r) => host.eventTypes.find((e) => e.id === r.event_type_id)?.meeting === ONLINE_LINK)
+    const own = rows.some((r) => usesOwnLink(host.eventTypes.find((e) => e.id === r.event_type_id)?.meeting ?? ''))
     const links = own ? await d.joinLinks(owner.hostId).catch(() => new Map<string, string>()) : new Map<string, string>()
     return rows.map((r) => {
       const e = host.eventTypes.find((x) => x.id === r.event_type_id)
       return {
         id: r.id, status: r.status === 'failed' ? 'cancelled' : r.status, meeting: e?.slug ?? null, title: e?.title ?? null, start: new Date(r.start_utc).toISOString(), end: new Date(r.end_utc).toISOString(),
-        place: e?.meeting ?? null, join_link: r.meet_url ?? (e?.meeting === ONLINE_LINK ? links.get(e.id) ?? null : null),
+        place: e?.meeting ?? null, join_link: r.meet_url ?? (e && usesOwnLink(e.meeting) ? links.get(e.id) ?? null : null),
         guest: { name: r.guest_name, email: r.guest_email, phone: r.guest_phone, notes: r.notes }, source: r.source, created_at: new Date(r.created_at).toISOString(),
       }
     })

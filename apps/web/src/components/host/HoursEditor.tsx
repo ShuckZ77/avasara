@@ -1,5 +1,5 @@
 import type { WeeklyHours } from '@core/types.ts'
-import { PRESETS } from '@/lib/hours'
+import { clockLabel, PRESETS } from '@/lib/hours'
 import { cn } from '@/lib/utils'
 
 const DAYS = [
@@ -16,11 +16,6 @@ const TIMES = Array.from({ length: 36 }, (_, i) => {
   const m = 6 * 60 + i * 30
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 })
-const label = (t: string) => {
-  const [h, m] = t.split(':').map(Number)
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h, m)))
-}
-
 
 /** One time range per day (more ranges per day come with the full Availability page). */
 export function HoursEditor({ value, onChange }: { value: WeeklyHours[]; onChange: (v: WeeklyHours[]) => void }) {
@@ -59,11 +54,11 @@ export function HoursEditor({ value, onChange }: { value: WeeklyHours[]; onChang
               {on ? (
                 <div className="flex items-center gap-1.5 text-[14px]">
                   <select aria-label={`${d.long} start`} value={h.start} onChange={(e) => set(d.weekday, { ...h, start: e.target.value })} className="rounded-lg border border-input bg-surface px-1.5 py-1.5 pointer-coarse:py-2.5">
-                    {TIMES.map((t) => <option key={t} value={t}>{label(t)}</option>)}
+                    {TIMES.map((t) => <option key={t} value={t}>{clockLabel(t)}</option>)}
                   </select>
                   <span className="text-muted-foreground">to</span>
                   <select aria-label={`${d.long} end`} value={h.end} onChange={(e) => set(d.weekday, { ...h, end: e.target.value })} className="rounded-lg border border-input bg-surface px-1.5 py-1.5 pointer-coarse:py-2.5">
-                    {[...TIMES.slice(1), '24:00'].map((t) => <option key={t} value={t}>{t === '24:00' ? 'Midnight' : label(t)}</option>)}
+                    {[...TIMES.slice(1), '24:00'].map((t) => <option key={t} value={t}>{t === '24:00' ? 'Midnight' : clockLabel(t)}</option>)}
                   </select>
                   {bad && <span className="text-[13px] text-danger">End must be after start</span>}
                 </div>

@@ -20,7 +20,7 @@ describe('messages a host sends', () => {
     expect(t.endsWith('Anita')).toBe(true)
     expect(reminderText(b({ meeting: 'Online link', joinUrl: 'https://zoom.us/j/1' }), 'A', 'Asia/Kolkata')).toContain('Join here: https://zoom.us/j/1')
     // No link known: a line to fill in, never a promise that the guest already has it.
-    for (const meeting of ['Google Meet', 'Online link']) expect(reminderText(b({ meeting }), 'A', 'Asia/Kolkata')).toContain('Join here: [paste your meeting link]')
+    for (const meeting of ['Google Meet', 'Online link', 'Zoom']) expect(reminderText(b({ meeting }), 'A', 'Asia/Kolkata')).toContain('Join here: [paste your meeting link]')
     expect(reminderText(b({ meeting: 'WhatsApp call' }), 'A', 'Asia/Kolkata')).toContain("I'll call you on WhatsApp.")
     expect(reminderText(b({ meeting: 'In person' }), 'A', 'Asia/Kolkata')).not.toContain('Join')
     expect(reminderText(b({ meeting: 'In person', address: '12 MG Road, Pune' }), 'A', 'Asia/Kolkata')).toContain('\n\nWhere: 12 MG Road, Pune\n\n')

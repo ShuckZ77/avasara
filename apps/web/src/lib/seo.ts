@@ -13,7 +13,7 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
   '/': {
     title: 'Avasara: free booking link for Google Calendar and WhatsApp',
     description: "Share one link and people pick a time you're free. It lands in your Google Calendar with a Meet link, so “Does Tuesday work?” can retire. Free and open source.",
-    updated: '2026-12-21',
+    updated: '2027-01-02',
   },
   '/guides/calendly-alternative': {
     title: 'Free, open-source Calendly alternative | Avasara',
@@ -40,6 +40,11 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
     description: 'Show a booking page on any website with two lines, or use the free REST API to read free times and make, move or cancel bookings.',
     updated: '2026-12-15',
   },
+  '/status': {
+    title: 'Is Avasara working? Live status | Avasara',
+    description: 'See whether Avasara booking pages, sign-in and Google Calendar are working right now.',
+    updated: '2027-01-02',
+  },
   '/privacy': {
     title: 'Privacy Policy | Avasara',
     description: 'What Avasara collects, why, how Google data is used and protected, and your choices.',
@@ -53,7 +58,7 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
 }
 export const GUIDES = Object.keys(PUBLIC_PAGES).filter((p) => p.startsWith('/guides/'))
 
-/** Tab title for any route. Other pages get a plain one: never a name or anything a person typed. */
+/** Tab title for any route, before its data is there: never a name here. BookingPage adds the host's once it knows it. */
 export function titleFor(pathname: string): string {
   if (PUBLIC_PAGES[pathname]) return PUBLIC_PAGES[pathname].title
   if (pathname === '/demo' || pathname.startsWith('/u/') || pathname.startsWith('/embed/')) return 'Book a time | Avasara'

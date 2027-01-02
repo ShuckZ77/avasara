@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, Info, X } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AvasaraError } from '@core/model.ts'
@@ -11,6 +11,7 @@ import { MeetingAbout } from '@/components/booking/MeetingAbout'
 import { Address, PlaceIcon } from '@/components/booking/Place'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
+import { NoTimes } from '@/components/booking/NoTimes'
 import { StillLoading } from '@/components/booking/StillLoading'
 import { LogoMark } from '@/components/brand/Logo'
 import type { GuestBooking } from '@/data/store'
@@ -197,15 +198,18 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
   const fmtDow = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: tz }), [tz])
   const fmtLong = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }), [tz])
 
+  const timesIn = useCallback((w: number) => store.getFreeSlots({
+    handle: booking.hostHandle, eventSlug: booking.eventSlug, from: zonedToUtc(addDays(today, w * WEEK), '00:00', tz), to: zonedToUtc(addDays(today, (w + 1) * WEEK), '00:00', tz),
+  }), [store, booking.hostHandle, booking.eventSlug, today, tz])
   useEffect(() => {
     let alive = true
-    store.getFreeSlots({ handle: booking.hostHandle, eventSlug: booking.eventSlug, from: zonedToUtc(start, '00:00', tz), to: zonedToUtc(addDays(start, WEEK), '00:00', tz) })
+    timesIn(week)
       .then(
         (slots) => { if (alive) setFree({ key, slots }) },
         (e) => { if (alive) setFree({ key, slots: [], error: messageOf(e) }) },
       )
     return () => { alive = false }
-  }, [key, booking.hostHandle, booking.eventSlug, start, tz, store])
+  }, [key, week, timesIn])
 
   const loading = !free || free.key !== key
   const loadError = loading ? undefined : free.error
@@ -278,7 +282,7 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
           <DayStrip days={days} active={active} onSelect={(i) => { setDayIdx(i); setPick(null) }} />
           <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
           {firstOpen === -1
-            ? <p className="py-6 text-center text-sm text-muted-foreground">No free times this week. Try the next week.</p>
+            ? <NoTimes key={key} week={week} windowDays={90} today={today} host={token ? booking.hostName : undefined} look={async (w) => (await timesIn(w)).length} onFound={(w) => { setWeek(w); setDayIdx(null); setPick(null) }} />
             : <SlotPicker key={day.date} slots={day.slots} timeZone={tz} picked={pick} onPick={setPick} />}
           <Button variant="action" size="lg" className="mt-5 w-full" disabled={!pick || saving} onClick={confirm}>
             {saving ? 'Moving…' : pick ? `Move to ${fmtDow.format(pick)} ${timeFormatter(tz).format(pick)}` : 'Pick a new time'}

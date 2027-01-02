@@ -23,3 +23,15 @@ it('Upcoming names each day once', async () => {
   expect(screen.getAllByText(day('2099-01-05'))).toHaveLength(1)
   expect(screen.getAllByText(day('2099-01-06'))).toHaveLength(1)
 })
+
+it.each([
+  [['meeting link'], "We couldn't save your meeting link. Add it in Meetings."],
+  [['address', 'notice and break'], "We couldn't save your address, notice and break. Add them in Meetings."],
+])('after setup, says when %s could not be saved', async (unsaved, words) => {
+  const store = new LocalStore()
+  setStore(store)
+  const host = await store.signIn()
+  render(<MemoryRouter initialEntries={[{ pathname: '/app', state: { welcome: true, unsaved } }]}><HostAreaContext.Provider value={{ host, setHost: () => {} }}><Dashboard /></HostAreaContext.Provider></MemoryRouter>)
+  expect(screen.getByText('Your link is ready')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe(words)
+})

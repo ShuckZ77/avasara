@@ -7,7 +7,7 @@
 //   network loss; a booking is never retried automatically (it could otherwise be made twice).
 // Docs: https://supabase.com/docs/reference/javascript/introduction
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AvasaraError, handleProblem, IN_PERSON, ONLINE_LINK, type EventType, type HostAccount, type PublicHost } from '@core/model.ts'
+import { AvasaraError, handleProblem, IN_PERSON, usesOwnLink, type EventType, type HostAccount, type PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import type { CloudConfig } from './config'
 import { avaError, fail, MESSAGES } from './errors'
@@ -183,7 +183,7 @@ export class SupabaseStore implements DataStore {
 
   /** Saves the link, address and invite words, or clears them. Doesn't touch the table when there is nothing to change. */
   private async saveDetails(eventTypeId: string, input: EventTypeInput, before?: EventType) {
-    const join_link = input.meeting === ONLINE_LINK ? input.joinLink!.trim() : null
+    const join_link = usesOwnLink(input.meeting) ? input.joinLink!.trim() : null
     const invite_note = input.inviteNote?.trim() || null
     const address = input.meeting === IN_PERSON ? input.address?.trim() || null : null
     if (join_link === (before?.joinLink ?? null) && invite_note === (before?.inviteNote ?? null) && address === (before?.address ?? null)) return
@@ -491,7 +491,7 @@ export class SupabaseStore implements DataStore {
     const detailsOf = new Map((details ?? []).map((d) => [d.event_type_id, d]))
     return (rows as unknown as BookingJoin[]).map((r) => {
       const b = hostBookingFromJoin(r), d = detailsOf.get(r.event_type_id)
-      return { ...b, hostNote: noteOf.get(r.id), joinUrl: (b.meeting === ONLINE_LINK && d?.join_link) || undefined, address: (b.meeting === IN_PERSON && d?.address) || undefined }
+      return { ...b, hostNote: noteOf.get(r.id), joinUrl: (usesOwnLink(b.meeting) && d?.join_link) || undefined, address: (b.meeting === IN_PERSON && d?.address) || undefined }
     })
   }
 

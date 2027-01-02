@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addDays } from '@core/tz.ts'
+import { RoomCard } from '@/components/host/RoomCard'
 import { LoadError } from '@/components/layout/LoadError'
 import { getStore, type PageViews } from '@/data/store'
 import { useHostArea } from '@/hooks/useHostArea'
@@ -8,7 +9,7 @@ import { useMyBookings } from '@/hooks/useMyBookings'
 import { insights, type Change } from '@/lib/insights'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const SOURCES: Record<string, string> = { whatsapp: 'WhatsApp', qr: 'QR code', bio: 'Instagram or LinkedIn bio', email: 'Email signature', website: 'Your website', '': 'Link without a tag' }
+const SOURCES: Record<string, string> = { whatsapp: 'WhatsApp', qr: 'QR code', bio: 'Instagram or LinkedIn bio', email: 'Email signature', maps: 'Google Maps', website: 'Your website', '': 'Link without a tag' }
 const shortDay = (d: string) => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const hour = (h: number) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h)))
 
@@ -54,6 +55,7 @@ export function Insights() {
               </div>
             </>
           )}
+          <div className="mt-6"><RoomCard bookings={items} meetingTypes={host.eventTypes.length} /></div>
           <p className="mt-6 text-[13px] text-muted-foreground">Visits are anonymous and leave out your own. People who ask browsers not to track them aren't counted, so real visits are a little higher.</p>
         </>
       )}

@@ -5,7 +5,7 @@ import './index.css'
 import { App } from './App.tsx'
 import { localSink, setSinks } from './lib/analytics.ts'
 import { remoteSink } from './lib/analytics-remote.ts'
-import { currentSource } from './lib/source.ts'
+import { currentSource, hostSource } from './lib/source.ts'
 import { cloudConfig } from './data/config.ts'
 import { finishAuthRedirect } from './lib/auth-redirect.ts'
 import { startThemeSync } from './lib/theme.ts'
@@ -13,6 +13,7 @@ import { BASENAME, PATH_ROUTES } from './lib/routing.ts'
 
 startThemeSync()
 currentSource() // remember ?src= before the visitor moves around
+hostSource()
 const cloud = cloudConfig()
 if (cloud) setSinks([localSink, remoteSink(cloud)])
 

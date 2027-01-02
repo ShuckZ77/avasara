@@ -9,7 +9,7 @@ import { originAllowed } from './http.ts'
 
 export interface Guard {
   /** Before any real work: limits per visitor address; for `book` also the bot check. */
-  visitor(kind: 'slots' | 'book' | 'manage' | 'track', botToken?: string): Promise<void>
+  visitor(kind: 'slots' | 'card' | 'book' | 'manage' | 'track', botToken?: string): Promise<void>
   /** Just before saving a booking: limits per guest email and per host. */
   booking(hostId: string, email: string): Promise<void>
   /** Before a guest moves a booking (each move emails people). */

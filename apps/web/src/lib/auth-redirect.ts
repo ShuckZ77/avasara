@@ -5,6 +5,7 @@
 // https://supabase.com/docs/guides/auth/sessions/pkce-flow
 import { track } from './analytics'
 import { appUrl } from './routing'
+import { hostSource } from './source'
 
 export async function finishAuthRedirect(loc: Location = window.location, hist: History = window.history): Promise<void> {
   const q = new URLSearchParams(loc.search)
@@ -15,7 +16,7 @@ export async function finishAuthRedirect(loc: Location = window.location, hist: 
     const host = await getStore().currentHost().catch(() => null)
     ok = !!host
     if (host) {
-      track('host_signed_in', { new_host: !host.setupComplete })
+      track('host_signed_in', { new_host: !host.setupComplete, src: hostSource() })
     }
   }
   // Drop ?code= from the address bar and history either way (it is single-use, but never leave it lying around).

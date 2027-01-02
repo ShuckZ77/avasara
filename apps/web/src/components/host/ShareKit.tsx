@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Check, ChevronDown, Copy, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useCopy } from '@/hooks/useCopy'
 import { shareTexts } from '@/lib/host-messages'
 import { qrMatrix, qrPath } from '@/lib/qr'
 import { tagged } from '@/lib/source'
-import { track } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 
 /** Under the link on Home: a QR code to print, and texts to paste into WhatsApp, bios and signatures. */
@@ -21,19 +21,8 @@ export function ShareKit({ url, name, handle }: { url: string; name: string; han
 }
 
 function Kit({ url, name, handle }: { url: string; name: string; handle: string }) {
-  const [copied, setCopied] = useState<string | null>(null)
+  const { copied, copy } = useCopy()
   const { d, size } = useMemo(() => qrPath(qrMatrix(tagged(url, 'qr'))), [url])
-
-  async function copy(where: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(where)
-      window.setTimeout(() => setCopied(null), 2000)
-      track('link_shared', { via: 'copy' })
-    } catch {
-      window.prompt('Copy:', text)
-    }
-  }
 
   /** A large PNG, sharp enough to print. */
   function download() {
@@ -65,7 +54,7 @@ function Kit({ url, name, handle }: { url: string; name: string; handle: string 
           <li key={t.where} className="min-w-0 rounded-xl border border-line p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="min-w-0 text-[14px] font-semibold">{t.where}</p>
-              <Button variant="ghost" className="-my-1.5 shrink-0" onClick={() => copy(t.where, t.text)} aria-label={`Copy text for ${t.where}`}>
+              <Button variant="ghost" className="-my-1.5 shrink-0" onClick={() => copy(t.text, t.where)} aria-label={`Copy text for ${t.where}`}>
                 {copied === t.where ? <><Check className="size-4" aria-hidden="true" />Copied</> : <><Copy className="size-4" aria-hidden="true" />Copy</>}
               </Button>
             </div>

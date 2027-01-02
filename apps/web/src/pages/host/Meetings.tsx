@@ -1,17 +1,20 @@
 import { useState, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronDown, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
-import { AvasaraError, GOOGLE_MEET, IN_PERSON, MEETING_PLACES as MEETINGS, ONLINE_LINK, type EventType } from '@core/model.ts'
+import { Link, useLocation } from 'react-router-dom'
+import { Check, ChevronDown, Copy, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import { AvasaraError, GOOGLE_MEET, IN_PERSON, usesOwnLink, type EventType } from '@core/model.ts'
 import { fillNote, goodJoinLink, INVITE_NOTE_MAX } from '@core/invite.ts'
+import { linkPlace } from '@core/place.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MeetingPlace } from '@/components/host/MeetingPlace'
 import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
 import { getStore, type EventTypeInput } from '@/data/store'
+import { useCopy } from '@/hooks/useCopy'
 import { useConfirm } from '@/hooks/useConfirm'
 import { Tip } from '@/components/ui/tip'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useSchema } from '@/hooks/useSchema'
+import { linkFor } from '@/lib/links'
 import { cn } from '@/lib/utils'
 import { PLACEHOLDER } from '@/lib/personas'
 import { TemplateChips } from '@/components/host/TemplateChips'
@@ -21,12 +24,14 @@ const NOTICE = [[0, 'No notice'], [60, '1 hour'], [120, '2 hours'], [240, '4 hou
 const WINDOW = [7, 14, 30, 60, 90]
 const BUFFERS = [0, 5, 10, 15, 30]
 
-const blank = (): EventTypeInput => ({ title: '', durationMin: 30, meeting: MEETINGS[0], active: true, minNoticeMin: 120, windowDays: 60, bufferBeforeMin: 0, bufferAfterMin: 0 })
+const blank = (): EventTypeInput => ({ title: '', durationMin: 30, meeting: GOOGLE_MEET, active: true, minNoticeMin: 120, windowDays: 60, bufferBeforeMin: 0, bufferAfterMin: 0 })
 
 /** Meeting types: list, add, edit, pause, delete. */
 export function Meetings() {
   const { host, setHost } = useHostArea()
-  const [editing, setEditing] = useState<EventTypeInput | null>(null)
+  const { edit } = (useLocation().state ?? {}) as { edit?: string } // My Home's next step opens one meeting to complete
+  const [editing, setEditing] = useState<EventTypeInput | null>(() => host.eventTypes.find((e) => e.id === edit) ?? null)
+  const { copied, copy } = useCopy()
   const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
   const [ask, question] = useConfirm()
   const addresses = (useSchema() ?? 0) >= 15
@@ -93,11 +98,14 @@ export function Meetings() {
                 {!e.active && <span className="rounded-full bg-warning-tint px-2 py-0.5 text-[12px] font-medium text-warning">Paused</span>}
               </p>
               <p className="text-[13.5px] text-muted-foreground">
-                {e.durationMin} min · {e.meeting}{addresses && e.meeting === IN_PERSON && !e.address && <> · <span className="text-warning">No address yet</span></>} · notice {NOTICE.find(([m]) => m === (e.minNoticeMin ?? 0))?.[1] ?? `${e.minNoticeMin} min`} · up to {e.windowDays ?? 60} days ahead
+                {e.durationMin} min · {e.meeting}{addresses && e.meeting === IN_PERSON && !e.address && <> · <span className="text-warning">No address yet</span></>}{usesOwnLink(e.meeting) && !e.joinLink && <> · <span className="text-warning">No link yet</span></>} · notice {NOTICE.find(([m]) => m === (e.minNoticeMin ?? 0))?.[1] ?? `${e.minNoticeMin} min`} · up to {e.windowDays ?? 60} days ahead
               </p>
             </div>
             <div className="-ml-2 flex flex-wrap gap-1 max-sm:w-full">
               <Tip text="Change the name, length, place or message"><Button variant="ghost" className="px-2.5" onClick={() => { setEditing({ ...e }); setStatus({ kind: 'idle' }) }} aria-label={`Edit ${e.title}`}><Pencil className="size-4" aria-hidden="true" />Edit</Button></Tip>
+              {e.active && <Tip text="A link that opens your page at this meeting"><Button variant="ghost" className="px-2.5" onClick={() => copy(`${linkFor(host.profile.handle)}?meeting=${e.slug}`, e.id)} aria-label={`Copy link for ${e.title}`}>
+                {copied === e.id ? <><Check className="size-4" aria-hidden="true" /><span role="status">Copied</span></> : <><Copy className="size-4" aria-hidden="true" />Copy link</>}
+              </Button></Tip>}
               <Tip text={!e.active ? 'Show it on your page again' : activeCount === 1 ? 'Keep at least one meeting on your page' : 'Hide it from your page. Existing bookings stay.'}>
                 <Button variant="ghost" className="px-2.5" disabled={status.kind === 'saving' || (e.active && activeCount === 1)} onClick={() => setActive(e, !e.active)} aria-label={`${e.active ? 'Pause' : 'Resume'} ${e.title}`}>
                   {e.active ? <><Pause className="size-4" aria-hidden="true" />Pause</> : <><Play className="size-4" aria-hidden="true" />Resume</>}
@@ -125,7 +133,7 @@ function InvitePreview({ v, hostName }: { v: EventTypeInput; hostName: string })
       <p className="text-[12.5px] text-muted-foreground">Preview. Google emails this if your calendar is connected.</p>
       <p className="mt-1.5 font-semibold break-words">{meeting}: {hostName} and Rahul Verma</p>
       {note && <p className="mt-1.5 break-words whitespace-pre-line">{note}</p>}
-      {v.meeting === ONLINE_LINK && v.joinLink && <p className="mt-1.5 break-all">Join: {v.joinLink}</p>}
+      {usesOwnLink(v.meeting) && v.joinLink && <p className="mt-1.5 break-all">Join: {v.joinLink}</p>}
       {v.meeting === IN_PERSON && v.address?.trim() && <p className="mt-1.5 wrap-anywhere whitespace-pre-line">Where: {v.address.trim()}</p>}
       <p className="mt-1.5">Need to change it? <span className="text-accent-ink underline">Reschedule or cancel</span></p>
       <p className="mt-1.5">Rahul's notes and phone, if given.</p>
@@ -141,7 +149,9 @@ function Editor({ value, hostName, addresses, onSave, onCancel, saving }: { valu
   const address = useRef<HTMLTextAreaElement>(null)
   // In-person meetings from before addresses existed can still be saved without one.
   const needsAddress = addresses && v.meeting === IN_PERSON && !v.address?.trim() && !(value.id && value.meeting === IN_PERSON && !value.address)
-  const badLink = v.meeting === ONLINE_LINK && !goodJoinLink((v.joinLink ?? '').trim())
+  const link = v.joinLink?.trim() ?? ''
+  const ownLink = usesOwnLink(v.meeting)
+  const badLink = ownLink && !goodJoinLink(link)
   const set = (patch: Partial<EventTypeInput>) => setV((x) => ({ ...x, ...patch }))
   const chip = (on: boolean) => cn('rounded-full border px-3.5 py-1.5 text-[14px] transition-colors', on ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong hover:border-gold')
   const select = 'h-10 rounded-lg border border-input bg-surface px-2 text-[14px]'
@@ -149,7 +159,7 @@ function Editor({ value, hostName, addresses, onSave, onCancel, saving }: { valu
   return (
     <form
       className="enter mt-5 grid gap-5 rounded-2xl border-2 border-gold bg-surface p-5"
-      onSubmit={(e) => { e.preventDefault(); if (needsAddress) { setMissing(true); address.current?.focus(); return } onSave({ ...v, title: v.title.trim(), joinLink: v.joinLink?.trim() }) }}
+      onSubmit={(e) => { e.preventDefault(); if (needsAddress) { setMissing(true); address.current?.focus(); return } onSave({ ...v, title: v.title.trim(), joinLink: link, meeting: ownLink ? linkPlace(link) : v.meeting }) }}
       aria-label={v.id ? 'Edit meeting type' : 'New meeting type'}
     >
       <h2 className="text-xl">{v.id ? 'Edit meeting type' : 'New meeting type'}</h2>
@@ -169,18 +179,8 @@ function Editor({ value, hostName, addresses, onSave, onCancel, saving }: { valu
           </label>
         </div>
       </fieldset>
-      <MeetingPlace places={MEETINGS} meeting={v.meeting} onMeeting={(m) => set({ meeting: m })}
-        address={addresses ? { value: v.address ?? '', onChange: (a) => set({ address: a || undefined }), missing: missing && needsAddress, field: address } : undefined}>
-        {v.meeting === ONLINE_LINK && (
-          <div className="mt-3">
-            <label htmlFor="m-link" className="mb-1.5 block text-[14px] font-medium">Your meeting link</label>
-            <Input id="m-link" type="url" inputMode="url" maxLength={500} placeholder="https://" value={v.joinLink ?? ''} onChange={(e) => set({ joinLink: e.target.value })} aria-describedby="m-link-hint" aria-invalid={!!v.joinLink && badLink} />
-            <p id="m-link-hint" className={cn('mt-1.5 text-[13px]', v.joinLink && badLink ? 'text-danger' : 'text-muted-foreground')}>
-              {v.joinLink && badLink ? 'Use a full link that starts with https://' : 'Zoom, Teams, Discord, Telegram or any other. Only people who book see it. Everyone gets the same link, so turn on a waiting room.'}
-            </p>
-          </div>
-        )}
-      </MeetingPlace>
+      <MeetingPlace meeting={v.meeting} onMeeting={(m) => set({ meeting: m })} link={v.joinLink ?? ''} onLink={(l) => set({ joinLink: l })}
+        address={addresses ? { value: v.address ?? '', onChange: (a) => set({ address: a || undefined }), missing: missing && needsAddress, field: address } : undefined} />
       <div>
         <label htmlFor="m-desc" className="mb-1.5 block text-[14px] font-medium">Description <span className="font-normal text-muted-foreground">(optional, shown to guests)</span></label>
         <textarea id="m-desc" rows={2} maxLength={500} value={v.description ?? ''} onChange={(e) => set({ description: e.target.value || undefined })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base" />

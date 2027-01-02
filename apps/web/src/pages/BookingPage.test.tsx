@@ -39,6 +39,12 @@ afterEach(() => {
 })
 
 describe('BookingPage', () => {
+  it('the browser tab names the host', async () => {
+    renderAt()
+    await screen.findByText('Tony Stark')
+    expect(document.title).toBe('Book a time with Tony Stark | Avasara')
+  })
+
   it('in person: promises the address before booking, and shows it after', async () => {
     const store = new LocalStore({ now: () => NOW })
     setStore(store)
@@ -148,9 +154,15 @@ describe('BookingPage', () => {
     expect(tries).toBe(2)
   })
 
-  it("a real page: no invite promised, and says who sends the link when there is none", async () => {
+  it.each([
+    ['Google Meet', undefined, /Tony will send you the meeting link\./], ['Zoom', undefined, /Tony will send you the meeting link\./], ['Zoom', 'https://us02web.zoom.us/j/1', /^Join on Zoom$/],
+  ])("a real page, %s, link %s: no invite promised, and says where the link is or who sends it", async (meeting, joinUrl, words) => {
     const store = new LocalStore({ now: () => NOW })
     Object.defineProperty(store, 'kind', { value: 'supabase' })
+    const host = await store.getPublicHost('priya')
+    store.getPublicHost = async () => ({ ...host!, eventTypes: host!.eventTypes.map((e) => ({ ...e, meeting })) })
+    const real = store.createBooking.bind(store)
+    store.createBooking = async (b) => ({ ...(await real(b)), joinUrl })
     setStore(store)
     renderAt()
     const morning = await openIntro()
@@ -160,7 +172,7 @@ describe('BookingPage', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rahul Verma' } })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rahul@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
-    expect(await screen.findByText(/Tony will send you the meeting link\./)).toBeInTheDocument()
+    expect(await screen.findByText(words)).toBeInTheDocument()
   })
 
   it('a slow answer: says it is still loading after 5 seconds', async () => {

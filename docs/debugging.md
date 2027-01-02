@@ -33,5 +33,7 @@ The site (Cloudflare) and the server functions (Supabase) go live together, minu
 
 **Database steps are not undone by any of this.** Migrations are pasted by hand and stay. Ours mostly add things, and old code ignores what it doesn't know, so usually leave them. Never delete a column or table in a hurry: write a new migration that puts it right, and take a backup first (`backup.md`). If a migration REMOVED something (0014 and 0015 did), code from before it may fail: fix forward instead of going back past it.
 
+**Functions from before "Zoom" and "Microsoft Teams" were place names** (Jan 2027) would add a Google Meet link to those meetings and leave out the host's own. Fix forward there too.
+
 ## Asking an agent to debug (token-light)
 Paste: the AVA code, requestId, the 5–10 log lines for that requestId, the expected vs actual result, and the file you suspect. Ask for a hypothesis list first, then the fix.

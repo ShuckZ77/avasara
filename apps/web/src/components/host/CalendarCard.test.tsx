@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { useGoogle } from '@/hooks/useGoogle'
 import { CalendarCard } from './CalendarCard'
+
+const Card = () => <CalendarCard google={useGoogle()} />
 
 const calendarStatus = vi.fn()
 const reminders = vi.fn().mockResolvedValue({ email: 60, popup: null })
@@ -18,7 +21,7 @@ test.each([
 ])('Disconnect Google when %s', async (_name, status, shown) => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue(status)
-  render(<CalendarCard />)
+  render(<Card />)
   await screen.findByText('Bookings sheet')
   expect(!!screen.queryByRole('button', { name: 'Disconnect Google' })).toBe(shown)
 })
@@ -26,7 +29,7 @@ test.each([
 test('reminders: shown once the calendar is on, saved as soon as they change', async () => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })
-  render(<CalendarCard />)
+  render(<Card />)
   const email = await screen.findByLabelText('Email')
   expect(email).toHaveValue('60')
   expect(screen.getByLabelText('Phone and computer alert')).toHaveValue('')
@@ -40,13 +43,13 @@ test('reminders: shown once the calendar is on, saved as soon as they change', a
 test('reminders: hidden while the calendar is off, and before the database change', async () => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue({ connected: false, healthy: false, calendar: false, mode: 'avasara' })
-  const { unmount } = render(<CalendarCard />)
+  const { unmount } = render(<Card />)
   await screen.findByText('Bookings sheet')
   expect(screen.queryByLabelText('Email')).toBeNull()
   unmount()
   calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })
   reminders.mockResolvedValueOnce(undefined)
-  render(<CalendarCard />)
+  render(<Card />)
   await screen.findByText(/goes into your "Avasara" calendar/)
   expect(screen.queryByLabelText('Email')).toBeNull()
 })
@@ -54,7 +57,7 @@ test('reminders: hidden while the calendar is off, and before the database chang
 test('no booking emails any more: Avasara never asks for Gmail', async () => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })
-  render(<CalendarCard />)
+  render(<Card />)
   await screen.findByText('Bookings sheet')
   expect(screen.queryByText('Booking emails')).toBeNull()
   expect(screen.queryByRole('button', { name: /booking emails/i })).toBeNull()
@@ -67,7 +70,7 @@ test.each([
 ])('Avasara calendar mode: %s', async (_name, status, text, button) => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue(status)
-  render(<CalendarCard />)
+  render(<Card />)
   expect(await screen.findByText(text)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: button })).toBeInTheDocument()
 })
@@ -76,7 +79,7 @@ test('after Disconnect, the card still knows the Avasara calendar mode (so Conne
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })
   Object.assign(store, { disconnectCalendar: vi.fn().mockResolvedValue(true) })
-  render(<CalendarCard />)
+  render(<Card />)
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Google' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
   expect(await screen.findByText(/makes a calendar of its own/)).toBeInTheDocument()
@@ -88,7 +91,7 @@ test('Disconnect when Google does not confirm: shows where to remove Avasara', a
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true })
   Object.assign(store, { disconnectCalendar: vi.fn().mockResolvedValue(false) })
-  render(<CalendarCard />)
+  render(<Card />)
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Google' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
   expect(await screen.findByText(/Google didn't confirm. Remove Avasara yourself:/)).toBeInTheDocument()
@@ -102,7 +105,7 @@ test.each([
 ])('calendar %s: says to move or cancel from Avasara only when it matters', async (_name, status, shown) => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue(status)
-  render(<CalendarCard />)
+  render(<Card />)
   await screen.findByText('Bookings sheet')
   expect(!!screen.queryByText(/Move or cancel from Avasara, not in Google Calendar/)).toBe(shown)
 })

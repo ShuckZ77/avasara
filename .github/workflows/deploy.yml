@@ -131,6 +131,32 @@ jobs:
           name: site
           path: apps/web/dist
 
+      # ---- The same files on a test address first. If booking pages don't work there, nothing goes live, server functions included.
+      # Only functions/u/[[path]].ts sends x-avasara-page, so that header proves it runs; 404 for missing files, 200 for app pages.
+      # https://developers.cloudflare.com/pages/configuration/preview-deployments/
+      - name: Check the site on a test address
+        if: needs.configured.outputs.cloudflare == 'true'
+        working-directory: apps/web # the `functions` folder is taken from here
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          S: https://check.bookavasara.pages.dev
+        run: |
+          npx --yes wrangler@4.173.1 pages project create bookavasara --production-branch=main 2>/dev/null || true
+          npx --yes wrangler@4.173.1 pages deploy dist --project-name=bookavasara --branch=check --commit-dirty=true
+          ok() {
+            curl -sSI --max-time 15 "$S/u/rishish" | tr -d '\r' | grep -qi '^x-avasara-page: function$' || { echo "no function on /u/"; return 1; }
+            curl -sS --max-time 15 -A 'WhatsApp/2.24' "$S/u/rishish" > preview.html
+            grep -q 'property="og:title"' preview.html && grep -q 'id="root"' preview.html || { echo "the preview page is broken"; return 1; }
+            for want in '200 /u/rishish' '200 /b/x' '200 /embed/x' '404 /guides/nope' '404 /assets/nope.js'; do
+              got=$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "$S${want#* }")
+              [ "$got" = "${want%% *}" ] || { echo "${want#* } answers $got, not ${want%% *}"; return 1; }
+            done
+          }
+          for try in 1 2 3 4 5 6; do ok && exit 0; sleep 10; done
+          echo "::error::The new site does not answer as it should on $S. Nothing was released."
+          exit 1
+
       # ---- Server functions (Supabase): deployed from CI after every test, build and size check passed,
       # and right before the site, so a failure never leaves new server code with the old page.
       # Skipped until the SUPABASE_ACCESS_TOKEN secret exists. Guest functions are public (--no-verify-jwt) and validate input.
@@ -157,17 +183,26 @@ jobs:
           body="{\"action\":\"page\",\"handle\":\"rishish\",\"from\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"to\":\"$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)\"}"
           curl -sS -o /dev/null --max-time 30 -w 'slots: %{http_code} in %{time_total}s\n' -X POST -d "$body" "https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/slots?forceFunctionRegion=${{ vars.VITE_SUPABASE_REGION || 'ap-northeast-1' }}" || true
 
+      # Only a warning: a slow database must not stop a release. Without the name, previews say "Book a time".
+      - name: Does the link preview show the host's name?
+        if: needs.configured.outputs.cloudflare == 'true' && needs.configured.outputs.supabase == 'true'
+        run: |
+          for try in 1 2 3 4 5; do
+            curl -sS --max-time 15 -A 'WhatsApp/2.24' https://check.bookavasara.pages.dev/u/rishish | grep -q 'property="og:title" content="Book a time with ' && exit 0
+            sleep 5
+          done
+          echo "::warning::Link previews don't show the host's name on the test address."
+
       # ---- The site itself, built and checked above.
       - name: Deploy to Cloudflare Pages
         if: needs.configured.outputs.cloudflare == 'true'
         # The token is visible to this step only. https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/
-        # From apps/web, so a `functions` folder there goes live with the site. https://developers.cloudflare.com/pages/functions/get-started/
+        # From apps/web, so the `functions` folder there goes live with the site. https://developers.cloudflare.com/pages/functions/get-started/
         working-directory: apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          npx --yes wrangler@4.173.1 pages project create bookavasara --production-branch=main 2>/dev/null || true
           npx --yes wrangler@4.173.1 pages deploy dist --project-name=bookavasara --branch=main --commit-dirty=true
       - name: Keep avasara-app.pages.dev as a permanent redirect (reserved, so nobody else takes it)
         if: needs.configured.outputs.cloudflare == 'true'

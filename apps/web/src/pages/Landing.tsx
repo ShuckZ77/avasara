@@ -94,7 +94,7 @@ export function Landing() {
               Your booking link that lives in <span className="text-accent-ink">your own Google.</span>
             </h1>
             <p className="enter text-lede mb-7 max-w-[30em] text-muted-foreground [animation-delay:160ms]">
-              Share one link. People choose a time you are free, and it lands in your Google Calendar. “Does Tuesday work for you?” can finally retire.
+              Share one link on WhatsApp. People pick a time you are free, and the meeting lands in your own Google Calendar.
             </p>
             <div className="enter flex flex-wrap gap-3 [animation-delay:240ms]">
               <Button variant="action" size="lg" asChild>
@@ -123,10 +123,10 @@ export function Landing() {
           <div className={wrap}>
             <h2 className="reveal text-section max-w-[18em]">Set it up once. Then let it work.</h2>
             <p className="reveal text-lede mt-3 mb-10 max-w-[34em] text-muted-foreground">
-              A couple of minutes from you. After that, your calendar does the talking.
+              A few minutes from you. After that, your calendar does the talking.
             </p>
             <div className="grid items-start gap-8 lg:grid-cols-[1fr_auto_1fr]">
-              <StepList who="You" tag="set up once · 2 minutes" steps={youSteps} />
+              <StepList who="You" tag="set up once · a few minutes" steps={youSteps} />
               <div className="reveal self-center"><ChatMockup /></div>
               <StepList who="They" tag="book in seconds" steps={theySteps} />
             </div>

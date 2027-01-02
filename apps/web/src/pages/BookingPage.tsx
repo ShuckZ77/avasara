@@ -1,8 +1,9 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
-import { AvasaraError, hostCalls, linkInName, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
+import { AvasaraError, hostCalls, linkInName, usesOwnLink, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
+import { joinName } from '@core/place.ts'
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tip'
 import { Input } from '@/components/ui/input'
@@ -11,6 +12,7 @@ import { MeetingAbout } from '@/components/booking/MeetingAbout'
 import { Address, PlaceIcon } from '@/components/booking/Place'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
+import { NoTimes } from '@/components/booking/NoTimes'
 import { StillLoading } from '@/components/booking/StillLoading'
 // The zone search dialog loads only when a guest clicks Change (keeps the booking page light).
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
@@ -24,6 +26,7 @@ import { guestPaths, useGuestStore } from '@/data/guest-store'
 import { cn } from '@/lib/utils'
 import { track } from '@/lib/analytics'
 import { dayPart } from '@/lib/format'
+import { pageFailed } from '@/lib/page-failed'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { PLACEHOLDER } from '@/lib/personas'
@@ -88,6 +91,8 @@ export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date;
     })
     return () => { alive = false }
   }, [handle, attempt, store])
+  const hostName = state?.handle === handle ? state.host?.name : undefined
+  useEffect(() => { if (hostName) document.title = `Book a time with ${hostName} | Avasara` }, [hostName])
   if (!state || state.handle !== handle) return <PageSkeleton />
   if (state.error) return <CantLoadPage message={state.error} onRetry={() => { setState(null); setAttempt((n) => n + 1) }} />
   if (!state.host) return <NoSuchPage handle={handle} />
@@ -152,17 +157,18 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const weekStart = addDays(today, week * WEEK)
   // Free times for the visible week come from the store (the server's slots function, later).
   const slotsKey = event ? `${event.slug}|${tz}|${weekStart}|${refresh}` : ''
+  const timesIn = useCallback((eventSlug: string, w: number) => store.getFreeSlots({
+    handle: host.handle, eventSlug, from: zonedToUtc(addDays(today, w * WEEK), '00:00', tz), to: zonedToUtc(addDays(today, (w + 1) * WEEK), '00:00', tz),
+  }), [store, host.handle, today, tz])
   useEffect(() => {
     if (!event) return
     let current = true
-    const from = zonedToUtc(weekStart, '00:00', tz)
-    const to = zonedToUtc(addDays(weekStart, WEEK), '00:00', tz)
-    store.getFreeSlots({ handle: host.handle, eventSlug: event.slug, from, to }).then(
+    timesIn(event.slug, week).then(
       (slots) => { if (current) setFree({ key: slotsKey, slots }) },
       (err) => { if (current) setFree({ key: slotsKey, slots: [], error: messageOf(err) }) },
     )
     return () => { current = false }
-  }, [slotsKey, event, host.handle, tz, weekStart, store])
+  }, [slotsKey, event, week, timesIn])
   const loadingSlots = !free || free.key !== slotsKey
   const slotsError = loadingSlots ? undefined : free.error
 
@@ -266,6 +272,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       // Stay on the form with the time kept; sending again is safe, because a time can't be booked twice.
       if (code === 'AVA-9003' || code === 'AVA-9001' || !code) {
         lostTry.current = pick!.getTime()
+        pageFailed(embed ? '/embed/' : '/u/', code === 'AVA-9003' ? code : 'AVA-9001')
         bot.renew()
         setFormNotice("We couldn't hear back, so we don't know if this went through. Check your connection and tap Confirm again. It can't book you twice.")
         setStep('details')
@@ -436,7 +443,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
               <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
               {firstOpen === -1
-                ? <p className="py-8 text-center text-sm text-muted-foreground">No free times this week. Try the next week.</p>
+                ? <NoTimes key={slotsKey} week={week} windowDays={event.windowDays} today={today} host={host.name} look={async (w) => (await timesIn(event.slug, w)).length} onFound={(w) => { changeWeek(w - week); heading.current?.focus() }} />
                 : <SlotPicker key={`${day.date}-${tz}`} slots={day.slots} timeZone={tz} picked={pick} onPick={pickTime} dir={dir} />}
 
               <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
@@ -518,14 +525,14 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 {store.kind === 'local'
                   ? <>In the real app, a calendar invite{wantsMeet(event.meeting) ? ' with a Meet link' : ''} goes to {details.email.trim()}. This demo doesn't send emails.</>
                   : receipt?.joinUrl
-                    ? <>{receipt.invited ? `A Google Calendar invite is on its way to ${details.email.trim()}. ` : 'Save this link for the meeting: '}<a href={receipt.joinUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join on {new URL(receipt.joinUrl).hostname.replace(/^www\./, '')}</a></>
+                    ? <>{receipt.invited ? `A Google Calendar invite is on its way to ${details.email.trim()}. ` : 'Save this link for the meeting: '}<a href={receipt.joinUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join on {joinName(receipt.joinUrl)}</a></>
                   : receipt?.meetUrl
                     ? <>A Google Calendar invite with the Meet link is on its way to {details.email.trim()}. <a href={receipt.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join with Google Meet</a></>
                     : receipt?.invited
                       ? <>A Google Calendar invite is on its way to {details.email.trim()}.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
                     : receipt?.inviteLater
                       ? <>Your calendar invite may take a minute. If it doesn't come, contact {host.name.split(' ')[0]}. Keep your private link below.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
-                      : <>{wantsMeet(event.meeting) && `${host.name.split(' ')[0]} will send you the meeting link. `}Add the meeting to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
+                      : <>{(wantsMeet(event.meeting) || usesOwnLink(event.meeting)) && `${host.name.split(' ')[0]} will send you the meeting link. `}Add the meeting to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
               <AddToCalendar event={calEvent} className="mt-6 justify-center" />
               {receipt && (
@@ -550,7 +557,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       </main>
 
       <p className="pb-8 text-center text-[13px] text-muted-foreground">
-        <Link to="/" target={newTab} className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
+        <Link to="/?src=booking_page" target={newTab} className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
           <LogoMark className="size-5 rounded-md text-[12px]" /> Booked with Avasara · Get your own link
         </Link>
       </p>

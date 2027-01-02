@@ -29,7 +29,7 @@ export function Privacy() {
         <li><b>Booking alerts (only if a host turns them on)</b>: the address and keys of that browser, which its maker gives us to deliver alerts. An alert shows the guest’s name, the meeting and the time on the host’s device, never an email, phone number or note. Deleted when the host turns alerts off or signs out on that device.</li>
         <li><b>Booking records</b>: who booked which time, so we can prevent double bookings and show the host their schedule.</li>
         <li><b>Abuse protection</b>: to stop spam bookings we count how often the same internet address, email or booking is used. The counters hold a scrambled code, not the address or email itself, and stop counting within a day. When you fill in the booking form, Cloudflare Turnstile may check that you are a person (see “Cookies and storage”).</li>
-        <li><b>Product analytics</b>: anonymous events such as “a time was picked” or “a booking was completed”, with a random visit id that is not linked to you. They never include names, emails, phone numbers, notes or exact times. They are sent to our own server, never to an analytics company, and hosts see only totals for their own page. If your browser sends Do Not Track or Global Privacy Control, we record nothing.</li>
+        <li><b>Product analytics</b>: anonymous events such as “a time was picked” or “a booking was completed”, with a random visit id that is not linked to you. They never include names, emails, phone numbers, notes or exact times. We also count when a page fails, with the page’s type but not your details, and which link or well-known site brought a new host, such as a guide, a booking page or Google. They are sent to our own server, never to an analytics company, and hosts see only totals for their own page. If your browser sends Do Not Track or Global Privacy Control, we record nothing.</li>
       </ul>
 
       <h2>Google user data</h2>
@@ -76,7 +76,7 @@ export function Privacy() {
         its <a href="https://www.cloudflare.com/turnstile-privacy-policy/" target="_blank" rel="noopener noreferrer">privacy terms</a>. We store a few small
         settings in your browser: your theme (light or dark), your chosen time zone, and, if you sign in, your session, the time of the newest booking you have seen here, and whether alerts are on. We also
         keep the last 500 actions we counted on this device (the same anonymous events as above), and, for this tab only, a
-        random visit id and the label of the link you came from, such as “whatsapp”.
+        random visit id and the label of the link or site you came from, such as “whatsapp”.
       </p>
 
       <h2>How long we keep it</h2>

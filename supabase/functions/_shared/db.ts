@@ -8,7 +8,7 @@ import type { BookingRecord, Calendars, Db, Sheets, SheetSink } from './booking-
 import type { AttendingDeps } from './attending-api.ts'
 import type { BookingQuery } from './public-api.ts'
 import type { CleanEvent } from './track-api.ts'
-import { IN_PERSON, ONLINE_LINK } from './core/model.ts'
+import { IN_PERSON, usesOwnLink } from './core/model.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { notifier, type PushDeps } from './push-api.ts'
@@ -383,7 +383,7 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
       return (data ?? []).map((b: any) => ({
         id: b.id, status: b.status, start: b.start_utc, end: b.end_utc, timeZone: p?.time_zone ?? 'UTC', meeting: b.event_types?.title ?? '',
         guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone, notes: b.notes,
-        meetUrl: b.meet_url ?? (b.event_types?.meeting === ONLINE_LINK ? links.get(b.event_type_id) ?? null : null), hostNote: noteOf.get(b.id) ?? '',
+        meetUrl: b.meet_url ?? (usesOwnLink(b.event_types?.meeting) ? links.get(b.event_type_id) ?? null : null), hostNote: noteOf.get(b.id) ?? '',
         source: b.source, createdAt: b.created_at, updatedAt: new Date().toISOString(),
       }))
     },
@@ -433,12 +433,12 @@ export function attendingDeps(req: Request, log: (line: Record<string, unknown>)
       if (error) throw error
       // deno-lint-ignore no-explicit-any
       const rows = (data ?? []) as any[]
-      const own = rows.filter((r) => [ONLINE_LINK, IN_PERSON].includes(r.event_types?.meeting) && r.status !== 'cancelled').map((r) => r.event_type_id)
+      const own = rows.filter((r) => (usesOwnLink(r.event_types?.meeting) || r.event_types?.meeting === IN_PERSON) && r.status !== 'cancelled').map((r) => r.event_type_id)
       const details = own.length ? (await sb.from('meeting_details').select('*').in('event_type_id', own)).data ?? [] : []
       const of = new Map(details.map((l: { event_type_id: string; join_link: string | null; address?: string | null }) => [l.event_type_id, l]))
       return rows.filter((r) => r.event_types && r.profiles).map((r) => {
         const d = of.get(r.event_type_id)
-        return { ...r, meeting: { ...r.event_types, join_link: r.event_types.meeting === ONLINE_LINK ? d?.join_link ?? null : null, address: d?.address }, host: r.profiles }
+        return { ...r, meeting: { ...r.event_types, join_link: usesOwnLink(r.event_types.meeting) ? d?.join_link ?? null : null, address: d?.address }, host: r.profiles }
       })
     },
     db, clock: { now: () => new Date(), site: SITE_URL }, calendars: calendars(), sheets: sheets(), guard: guardFor(req, log), log,

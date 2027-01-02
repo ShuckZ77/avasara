@@ -105,6 +105,24 @@ describe('page (first view in one call)', () => {
   })
 })
 
+describe('card (the link preview)', () => {
+  const ask = { action: 'card', handle: 'anita' }
+  it('name, headline and at most two open meetings; never the address, the link or a paused one', async () => {
+    const { db } = memoryDb({ meeting: 'In person' })
+    db.meetingDetails = async () => ({ join_link: 'https://zoom.us/j/1', invite_note: null, address: '12 MG Road' })
+    expect(await slotsOrPage(ask, db, clock)).toEqual({ card: { name: 'Anita Rao', headline: null, meetings: [{ title: 'Intro call', minutes: 30, place: 'In person' }] } })
+  })
+  it('an unknown or odd name is no card, not an error', async () => {
+    const { db } = memoryDb()
+    for (const handle of ['nobody', 'No such!', undefined]) expect(await slotsOrPage({ action: 'card', handle }, db, clock)).toEqual({ card: null })
+  })
+  it('counts on its own limit: all previews come from one address', async () => {
+    const kinds: string[] = []
+    await slotsOrPage(ask, memoryDb().db, clock, undefined, undefined, { ...noGuard, visitor: async (k) => { kinds.push(k) } })
+    expect(kinds).toEqual(['card'])
+  })
+})
+
 describe('book', () => {
   it('books a free time, stores only the token hash, and the time disappears from slots', async () => {
     const { db, rows } = memoryDb()
@@ -326,8 +344,8 @@ describe('with the host\'s Google Calendar', () => {
     expect(sent[0].description).toContain("Rahul's notes: &lt;a href=&quot;https://evil.example&quot;&gt;win&lt;/a&gt; &amp; &quot;more&quot;")
     expect(sent[0].description).not.toContain('<a href="https://evil')
   })
-  it('own link: in the invite with the host\'s words, on the receipt and private page, never on the public page', async () => {
-    const m = memoryDb({ meeting: 'Online link' })
+  it.each(['Online link', 'Zoom', 'Microsoft Teams'])('own link (%s): in the invite with the host\'s words, on the receipt and private page, never on the public page', async (meeting) => {
+    const m = memoryDb({ meeting })
     const db: Db = { ...m.db, meetingDetails: async () => ({ join_link: 'https://zoom.us/j/1', invite_note: 'Hi {guest}, {host} here. Bring {meeting} notes {x}.' }) }
     const sent: Parameters<HostCalendar['create']>[0][] = []
     const calendars: Calendars = { forHost: async () => ({ busy: async () => [], create: async (e) => { sent.push(e); return { id: 'evt1', meetUrl: null } }, move: async () => {}, cancel: async () => {} }) }
@@ -340,7 +358,7 @@ describe('with the host\'s Google Calendar', () => {
     const sheets = { forHost: async () => ({ upsert: async (x: { meetUrl: string | null }) => { rowsWritten.push(x) }, setStatus: async () => {} }) }
     expect((await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock, undefined, undefined, sheets)).joinUrl).toBeUndefined()
     expect(rowsWritten[0].meetUrl).toBe('https://zoom.us/j/1') // the sheet keeps the link
-    expect(JSON.stringify(await page({ handle: 'anita', from: week.from, to: week.to }, db, clock))).not.toContain('zoom')
+    expect(JSON.stringify(await page({ handle: 'anita', from: week.from, to: week.to }, db, clock))).not.toMatch(/zoom\.us|join/)
     const broken: Db = { ...memoryDb().db, meetingDetails: async () => { throw new Error('no table') } }
     expect((await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, broken, clock)).id).toBeTruthy()
   })
