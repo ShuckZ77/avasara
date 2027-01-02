@@ -42,6 +42,11 @@ describe("I'm attending", () => {
     expect(r.bookings[0]).toMatchObject({ id: MINE, hostName: 'Anita Rao', eventTitle: 'Intro', description: 'Bring questions.', invited: true })
     expect(JSON.stringify(r)).not.toMatch(/98765|private to|hash|else\.io/)
   })
+  it('an in-person meeting shows its address, unless it is cancelled', async () => {
+    const row = (await d.bookingsFor('ravi@example.com', NOW, 1))[0]
+    const list = async (o: Partial<AttendingRow>) => (await attending({ action: 'attending' }, 'Bearer ravi', { ...d, bookingsFor: async () => [{ ...row, meeting: { ...row.meeting, meeting: 'In person', address: '12 MG Road' }, ...o }] }) as { bookings: { address?: string }[] }).bookings[0].address
+    expect([await list({}), await list({ status: 'cancelled' })]).toEqual(['12 MG Road', undefined])
+  })
   it('moves and cancels my own, telling Google; capital letters in the email do not matter', async () => {
     expect(await attending({ action: 'attending-get', id: MINE }, 'Bearer ravi', d)).toMatchObject({ id: MINE, status: 'confirmed' })
     expect(await attending({ action: 'attending-move', id: MINE, start: '2027-01-04T05:00:00.000Z' }, 'Bearer ravi', d)).toMatchObject({ start: '2027-01-04T05:00:00.000Z' })

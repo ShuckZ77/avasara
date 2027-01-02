@@ -9,8 +9,10 @@ export interface EventTypeRow {
   id: string; host_id: string; slug: string; title: string; description: string | null; meeting: string
   duration_min: number; interval_min: number | null; buffer_before_min: number; buffer_after_min: number
   min_notice_min: number; window_days: number; daily_cap: number | null; active: boolean; created_at: string
-  /** Host only. In the cloud these live in their own table (meeting_details), never in public event_types. */
-  join_link?: string | null; invite_note?: string | null
+  /** Host only. In the cloud these live in their own table (meeting_details), never in event_types. */
+  join_link?: string | null; invite_note?: string | null; address?: string | null
+  /** Only in the page answer: guests get the address after they book. */
+  has_address?: true
 }
 export interface WeeklyRow { id?: number; host_id: string; weekday: number; start_min: number; end_min: number }
 export interface OverrideRow { id?: number; host_id: string; day: string; start_min: number | null; end_min: number | null }
@@ -49,6 +51,7 @@ export const eventTypeFromRow = (r: EventTypeRow): EventType => ({
   durationMin: r.duration_min, intervalMin: r.interval_min ?? undefined, bufferBeforeMin: r.buffer_before_min, bufferAfterMin: r.buffer_after_min,
   minNoticeMin: r.min_notice_min, windowDays: r.window_days, dailyCap: r.daily_cap ?? undefined,
   ...(r.join_link ? { joinLink: r.join_link } : {}), ...(r.invite_note ? { inviteNote: r.invite_note } : {}),
+  ...(r.address ? { address: r.address } : {}), ...(r.has_address ? { hasAddress: true } : {}),
 })
 export const eventTypeToRow = (e: EventType, createdAt = new Date().toISOString()): EventTypeRow => ({
   id: e.id, host_id: e.hostId, slug: e.slug, title: e.title, description: e.description ?? null, meeting: e.meeting,

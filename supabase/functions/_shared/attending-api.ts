@@ -2,13 +2,13 @@
 // The email comes from the session on the server, never from the browser, so nobody can ask for someone else's bookings.
 // Moving and cancelling go through changeBooking(), the same path as the guest's private link.
 import { changeBooking, type BookingRecord, type Calendars, type Clock, type Db, type GuestView, type Sheets } from './booking-api.ts'
-import { AvasaraError } from './core/model.ts'
+import { AvasaraError, IN_PERSON } from './core/model.ts'
 import type { Guard } from './guard.ts'
 
 /** A booking with its meeting and host, as read for the list. */
 export interface AttendingRow {
   id: string; start_utc: string; end_utc: string; status: string; meet_url: string | null; google_event_id: string | null
-  meeting: { slug: string; title: string; description: string | null; duration_min: number; meeting: string; join_link: string | null }
+  meeting: { slug: string; title: string; description: string | null; duration_min: number; meeting: string; join_link: string | null; address?: string | null }
   host: { name: string; handle: string | null; time_zone: string; place: string | null }
 }
 export interface AttendingDeps {
@@ -34,6 +34,7 @@ const view = (r: AttendingRow): GuestView => ({
   eventSlug: r.meeting.slug, eventTitle: r.meeting.title, durationMin: r.meeting.duration_min, meeting: r.meeting.meeting,
   start: r.start_utc, end: r.end_utc, status: r.status === 'failed' ? 'cancelled' : (r.status as GuestView['status']),
   meetUrl: r.meet_url ?? undefined, joinUrl: r.status === 'cancelled' ? undefined : r.meeting.join_link ?? undefined,
+  address: r.status === 'cancelled' || r.meeting.meeting !== IN_PERSON ? undefined : r.meeting.address ?? undefined,
   description: r.meeting.description ?? undefined, invited: !!r.google_event_id,
 })
 

@@ -81,6 +81,11 @@ describe('page (first view in one call)', () => {
     expect(r.free).toEqual({ intro: (await slots(week, db, clock)).slots })
     expect(JSON.stringify(r)).not.toMatch(/rahul|guest|role|weekly/i)
   })
+  it('guests get a fixed list of meeting columns: a column added to the table later never reaches them', async () => {
+    const { db } = memoryDb({ secret_column: 'private' } as never)
+    const r = await page(ask, db, clock)
+    expect(Object.keys(r.eventTypes[0]).sort()).toEqual(Object.keys(event()).sort())
+  })
   it('hides the host\'s busy times, asks Google once, and still opens when Google fails', async () => {
     const { db } = memoryDb()
     let asked = 0
@@ -338,6 +343,31 @@ describe('with the host\'s Google Calendar', () => {
     expect(JSON.stringify(await page({ handle: 'anita', from: week.from, to: week.to }, db, clock))).not.toContain('zoom')
     const broken: Db = { ...memoryDb().db, meetingDetails: async () => { throw new Error('no table') } }
     expect((await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, broken, clock)).id).toBeTruthy()
+  })
+  it('in person: the address is in the invite, on the receipt and the private page, never on the public page or a cancelled booking', async () => {
+    const address = '12 MG Road, <b>Pune</b>\nNext to the temple'
+    const m = memoryDb({ meeting: 'In person' })
+    const db: Db = { ...m.db, meetingDetails: async () => ({ join_link: 'https://zoom.us/old', invite_note: null, address }) }
+    const sent: Parameters<HostCalendar['create']>[0][] = []
+    const calendars: Calendars = { forHost: async () => ({ busy: async () => [], create: async (e) => { sent.push(e); return { id: 'evt1', meetUrl: null } }, move: async () => {}, cancel: async () => {} }) }
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock, calendars)
+    expect(r).toMatchObject({ address, joinUrl: null })
+    expect(sent[0]).toMatchObject({ meet: false, location: address })
+    expect(sent[0].description).toContain('Where: 12 MG Road, &lt;b&gt;Pune&lt;/b&gt;<br>Next to the temple')
+    expect((await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).address).toBe(address)
+    const pub = await page({ handle: 'anita', from: week.from, to: week.to }, db, clock)
+    expect(JSON.stringify(pub)).not.toMatch(/MG Road|zoom/)
+    expect(pub.eventTypes[0].has_address).toBe(true) // only that there is one
+    expect((await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock)).address).toBeUndefined()
+  })
+  it('in person without an address (before 0015, or none yet), or with a place changed since: no address anywhere', async () => {
+    for (const [meeting, details] of [['In person', { join_link: null, invite_note: null }], ['In person', null], ['Google Meet', { join_link: null, invite_note: null, address: '12 MG Road' }]] as const) {
+      const db: Db = { ...memoryDb({ meeting }).db, meetingDetails: async () => details }
+      const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, db, clock)
+      expect(r).not.toHaveProperty('address')
+      expect((await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).address).toBeUndefined()
+      expect((await page({ handle: 'anita', from: week.from, to: week.to }, db, clock)).eventTypes[0]).not.toHaveProperty('has_address')
+    }
   })
   it('a time that became busy in Google is refused', async () => {
     const { db } = memoryDb()

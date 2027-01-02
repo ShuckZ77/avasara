@@ -4,7 +4,7 @@
 // Rules: validate everything from the browser, re-check every time with the SAME scheduling code as the app
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
 import { inviteFor, tellGoogle } from './calendar-sync.ts'
-import { AvasaraError, hostCalls, linkInName, ONLINE_LINK } from './core/model.ts'
+import { AvasaraError, hostCalls, IN_PERSON, linkInName, ONLINE_LINK } from './core/model.ts'
 import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
@@ -72,14 +72,15 @@ export interface Db {
   hostByHandle(handle: string, since: Date): Promise<HostData | null>
   hostById(id: string, since: Date): Promise<HostData | null>
   bookingById(id: string): Promise<BookingRecord | null>
-  /** The host's own link and invite words for one meeting type; null when they set neither. */
+  /** The host's own link, address and invite words for one meeting type; null when they set none. */
   meetingDetails?(eventTypeId: string): Promise<MeetingDetails | null>
   /** Throws { code: '23P01' } when the time overlaps (the database's double-booking guard). */
   insertBooking(row: Omit<BookingRecord, 'created_at' | 'google_event_id' | 'meet_url'>): Promise<void>
   updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url' | 'google_calendar_id'>>): Promise<void>
 }
 
-export interface MeetingDetails { join_link: string | null; invite_note: string | null }
+/** `address`: missing until migration 0015 is run. */
+export interface MeetingDetails { join_link: string | null; invite_note: string | null; address?: string | null }
 
 export interface Clock {
   now(): Date
@@ -95,6 +96,8 @@ export interface GuestView {
   meetUrl?: string
   /** The host's own meeting link, for people who booked. */
   joinUrl?: string
+  /** Where an in-person meeting happens, for people who booked. */
+  address?: string
   /** The host's words about this meeting. */
   description?: string
   /** Google has the event, so it also emailed the guest an invite. After a move or cancel: Google accepted THIS change. */
@@ -178,7 +181,7 @@ export async function slots(input: unknown, db: Db, clock: Clock, calendars: Cal
   return { slots: freeStarts(ctx, from, to, now, busy).map((d) => d.toISOString()) }
 }
 
-/** What a guest's first view needs, in one answer. Same public columns as the public_profiles view. */
+/** What a guest's first view needs, in one answer. Never the address or the host's own link. */
 export interface PageView {
   profile: Pick<ProfileRow, 'id' | 'handle' | 'name' | 'headline' | 'place' | 'time_zone'>
   eventTypes: EventTypeRow[]
@@ -188,6 +191,9 @@ export interface PageView {
   paused?: true
 }
 const PAGE_TYPES = 5
+/** The columns of a meeting type guests may see. A fixed list, because db.ts reads the whole row. */
+const PUBLIC_TYPE = ['id', 'host_id', 'slug', 'title', 'description', 'meeting', 'duration_min', 'interval_min', 'buffer_before_min', 'buffer_after_min', 'min_notice_min', 'window_days', 'daily_cap', 'active', 'created_at'] as const
+const publicType = (row: EventTypeRow) => Object.fromEntries(PUBLIC_TYPE.map((k) => [k, row[k]])) as unknown as EventTypeRow
 
 /** POST slots { action: 'page', handle, from, to } -> profile + active meeting types + first free times.
  *  One call instead of three in a row: each trip from a phone in India to the server costs time. */
@@ -201,7 +207,10 @@ export async function page(input: unknown, db: Db, clock: Clock, calendars: Cale
   const [found] = await Promise.all([db.hostByHandle(handle, sinceFor(now)), guard.visitor('slots')])
   const host = found ?? fail('AVA-2001')
   const { id, name, headline, place, time_zone } = host.profile
-  const eventTypes = host.eventTypes.filter((e) => e.active).sort((a, z) => a.created_at.localeCompare(z.created_at))
+  const eventTypes = await Promise.all(host.eventTypes.filter((e) => e.active).sort((a, z) => a.created_at.localeCompare(z.created_at)).map(async (e) => {
+    const address = e.meeting === IN_PERSON ? (await soft('details', log, async () => db.meetingDetails?.(e.id), null))?.address : null
+    return { ...publicType(e), ...(address ? { has_address: true as const } : {}) }
+  }))
   const shown = { id, handle: host.profile.handle, name, headline, place, time_zone }
   if (eventTypes.length && await isPaused(calendars, id, now, log)) return { profile: shown, eventTypes, free: {}, paused: true }
   const cal = eventTypes.length ? await soft('connect', log, () => calendars.forHost(id), null) : null
@@ -216,7 +225,7 @@ export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log
   ((input as Body | null)?.action === 'page' ? page(input, ...rest) : slots(input, ...rest))
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
-export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; invited: boolean; /** Google is being tried again in the background. */ inviteLater?: true }> {
+export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; address?: string; invited: boolean; /** Google is being tried again in the background. */ inviteLater?: true }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -243,6 +252,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
     soft('details', log, async () => (await db.meetingDetails?.(ctx.eventType.id)) ?? null, null),
   ])
   const joinUrl = ctx.eventType.meeting === ONLINE_LINK ? details?.join_link ?? null : null
+  const address = ctx.eventType.meeting === IN_PERSON ? details?.address : null
   const DAY_MS = 86_400_000
   const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []
   const check = recheck(ctx, start, now, busy)
@@ -277,7 +287,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const sheet = await soft('sheet-connect', log, () => sheets.forHost(ctx.profile.id), null)
   if (sheet) await soft('sheet', log, () => sheet.upsert(sheetRow, true), undefined)
   if (sheets.notify) await soft('mail', log, () => sheets.notify!(ctx.profile.id, 'new', sheetRow), undefined)
-  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, joinUrl, invited: !!done, ...(!done && cal !== null && calendars.later ? { inviteLater: true as const } : {}) }
+  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, joinUrl, ...(address ? { address } : {}), invited: !!done, ...(!done && cal !== null && calendars.later ? { inviteLater: true as const } : {}) }
 }
 
 /** POST manage { action: get | cancel | reschedule, id, token, start? } -> the guest's view of the booking. */
@@ -340,11 +350,13 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     row = done ?? row
   }
 
-  const own = erow.meeting === ONLINE_LINK ? await soft('details', log, async () => (await db.meetingDetails?.(erow.id)) ?? null, null) : null
+  const details = erow.meeting === ONLINE_LINK || erow.meeting === IN_PERSON ? await soft('details', log, async () => db.meetingDetails?.(erow.id), null) : null
+  const joinUrl = erow.meeting === ONLINE_LINK ? details?.join_link ?? undefined : undefined
+  const address = erow.meeting === IN_PERSON ? details?.address || undefined : undefined
   if (action !== 'get') {
     const sheetRow: SheetBooking = {
       id, status: row.status, start: row.start_utc, end: row.end_utc, timeZone: host.profile.time_zone, meeting: erow.title,
-      guestName: row.guest_name, guestEmail: row.guest_email, guestPhone: row.guest_phone, notes: row.notes, meetUrl: row.meet_url ?? own?.join_link ?? null,
+      guestName: row.guest_name, guestEmail: row.guest_email, guestPhone: row.guest_phone, notes: row.notes, meetUrl: row.meet_url ?? joinUrl ?? null,
       source: row.source, createdAt: row.created_at, updatedAt: now.toISOString(),
     }
     const sheet = await soft('sheet-connect', log, () => sheets.forHost(host.profile.id), null)
@@ -357,7 +369,7 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     id, hostName: host.profile.name, hostHandle: host.profile.handle ?? '', hostTimeZone: host.profile.time_zone,
     hostPlace: host.profile.place ?? undefined, eventSlug: erow.slug, eventTitle: erow.title, durationMin: erow.duration_min,
     meeting: erow.meeting, start: row.start_utc, end: row.end_utc, status: row.status === 'failed' ? 'cancelled' : row.status,
-    meetUrl: row.meet_url ?? undefined, joinUrl: row.status === 'cancelled' ? undefined : own?.join_link ?? undefined,
+    meetUrl: row.meet_url ?? undefined, ...(row.status === 'cancelled' ? {} : { joinUrl, address }),
     description: erow.description ?? undefined, invited,
   }
 }

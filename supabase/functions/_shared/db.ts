@@ -8,7 +8,7 @@ import type { BookingRecord, Calendars, Db, Sheets, SheetSink } from './booking-
 import type { AttendingDeps } from './attending-api.ts'
 import type { BookingQuery } from './public-api.ts'
 import type { CleanEvent } from './track-api.ts'
-import { ONLINE_LINK } from './core/model.ts'
+import { IN_PERSON, ONLINE_LINK } from './core/model.ts'
 import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
@@ -39,9 +39,8 @@ export const sb = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), {
 /** Where guests open their private link. Set SITE_URL on your own installation. */
 export const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://bookavasara.pages.dev').replace(/\/+$/, '')
 
-const EVENT_COLS = 'id,host_id,slug,title,description,meeting,duration_min,interval_min,buffer_before_min,buffer_after_min,min_notice_min,window_days,daily_cap,active,created_at'
-const HOST = `id,handle,name,headline,time_zone,place,role,created_at,event_types(${EVENT_COLS}),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min),bookings(id,event_type_id,start_utc,end_utc,status)`
-const BOOKING = 'id,host_id,event_type_id,guest_name,guest_email,guest_phone,notes,start_utc,end_utc,status,source,manage_token_hash,google_event_id,google_calendar_id,meet_url,created_at'
+// Whole rows: a column a newer migration adds is simply there once it has been run. What guests get is a fixed list (publicType).
+const HOST = `id,handle,name,headline,time_zone,place,role,created_at,event_types(*),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min),bookings(id,event_type_id,start_utc,end_utc,status)`
 
 // deno-lint-ignore no-explicit-any
 function toHostData(r: any): HostData {
@@ -61,12 +60,12 @@ export const db: Db = {
   hostByHandle: (handle, since) => host('handle', handle, since),
   hostById: (id, since) => host('id', id, since),
   async bookingById(id) {
-    const { data, error } = await sb.from('bookings').select(BOOKING).eq('id', id).maybeSingle()
+    const { data, error } = await sb.from('bookings').select('*').eq('id', id).maybeSingle()
     if (error) throw error
     return data as BookingRecord | null
   },
   async meetingDetails(eventTypeId) {
-    const { data, error } = await sb.from('meeting_details').select('join_link,invite_note').eq('event_type_id', eventTypeId).maybeSingle()
+    const { data, error } = await sb.from('meeting_details').select('*').eq('event_type_id', eventTypeId).maybeSingle()
     if (error) throw error
     return data
   },
@@ -112,7 +111,7 @@ export const apiDeps = {
     return k ? { keyId: String(k.key_id), hostId: String(k.host_id), scope: k.scope as 'read' | 'full' } : null
   },
   async listBookings(hostId: string, q: BookingQuery) {
-    let f = sb.from('bookings').select(BOOKING).eq('host_id', hostId).neq('status', 'failed').gte('start_utc', q.from.toISOString()).lt('start_utc', q.to.toISOString())
+    let f = sb.from('bookings').select('*').eq('host_id', hostId).neq('status', 'failed').gte('start_utc', q.from.toISOString()).lt('start_utc', q.to.toISOString())
     if (q.status) f = f.eq('status', q.status)
     const { data, error } = await f.order('start_utc').limit(q.limit)
     if (error) throw error
@@ -347,7 +346,7 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
     },
     async bookingsForSheet(hostId) {
       const { data: p } = await sb.from('profiles').select('time_zone').eq('id', hostId).maybeSingle()
-      const { data } = await sb.from('bookings').select(`${BOOKING},event_types(title,meeting)`).eq('host_id', hostId).order('start_utc')
+      const { data } = await sb.from('bookings').select('*,event_types(title,meeting)').eq('host_id', hostId).order('start_utc')
       const links = await apiDeps.joinLinks(hostId).catch(() => new Map<string, string>())
       const { data: notes } = await sb.from('booking_notes').select('booking_id,body').eq('host_id', hostId)
       const noteOf = new Map((notes ?? []).map((n: { booking_id: string; body: string }) => [n.booking_id, n.body]))
@@ -391,18 +390,27 @@ export function attendingDeps(req: Request, log: (line: Record<string, unknown>)
       return error || !data.user?.email || !data.user.email_confirmed_at ? null : data.user.email
     },
     async bookingsFor(email, since, limit) {
-      // ilike: capital letters don't matter. Its wildcards are escaped, so "_" in an address means "_"; an address with
-      // "*" (PostgREST's own wildcard) falls back to an exact match. https://docs.postgrest.org/en/stable/references/api/tables_views.html#operators
-      const q = sb.from('bookings').select('id,start_utc,end_utc,status,meet_url,google_event_id,event_type_id,event_types!bookings_event_type_id_fkey(slug,title,description,duration_min,meeting),profiles!bookings_host_id_fkey(name,handle,time_zone,place)')
-      const { data, error } = await (email.includes('*') ? q.eq('guest_email', email) : q.ilike('guest_email', email.replace(/[\\%_]/g, '\\$&')))
-        .gte('start_utc', since.toISOString()).order('start_utc').limit(limit)
+      const COLS = 'id,start_utc,end_utc,status,meet_url,google_event_id,event_type_id,event_types!bookings_event_type_id_fkey(slug,title,description,duration_min,meeting),profiles!bookings_host_id_fkey(name,handle,time_zone,place)'
+      // The email goes in the request body, so it can't end up in a log of addresses. Embedding works on a function that
+      // returns table rows: https://docs.postgrest.org/en/stable/references/api/resource_embedding.html
+      let { data, error } = await sb.rpc('bookings_of_guest', { p_email: email }).select(COLS).gte('start_utc', since.toISOString()).order('start_utc').limit(limit)
+      if (error?.code === 'PGRST202') { // migration 0015 not run yet: https://docs.postgrest.org/en/stable/references/errors.html
+        // ilike: capital letters don't matter. Its wildcards are escaped, so "_" in an address means "_"; an address with
+        // "*" (PostgREST's own wildcard) falls back to an exact match. https://docs.postgrest.org/en/stable/references/api/tables_views.html#operators
+        const q = sb.from('bookings').select(COLS);
+        ({ data, error } = await (email.includes('*') ? q.eq('guest_email', email) : q.ilike('guest_email', email.replace(/[\\%_]/g, '\\$&')))
+          .gte('start_utc', since.toISOString()).order('start_utc').limit(limit))
+      }
       if (error) throw error
       // deno-lint-ignore no-explicit-any
       const rows = (data ?? []) as any[]
-      const own = rows.filter((r) => r.event_types?.meeting === ONLINE_LINK && r.status !== 'cancelled').map((r) => r.event_type_id)
-      const links = own.length ? (await sb.from('meeting_details').select('event_type_id,join_link').in('event_type_id', own)).data ?? [] : []
-      const linkOf = new Map(links.map((l: { event_type_id: string; join_link: string | null }) => [l.event_type_id, l.join_link]))
-      return rows.filter((r) => r.event_types && r.profiles).map((r) => ({ ...r, meeting: { ...r.event_types, join_link: linkOf.get(r.event_type_id) ?? null }, host: r.profiles }))
+      const own = rows.filter((r) => [ONLINE_LINK, IN_PERSON].includes(r.event_types?.meeting) && r.status !== 'cancelled').map((r) => r.event_type_id)
+      const details = own.length ? (await sb.from('meeting_details').select('*').in('event_type_id', own)).data ?? [] : []
+      const of = new Map(details.map((l: { event_type_id: string; join_link: string | null; address?: string | null }) => [l.event_type_id, l]))
+      return rows.filter((r) => r.event_types && r.profiles).map((r) => {
+        const d = of.get(r.event_type_id)
+        return { ...r, meeting: { ...r.event_types, join_link: r.event_types.meeting === ONLINE_LINK ? d?.join_link ?? null : null, address: d?.address }, host: r.profiles }
+      })
     },
     db, clock: { now: () => new Date(), site: SITE_URL }, calendars: calendars(), sheets: sheets(), guard: guardFor(req, log), log,
   }

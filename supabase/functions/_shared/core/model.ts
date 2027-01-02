@@ -23,6 +23,7 @@ export const IN_PERSON = 'In person'
 /** The host's own link: Zoom, Teams, Discord, Telegram... (EventType.joinLink). */
 export const ONLINE_LINK = 'Online link'
 export const MEETING_PLACES = [GOOGLE_MEET, PHONE_CALL, WHATSAPP_CALL, ONLINE_LINK, IN_PERSON]
+export const ADDRESS_MAX = 200
 /** The host calls the guest (phone or WhatsApp), so the guest must leave a number. */
 export const hostCalls = (meeting: string) => meeting === PHONE_CALL || meeting === WHATSAPP_CALL
 /** A Meet link is made unless the host calls the guest, uses their own link, or they meet in person. */
@@ -45,6 +46,9 @@ export interface EventType extends EventRules {
   joinLink?: string
   /** The host's own words in the calendar invite (core/invite.ts). Host only. */
   inviteNote?: string
+  /** For IN_PERSON: where. Like joinLink, never part of a public page; `hasAddress` is all a guest sees before booking. */
+  address?: string
+  hasAddress?: boolean
 }
 
 /** `availability`: weekly hours + date overrides, in the host's time zone. */

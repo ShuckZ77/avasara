@@ -2,7 +2,7 @@
 // same rule again in the background when Google failed. The booking is always saved first and is the truth.
 import type { BookingRecord, Calendars, Db, HostCalendar, MeetingDetails } from './booking-api.ts'
 import { fillNote } from './core/invite.ts'
-import { hostCalls, ONLINE_LINK, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
+import { hostCalls, IN_PERSON, ONLINE_LINK, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
 import { EVENT_IDS, eventIdFor, GoogleNotFound, type NewEvent } from './google.ts'
 
 /** A new event without its times: those always come from the booking as it is saved at that moment. */
@@ -21,14 +21,16 @@ export function inviteFor(b: BookingRecord, type: { title: string; meeting: stri
   const { guest_name: name, guest_phone: phone, notes } = b
   const byPhone = hostCalls(type.meeting)
   const joinUrl = type.meeting === ONLINE_LINK ? details?.join_link : null
+  const address = type.meeting === IN_PERSON ? details?.address : null
   return {
     bookingId: b.id, summary: inviteTitle(type.title, host, name), guestEmail: b.guest_email, guestName: name, meet: wantsMeet(type.meeting),
-    ...(joinUrl ? { location: joinUrl } : {}),
+    ...(joinUrl || address ? { location: joinUrl || address! } : {}),
     // HTML, which Google Calendar shows in the event and its emails (https://developers.google.com/calendar/api/v3/reference/events#description).
     // Every word a person typed is escaped; only our own links are links.
     description: [
       details?.invite_note ? esc(fillNote(details.invite_note, { guest: name, host, meeting: type.title })).replace(/\n/g, '<br>') : '',
       joinUrl ? `Join: <a href="${esc(joinUrl)}">${esc(joinUrl)}</a>` : '',
+      address ? esc(`Where: ${address}`).replace(/\n/g, '<br>') : '',
       byPhone ? esc(`${host} will call ${name} ${type.meeting === WHATSAPP_CALL ? 'on WhatsApp, ' : 'on '}${phone}.`) : '',
       // The guest's private link (token after the '#'), so the invite email itself lets them reschedule or cancel. First,
       // because it is what a guest looks for in the invite; then the guest's details under their own labels.
