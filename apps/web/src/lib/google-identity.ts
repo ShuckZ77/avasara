@@ -68,10 +68,10 @@ export function loadGoogleIdentity(timeoutMs = 8000): Promise<GoogleId> {
   return loading
 }
 
-/** A browser inside another app, where Google does not allow signing in. iPhone apps leave "Safari" out, and so does a
- *  page opened from the Home Screen, which is not one. https://developers.google.com/identity/gsi/web/guides/supported-browsers */
+/** A browser inside another app, where Google does not allow signing in. iPhone and iPad apps leave "Safari" out (an iPad
+ *  calls itself a Mac), and so does a page opened from the Home Screen, which is not one. https://developers.google.com/identity/gsi/web/guides/supported-browsers */
 export const insideAnApp = (ua = navigator.userAgent, home = (navigator as { standalone?: boolean }).standalone === true) =>
-  /; wv\)|FBAN|FBAV|Instagram/.test(ua) || (/iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua) && !home)
+  /; wv\)|FBAN|FBAV|Instagram/.test(ua) || (/(iPhone|iPad|iPod|Macintosh).*AppleWebKit/.test(ua) && !/Safari\//.test(ua) && !home)
 
 /** One-time nonce: Google gets the SHA-256 (hex), Supabase gets the raw value and checks they match (anti-replay). */
 export async function makeNonce(): Promise<{ raw: string; hashed: string }> {

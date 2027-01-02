@@ -40,11 +40,23 @@ it('refuses a changed, unsigned or broken token; an unknown key does not make us
   const { token, check, asked } = await google()
   const t = await token()
   const [h, , s] = t.split('.')
-  for (const bad of [`${t.slice(0, -4)}AAAA`, `${t}.x`, 'a.b.c', '', `${h}.${b64({ ...person, email: 'host@example.com' })}.${s}`, await token({}, { alg: 'none', kid: 'k1' }), await token({}, { alg: 'RS256', kid: 'zz' }), await token({}, { alg: 'RS256', kid: 'yy' }), `${t}${'a'.repeat(4096)}`]) expect(await check(bad)).toBeNull()
+  for (const bad of [`${t.slice(0, -4)}AAAA`, `${t}.x`, 'a.b.c', 'bnVsbA.bnVsbA.AA', '', `${h}.${b64({ ...person, email: 'host@example.com' })}.${s}`, await token({}, { alg: 'none', kid: 'k1' }), await token({}, { alg: 'RS256', kid: 'zz' }), await token({}, { alg: 'RS256', kid: 'yy' }), `${t}${'a'.repeat(4096)}`]) expect(await check(bad)).toBeNull()
   expect(asked.times).toBe(1)
 })
 it('throws when Google\'s keys can\'t be read: never "valid", never "refused"', async () => {
   const { token, check, asked } = await google()
   asked.down = true
   await expect(check(await token())).rejects.toThrow()
+  asked.down = false
+  expect(await check(await token())).not.toBeNull()
+  asked.down = true
+  await expect(check(await token(), NOW + 20_001_000)).rejects.toThrow() // old keys are not used past their time
+})
+it('a strange answer from Google does not throw away good keys', async () => {
+  let body: unknown = { keys: [{ kid: 'k1', n: 'AQ', e: 'AQAB', kty: 'RSA' }] }
+  const keyOf = googleKeys((async () => new Response(JSON.stringify(body))) as typeof fetch)
+  expect(await keyOf('k1', NOW)).toBeDefined()
+  let later = NOW
+  for (body of [{}, null, { keys: [] }]) await expect(keyOf('new', later += 61_000)).rejects.toThrow()
+  expect(await keyOf('k1', later)).toBeDefined()
 })

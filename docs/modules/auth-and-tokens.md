@@ -19,7 +19,7 @@ A host can turn on "Guests must sign in with Google" for a meeting type (Booking
 - **Who may skip it** is decided on the server, never by something in the request: an API key (`api`), and the host's own session for "Book next" (`host-actions { action: 'host-book' }`, `hostBook`), only on the host's own page.
 - **Google's keys can't be read:** AVA-9001, try again. Never a booking without the check.
 - **`GOOGLE_CLIENT_ID`** (functions) and `VITE_GOOGLE_CLIENT_ID` (site) must be the same ID, as for the calendar. A build without one hides the switch.
-- **Inside another website** (`/embed`) the guest gets a link to the same meeting in a new tab. **Inside another app's browser**, where Google refuses sign-in, a link to copy (`insideAnApp` in `lib/google-identity.ts`). Which apps really open links that way is not tested on phones yet.
+- **Inside another website** (`/embed`) the guest gets a link to the same meeting in a new tab. **Inside another app's browser**, where Google refuses sign-in, a link to copy (`insideAnApp` in `lib/google-identity.ts`). For an app it doesn't know, the same link appears once Google's button was tapped. Which apps really open links that way is not tested on phones yet.
 
 ## What can go wrong
 

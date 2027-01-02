@@ -15,7 +15,9 @@ export function googleKeys(f: typeof fetch) {
     asked = now
     const res = await f(GOOGLE_KEYS, { signal: AbortSignal.timeout(5_000) })
     if (!res.ok) throw new Error('google keys')
-    keys = ((await res.json()) as { keys: Key[] }).keys
+    const got = ((await res.json()) as { keys?: Key[] } | null)?.keys
+    if (!Array.isArray(got) || !got.length) throw new Error('google keys') // what we have stays
+    keys = got
     until = now + Math.min(86_400, Number(/max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1] ?? 3600)) * 1000
     return keys.find((k) => k.kid === kid)
   }
@@ -35,7 +37,7 @@ export async function googlePerson(token: string, clientId: string, keyOf: Retur
   if (!clientId || !s || extra !== undefined || token.length > 4096) return null
   let head: Record<string, unknown>, body: Record<string, unknown>, sig: Uint8Array
   try { head = json(h); body = json(p); sig = unb64u(s) } catch { return null }
-  if (head.alg !== 'RS256' || typeof head.kid !== 'string') return null
+  if (!head || !body || head.alg !== 'RS256' || typeof head.kid !== 'string') return null
   const k = await keyOf(head.kid, now)
   if (!k) return null
   const key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: k.n, e: k.e }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify'])

@@ -236,6 +236,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
 
   async function confirm(e: React.FormEvent) {
     e.preventDefault()
+    if (signIn && !who) return
     const errs = detailProblems(guest, { byPhone, hostName: bookFor ? 'you' : host.name.split(' ')[0], tz, questions: event?.questions })
     setErrors(errs)
     if (Object.keys(errs).length) {

@@ -155,6 +155,17 @@ it('Google blocked: says what to do, and trying again loads it', async () => {
   expect(screen.getByText(/^Booking as/)).toBeInTheDocument()
 })
 
+it('an app we don’t know: after Google’s button was tapped, the way out is there', async () => {
+  await turn(true)
+  page()
+  await toDetails()
+  await waitFor(() => expect(answer).toBeDefined())
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
+  fireEvent.blur(window)
+  expect(screen.getByText(/Google didn’t let you sign in here\?/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Copy link' })).toHaveAttribute('type', 'button')
+})
+
 it('inside a website: a link to the same meeting in a new tab, and no Google', async () => {
   await turn(true)
   page(undefined, true)
@@ -175,11 +186,31 @@ it('inside another app: the link to copy', async () => {
   expect(loadGoogleIdentity).not.toHaveBeenCalled()
 })
 
+it('inside another app, switched on while typing: Copy link sends no booking, and shows the link when copying is not allowed', async () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 7; wv) AppleWebKit/537.36 Version/4.0 Chrome/130 Mobile Safari/537.36')
+  sessionStorage.setItem('avasara-src', 'whatsapp')
+  const book = vi.spyOn(store, 'createBooking')
+  page()
+  await toDetails()
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rahul' } })
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'typed@example.com' } })
+  await turn(true)
+  confirm()
+  fireEvent.click(await screen.findByRole('button', { name: 'Copy link' }, { timeout: 3000 }))
+  expect(await screen.findByText(/\/u\/anita\?meeting=demo-class&src=whatsapp$/)).toBeInTheDocument()
+  expect(book).toHaveBeenCalledTimes(1)
+  sessionStorage.clear()
+})
+
 it('knows an app’s own browser from Chrome, Safari and the Home Screen', () => {
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)'
   expect(insideAnApp(`${iphone} Mobile/15E148 Instagram 300.0`, false)).toBe(true)
   expect(insideAnApp(`${iphone} Mobile/15E148`, false)).toBe(true)
   expect(insideAnApp(`${iphone} Mobile/15E148`, true)).toBe(false)
+  const ipad = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)'
+  expect(insideAnApp(ipad, false)).toBe(true)
+  expect(insideAnApp(`${ipad} Version/18.0 Safari/605.1.15`, false)).toBe(false)
+  expect(insideAnApp('Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:130.0) Gecko/20100101 Firefox/130.0', false)).toBe(false)
   expect(insideAnApp(`${iphone} Version/18.0 Mobile/15E148 Safari/604.1`, false)).toBe(false)
   expect(insideAnApp(`${iphone} CriOS/130.0 Mobile/15E148 Safari/604.1`, false)).toBe(false)
   expect(insideAnApp('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36', false)).toBe(false)
