@@ -62,6 +62,7 @@ describe('Google client', () => {
     await moveEvent(g, 'at', 'evt1', new Date('2027-01-04T06:00:00Z'), new Date('2027-01-04T06:30:00Z'))
     expect(calls[1]).toMatchObject({ method: 'PATCH' })
     expect(await cancelEvent(g, 'at', 'evt1')).toBe('gone') // already deleted (410) is not an error
+    expect(await cancelEvent({ ...g, fetch: async () => new Response('{}', { status: 404 }) }, 'at', 'evt1')).toBe('unseen') // maybe another account's
     expect(calls[2].url.searchParams.get('sendUpdates')).toBe('all')
   })
   it('a phone call or in-person meeting gets no Meet link', async () => {

@@ -20,7 +20,7 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
    - `booked`: overlaps an Avasara booking
    - `daily_cap`: the host already has the most bookings of THIS meeting type that day (other types don't count); the same for a new booking and a move
 4. **Output**: free slots in UTC. The browser shows them in the guest's time zone.
-5. **Booking** (`book` function): re-check the slot (fresh `freeBusy` call + rules), insert the booking row, then create the Google event. The database rejects overlaps on its own (see Guard).
+5. **Booking** (`book` function): re-check the slot (fresh `freeBusy` call + rules), insert the booking row, then create the Google event. The database rejects overlaps on its own (see Guard). Right after saving, and after a move, it looks once more at the other bookings: two guests checked at the same moment can otherwise both pass "most per day" or a break. The later one is set to `failed` (a move goes back) and gets AVA-3001.
 
 ## Speed of the booking page
 - **One call** for the first view: `slots` with `{ action: 'page' }` returns the profile, active meetings and free times for 8 days (first 5 meeting types). `SupabaseStore` shows those times for up to a minute; a booking try drops them.

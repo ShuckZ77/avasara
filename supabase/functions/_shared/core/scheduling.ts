@@ -14,7 +14,7 @@ export interface HostData {
   eventTypes: EventTypeRow[]
   weekly: WeeklyRow[]
   overrides: OverrideRow[]
-  bookings: BusyBooking[]
+  bookings: (BusyBooking & { created_at?: string })[]
 }
 
 export interface SchedulingContext {

@@ -57,7 +57,7 @@ function setup() {
   const g = { clientId: '', clientSecret: '', fetch }
   const cal: HostCalendar = {
     busy: async () => [], create: async (e) => ({ ...(await createEvent(g, 't', e)), calendarId: null }),
-    move: (id, start, end) => moveEvent(g, 't', id, start, end), cancel: (id) => cancelEvent(g, 't', id),
+    move: (id, start, end) => moveEvent(g, 't', id, start, end), cancel: async (id) => (await cancelEvent(g, 't', id) === 'removed' ? 'removed' : 'gone'),
   }
   const calendars: Calendars = { forHost: async () => cal, later: (_what, work) => { jobs.push(work) } }
   return {

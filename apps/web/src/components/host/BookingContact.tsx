@@ -49,7 +49,7 @@ export function BookingContact({ b, timeZone, remindAs, coming }: { b: HostBooki
         // WhatsApp click-to-chat: https://faq.whatsapp.com/5913398998672934
         <Button variant="outline" asChild className={action}><a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${b.guestName}, ${b.guestPhone}`}><MessageCircle aria-hidden="true" />WhatsApp</a></Button>
       )}
-      {b.guestEmail && <Button variant="outline" asChild className={action}><a href={`mailto:${b.guestEmail}`} aria-label={`Email ${b.guestName}`}><Mail aria-hidden="true" />Email</a></Button>}
+      {b.guestEmail && <Button variant="outline" asChild className={action}><a href={`mailto:${encodeURIComponent(b.guestEmail)}`} aria-label={`Email ${b.guestName}`}><Mail aria-hidden="true" />Email</a></Button>}
     </div>
   )
 }

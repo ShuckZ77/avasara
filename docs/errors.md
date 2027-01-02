@@ -20,7 +20,7 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-2007 | Host | Booking not found | "That booking was not found." | Wrong id or another host's booking |
 | AVA-2008 | Host | "Delete my account" while a meeting is not over (HTTP 409) | How many meetings, and "Cancel them in Bookings first, or wait until they are over." | `_shared/account-api.ts`; guests must never be left with a dead link |
 | AVA-2009 | Host | "Delete my account" stopped half way (HTTP 503) | "We couldn't finish deleting your account. Try again..." and to connect Google again if they keep it | Sign-in service or database failed after Google access ended. The log line `account: delete` has the kind of error. Pressing again is safe |
-| AVA-3001 | Booking | Slot no longer free | "Someone just took that time. Pick another." | Overlap constraint or Google busy re-check |
+| AVA-3001 | Booking | Slot no longer free | "Someone just took that time. Pick another." | Overlap constraint, Google busy re-check, or the second look right after saving (most per day, breaks) |
 | AVA-3002 | Booking | Calendar event creation failed | "We couldn't create the meeting. The host has been notified." | See logs with requestId; Google 4xx/5xx |
 | AVA-3003 | Booking | Form validation failed | Field-level messages | Check `form` schema |
 | AVA-3004 | Booking | Too many attempts from this address, guest email, host page or booking (HTTP 429) | What happened, how long to wait and what to do instead (`limitMessage`) | Limits in `core/limits.ts`; the function log says which (`limited`) |

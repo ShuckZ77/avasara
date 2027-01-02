@@ -45,7 +45,7 @@ export const sb = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), {
 export const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://bookavasara.pages.dev').replace(/\/+$/, '')
 
 // Whole rows: a column a newer migration adds is simply there once it has been run. What guests get is a fixed list (publicType).
-const HOST = `id,handle,name,headline,time_zone,place,role,created_at,event_types(*),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min),bookings(id,event_type_id,start_utc,end_utc,status)`
+const HOST = `id,handle,name,headline,time_zone,place,role,created_at,event_types(*),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min),bookings(id,event_type_id,start_utc,end_utc,status,created_at)`
 
 // deno-lint-ignore no-explicit-any
 function toHostData(r: any): HostData {
@@ -216,7 +216,11 @@ export function calendars(): Calendars {
             throw e
           }
         },
-        cancel: (id, calendarId = calId) => g.use(() => cancelEvent(googleCfg, at, id, calendarId ?? 'primary')),
+        cancel: async (id, calendarId = calId) => {
+          const r = await g.use(() => cancelEvent(googleCfg, at, id, calendarId ?? 'primary'))
+          if (r === 'unseen' && calendarId && calendarId !== calId) throw new GoogleError('calendar out of reach', 404)
+          return r === 'unseen' ? 'gone' : r
+        },
         deleted: (id, calendarId) => g.use(() => eventDeleted(googleCfg, at, id, calendarId ?? 'primary')),
       }
     },

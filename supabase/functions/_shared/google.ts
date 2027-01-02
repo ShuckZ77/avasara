@@ -163,11 +163,13 @@ export async function moveEvent(g: GoogleDeps, token: string, eventId: string, s
   if (res.status === 404 || res.status === 410 || (await json(res)).status === 'cancelled') throw new GoogleNotFound('event')
 }
 
-/** Cancel an event; Google tells the guest. Nothing there (404, or 410 once deleted) is not an error, just 'gone'.
+/** Cancel an event; Google tells the guest. Already deleted (410) is not an error, just 'gone'. 404 is 'unseen': never made,
+ *  or in a calendar this account can't see.
  *  https://developers.google.com/calendar/api/v3/reference/events/delete */
-export async function cancelEvent(g: GoogleDeps, token: string, eventId: string, calendarId = 'primary'): Promise<'removed' | 'gone'> {
+export async function cancelEvent(g: GoogleDeps, token: string, eventId: string, calendarId = 'primary'): Promise<'removed' | 'gone' | 'unseen'> {
   const res = await g.fetch(`${cal(calendarId)}/${encodeURIComponent(eventId)}?sendUpdates=all`, { method: 'DELETE', headers: auth(token) })
-  if (res.status === 404 || res.status === 410) return 'gone'
+  if (res.status === 410) return 'gone'
+  if (res.status === 404) return 'unseen'
   if (!res.ok) await json(res)
   return 'removed'
 }

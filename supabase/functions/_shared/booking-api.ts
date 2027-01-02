@@ -27,7 +27,8 @@ export interface HostCalendar {
   /** `calendarId`: the calendar the event is in, as stored with the booking (null = main calendar). Throws GoogleNotFound
    *  when the host deleted the event or its calendar. */
   move(eventId: string, start: Date, end: Date, calendarId?: string | null): Promise<void>
-  /** Without `calendarId`: where new bookings go. 'gone': it wasn't there. */
+  /** Without `calendarId`: where new bookings go. 'gone': it wasn't there. Throws when the event is in another
+   *  calendar that can't be reached (the host connected a different Google account), so nobody is told it worked. */
   cancel(eventId: string, calendarId?: string | null): Promise<'removed' | 'gone' | void>
   /** Did the host delete this event in Google? Throws when Google can't say. */
   deleted?(eventId: string, calendarId?: string | null): Promise<boolean>
@@ -270,6 +271,20 @@ export interface BookedBy {
   google?: (credential: string) => Promise<GooglePerson | null>
 }
 
+/** Right after saving: does the time still fit beside the host's other bookings? Two people can be checked at the same moment,
+ *  before either is saved. The database refuses a real overlap; "most per day" and breaks between meetings are looked at again
+ *  here. `first`: only bookings made before this one count, so of two new ones exactly one stays. Our own trouble: it stays. */
+function crowdedOut(b: BookingRecord, slug: string, first: boolean, now: Date, db: Db, log: Log): Promise<boolean> {
+  return soft('second-look', log, async () => {
+    const host = await db.hostById(b.host_id, sinceFor(now))
+    if (!host) return false
+    const made = (x: { id: string; created_at?: string }) => Date.parse(x.created_at ?? '') || 0
+    const mine = host.bookings.find((x) => x.id === b.id) ?? b
+    const others = host.bookings.filter((x) => x.id !== b.id && (!first || made(x) < made(mine) || (made(x) === made(mine) && x.id < b.id)))
+    return !recheck(schedulingContext({ ...host, bookings: others }, slug), new Date(b.start_utc), now).ok
+  }, false)
+}
+
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes?, answers?, credential? }, source?, botToken? } -> receipt with the private token.
  *  `credential`: the guest's Google sign-in. When the meeting asks for one, name and email come from it, not from the form. */
 export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard, how: BookedBy = {}): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; address?: string; changeUntil?: string; invited: boolean; /** Google is being tried again in the background. */ inviteLater?: true }> {
@@ -333,6 +348,10 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   } catch (e) {
     if (dbCode(e) === '23P01') fail('AVA-3001') // someone else took it between the check and the insert
     throw e
+  }
+  if (await crowdedOut(saved, erow.slug, true, now, db, log)) {
+    await db.updateBooking(id, { status: 'failed' })
+    fail('AVA-3001')
   }
   // The event in the host's calendar, with a Meet link; Google emails the guest the invite.
   const link = clock.site ? `${clock.site}/b/${id}#${token}` : undefined
@@ -423,7 +442,13 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     }
     // Cancelled or moved by the other side while we asked Google: start again from what is true now.
     if (saved === false) return changeBooking('reschedule', (await db.bookingById(id)) ?? fail('AVA-3006'), newStart, db, clock, calendars, log, sheets, guard, guest)
+    const before = row
     row = { ...row, ...change }
+    if (await crowdedOut(row, erow.slug, false, now, db, log)) {
+      const back = Object.fromEntries(Object.keys(change).map((k) => [k, before[k as keyof BookingRecord]])) as typeof change
+      // The old time can be gone by now: then the move stands, which is better than no booking.
+      if (await soft('move-back', log, () => db.updateBooking(id, back, row), false) !== false) fail('AVA-3001')
+    }
     const done = await tell('move')
     invited = !!done
     row = done ?? row

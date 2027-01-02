@@ -36,7 +36,7 @@ function memoryDb(intro: Partial<EventTypeRow> = {}) {
     async bookingById(id) { const b = rows.find((x) => x.id === id); return b ? { ...b } : null },
     async insertBooking(row) {
       if (rows.some((b) => active(b) && overlaps(b, row))) throw { code: '23P01' } // bookings_no_overlap
-      rows.push({ ...(intro.change_notice_min === undefined ? {} : AFTER_0016), ...row, created_at: NOW.toISOString() })
+      rows.push({ ...(intro.change_notice_min === undefined ? {} : AFTER_0016), ...row, created_at: new Date(NOW.getTime() + rows.length).toISOString() })
     },
     async updateBooking(id, patch, still) {
       const b = rows.find((x) => x.id === id)!
@@ -149,6 +149,23 @@ describe('book', () => {
     const req = { handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }
     await book(req, racing, clock)
     expect(await code(book(req, racing, clock))).toBe('AVA-3001')
+  })
+  it.each([['most per day', { daily_cap: 1 }, '05:30'], ['a break between meetings', { buffer_after_min: 30, interval_min: 30 }, '05:00']] as const)('two guests at the same moment: %s still holds, and one of them gets the time', async (_what, rule, second) => {
+    const { db, rows } = memoryDb(rule)
+    const early: Db = { ...db, hostByHandle: async (h, s) => ({ ...(await db.hostByHandle(h, s))!, bookings: [] }) } // both read before either is saved
+    const at = (t: string) => code(book({ handle: 'anita', eventSlug: 'intro', start: `2027-01-05T${t}:00Z`, guest: { ...guest, email: `g${t.slice(0, 2)}@example.com` } }, early, clock))
+    expect((await Promise.all([at('04:30'), at(second)])).sort()).toEqual(['AVA-3001', 'no error'])
+    expect(rows.map((r) => r.status).sort()).toEqual(['confirmed', 'failed'])
+  })
+  it('a move that no longer fits once it is saved goes back to its old time', async () => {
+    const { db, rows } = memoryDb({ daily_cap: 1 })
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-05T04:30:00Z', guest }, db, clock)
+    const meanwhile = { forHost: async () => { // someone books Wednesday while we ask Google
+      rows.push({ ...rows[0], id: '99999999-9999-4999-8999-999999999999', start_utc: '2027-01-06T04:30:00.000Z', end_utc: '2027-01-06T05:00:00.000Z' })
+      return null
+    } }
+    expect(await code(manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-06T05:30:00Z' }, db, clock, meanwhile))).toBe('AVA-3001')
+    expect(rows[0]).toMatchObject({ status: 'confirmed', start_utc: '2027-01-05T04:30:00.000Z', end_utc: '2027-01-05T05:00:00.000Z' })
   })
   it('refuses times that are not slots, too soon, and bad guest details', async () => {
     const { db, rows } = memoryDb()
