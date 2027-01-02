@@ -146,6 +146,7 @@ describe('BookingPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't hear back")
+    expect(localStorage.getItem('avasara-events')).toContain('"name":"page_failed"')
     expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('Rahul Verma')
 

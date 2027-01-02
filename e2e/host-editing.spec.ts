@@ -76,3 +76,43 @@ test('a phone-call meeting asks the guest for a number; the confirmation needs n
   await page.getByRole('button', { name: 'Confirm booking' }).click()
   await expect(page.getByRole('heading', { name: "You're booked" })).toBeVisible()
 })
+
+test('a link to one meeting; an empty week leads to the next free time; My Home says what to do next', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setUpHost(page, 'anita')
+  // Nobody has booked: the one next step is to share. "Later" puts it away, also after a reload.
+  const next = page.getByRole('region', { name: 'Next step' })
+  await expect(next.getByRole('link', { name: 'Share on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=/)
+  await next.getByRole('button', { name: 'Later' }).click()
+  await expect(next).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Your setup' })).toBeVisible()
+  await expect(next).toHaveCount(0)
+  await page.getByRole('link', { name: 'Open website and API' }).click()
+  await expect(page).toHaveURL(/#\/app\/connect$/)
+
+  const menu = page.getByRole('navigation', { name: 'Host menu' })
+  await menu.getByRole('link', { name: 'Hours' }).click()
+  for (const day of ['04', '05', '06', '07', '08']) {
+    await page.getByLabel('Date').fill(`2027-01-${day}`)
+    await page.getByRole('button', { name: 'Add day off' }).click()
+    await expect(page.getByRole('button', { name: `Remove day off 2027-01-${day}` })).toBeVisible()
+  }
+
+  await menu.getByRole('link', { name: 'Meetings' }).click()
+  await page.getByRole('button', { name: 'New meeting type' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Exam prep')
+  await page.getByRole('button', { name: 'Add meeting type' }).click()
+  await page.getByRole('button', { name: 'Copy link for Exam prep' }).click()
+  await expect(page.getByText('Copied')).toBeVisible()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  expect(link).toMatch(/#\/u\/anita\?meeting=exam-prep$/)
+
+  await page.goto('about:blank')
+  await page.goto(link)
+  await expect(page.getByText('Exam prep').filter({ visible: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Find the next free time' }).click()
+  await expect(page.getByText(/Monday,? .*11/)).toBeVisible()
+  await page.getByRole('group', { name: /times$/ }).getByRole('button').first().click()
+  await expect(page.getByRole('button', { name: /^Continue/ })).toBeEnabled()
+})

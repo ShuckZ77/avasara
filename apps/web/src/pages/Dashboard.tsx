@@ -37,7 +37,7 @@ export function Dashboard() {
   const step = nextStep({ cloud: google.cloud, status: google.status, eventTypes: host.eventTypes, addresses, bookings: bookings.items && bookings.items.length, later: isLater })
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Greeting welcome={!!welcome} connected={!!connected} items={bookings.items} style={at(0)} />
       {unsaved?.length && <p role="alert" className="rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5 text-[14px] text-warning">We couldn't save your {unsaved.join(', ')}. Add {unsaved.length > 1 ? 'them' : 'it'} in <Link to="/app/meetings">Meetings</Link>.</p>}
       {step && <NextStep key={step.kind} step={step} google={google} url={linkFor(host.profile.handle)} style={at(1)} onLater={() => { putOff(step.kind); setPutOff((n) => n + 1) }} />}
@@ -54,7 +54,7 @@ function SetupCard({ host, style }: { host: HostAccount; style: CSSProperties })
   const rows = [
     { Icon: Video, title: 'Meeting types', to: '/app/meetings', link: 'Edit', line: host.eventTypes.map((e) => (e.active ? e.title : `${e.title} (paused)`)).join(', ') },
     { Icon: Clock, title: 'Your hours', to: '/app/hours', link: 'Edit', line: hoursLine(host.availability.weekly) },
-    { Icon: Code, title: 'Website and API', to: '/app/connect', link: 'Open', line: 'Put your link on your website, or connect your CRM.' },
+    { Icon: Code, title: 'Website and API', to: '/app/connect', link: 'Open', line: 'Put it on your site, or connect a CRM.' },
   ]
   return (
     <section aria-labelledby="h-setup" className="stagger rounded-2xl border border-line bg-surface p-5" style={style}>
