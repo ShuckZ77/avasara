@@ -43,6 +43,12 @@ export function icsFile(e: CalendarEvent): string {
     `SUMMARY:${esc(e.title)}`,
     `DESCRIPTION:${esc(e.description)}`,
     ...(e.location ? [`LOCATION:${esc(e.location)}`] : []),
+    // One reminder, an hour before. https://datatracker.ietf.org/doc/html/rfc5545#section-3.6.6
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${esc(e.title)}`,
+    'TRIGGER:-PT1H',
+    'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
     '',
