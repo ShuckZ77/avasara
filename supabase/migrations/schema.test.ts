@@ -10,8 +10,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql', '0013_avasara_calendar.sql', '0014_avasara_calendar_for_all.sql', '0015_safety_address_alerts.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql', '0013_avasara_calendar.sql', '0014_avasara_calendar_for_all.sql', '0015_safety_address_alerts.sql', '0016_questions_changes_marks.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const SQL15 = readFileSync(join(__dirname, '0015_safety_address_alerts.sql'), 'utf8')
+const SQL16 = readFileSync(join(__dirname, '0016_questions_changes_marks.sql'), 'utf8')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -509,16 +510,72 @@ describe.each([
     await db.query(`update public.profiles set calendar_mode = 'avasara', avasara_calendar_id = null where id = $1`, [A])
   })
 
-  it('0015 can be run twice: the app sees version 15, and a newer number is never turned back', async () => {
+  it('0015 and 0016 can be run twice: the app sees version 16, and 0015 never turns it back', async () => {
     const version = async () => (await as<{ v: number }>('authenticated', A, 'select public.schema_version() as v')).rows[0].v
-    await db.exec(SQL15)
-    expect(await version()).toBe(15)
-    expect((await as('service_role', null, 'select public.schema_version() as v')).rows).toEqual([{ v: 15 }])
-    await expect(as('anon', null, 'select public.schema_version()')).rejects.toThrow(/permission denied/)
-    await db.exec(`begin; create or replace function public.schema_version() returns int language sql immutable set search_path = '' as 'select 16'`)
+    await db.exec(SQL16)
+    expect(await version()).toBe(16)
     await db.exec(SQL15)
     expect(await version()).toBe(16)
+    expect((await as('service_role', null, 'select public.schema_version() as v')).rows).toEqual([{ v: 16 }])
+    await expect(as('anon', null, 'select public.schema_version()')).rejects.toThrow(/permission denied/)
+    await db.exec('begin; drop function public.schema_version()')
+    await db.exec(SQL15)
+    expect(await version()).toBe(15) // 0015 on its own
     await db.exec('rollback')
+  })
+
+  it('0016: how late guests may change and the questions, per meeting: set by its host, with limits', async () => {
+    const mine = '10000000-0000-0000-0000-000000000001'
+    const set = (column: string, value: unknown, uid = A) => as('authenticated', uid, `update public.event_types set ${column} = $1 where id = '${mine}'`, [value])
+    expect((await db.query(`select change_notice_min, questions, guest_google from public.event_types where id = '${mine}'`)).rows).toEqual([{ change_notice_min: 1440, questions: [], guest_google: false }])
+    await set('change_notice_min', 60)
+    await expect(set('change_notice_min', 90)).rejects.toThrow(/check/)
+    expect((await set('change_notice_min', 0, B)).affectedRows).toBe(0) // another host's meeting
+    const q = (id: string, label = 'Which class?') => ({ id, type: 'short', label, required: true })
+    await set('questions', JSON.stringify(['a1b2', 'b1b2', 'c1b2', 'd1b2', 'e1b2'].map((id) => q(id, 'x'.repeat(120)))))
+    await expect(set('questions', JSON.stringify(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => q(id))))).rejects.toThrow(/check/)
+    await expect(set('questions', JSON.stringify([q('a1b2', 'x'.repeat(6000))]))).rejects.toThrow(/check/)
+    await expect(set('questions', '{"a":1}')).rejects.toThrow(/check/)
+    await expect(as('anon', null, 'select questions from public.event_types')).rejects.toThrow(/permission denied/)
+    await set('questions', '[]')
+    await set('change_notice_min', 1440)
+  })
+
+  it('0016: older bookings keep the old rule; only the server writes answers, the rule and the late cancel', async () => {
+    const S = (sql: string, p: unknown[] = []) => as('service_role', null, sql, p)
+    await S(`insert into public.bookings (host_id, event_type_id, guest_name, guest_email, start_utc, end_utc, manage_token_hash)
+      values ('${B}', '10000000-0000-0000-0000-000000000002', 'Old Style', 'g@x.io', '2027-06-01T05:00:00Z', '2027-06-01T05:30:00Z', 'h')`)
+    expect((await S(`select change_notice_min, answers, guest_verified, late_cancel, coming_start, attended from public.bookings where guest_name = 'Old Style'`)).rows)
+      .toEqual([{ change_notice_min: null, answers: null, guest_verified: false, late_cancel: false, coming_start: null, attended: null }])
+    const insert = (answers: string) => S(`insert into public.bookings (host_id, event_type_id, guest_name, guest_email, start_utc, end_utc, manage_token_hash, change_notice_min, answers)
+      values ('${B}', '10000000-0000-0000-0000-000000000002', 'New Style', 'g@x.io', '2027-06-02T05:00:00Z', '2027-06-02T05:30:00Z', 'h', 1440, $1)`, [answers])
+    const five = (a: string) => JSON.stringify([1, 2, 3, 4, 5].map((n) => ({ q: `${n}${'q'.repeat(119)}`, a })))
+    await expect(insert(five('a'.repeat(4000)))).rejects.toThrow(/check/)
+    await expect(insert('{"q":"x","a":"y"}')).rejects.toThrow(/check/)
+    await insert(five('"'.repeat(1000))) // the longest answers the app allows, and every letter needs escaping
+    expect((await as('authenticated', B, `select jsonb_array_length(answers) as n from public.bookings where guest_name = 'New Style'`)).rows).toEqual([{ n: 5 }])
+    for (const change of ['answers = null', 'change_notice_min = 0', 'late_cancel = true', 'attended = true', 'coming_start = now()']) {
+      await expect(as('authenticated', B, `update public.bookings set ${change} where guest_name = 'New Style'`), change).rejects.toThrow(/permission denied/)
+    }
+    await expect(S(`update public.bookings set answers = null where guest_name = 'New Style'`)).rejects.toThrow(/permission denied/) // answers never change
+    expect((await S(`update public.bookings set status = 'cancelled', late_cancel = true, change_notice_min = null, attended = null where guest_name = 'New Style'`)).affectedRows).toBe(1)
+  })
+
+  it('0016: a host marks who came, only on their own booking, only once it has started and while it stands', async () => {
+    const add = async (host: string, et: string, from: string, status = 'confirmed') => (await db.query<{ id: string }>(
+      `insert into public.bookings (host_id, event_type_id, guest_name, guest_email, start_utc, end_utc, status, manage_token_hash)
+       values ($1, $2, 'Mark', 'm@x.io', now() + $3::interval, now() + $3::interval + interval '30 minutes', $4, 'h') returning id`, [host, et, from, status])).rows[0].id
+    const mark = (uid: string, id: string, came: boolean | null) => as('authenticated', uid, 'select public.mark_attended($1, $2)', [id, came])
+    const marked = async (id: string) => (await db.query<{ attended: boolean | null }>('select attended from public.bookings where id = $1', [id])).rows[0].attended
+    const et = '10000000-0000-0000-0000-000000000002'
+    const running = await add(B, et, '-10 minutes')
+    await mark(B, running, true); expect(await marked(running)).toBe(true)
+    await mark(B, running, false); expect(await marked(running)).toBe(false)
+    await mark(B, running, null); expect(await marked(running)).toBeNull()
+    await expect(mark(A, running, true)).rejects.toMatchObject({ code: 'P0002' })
+    await expect(as('anon', null, 'select public.mark_attended($1, true)', [running])).rejects.toThrow(/permission denied/)
+    await expect(mark(B, await add(B, et, '2 days'), true)).rejects.toMatchObject({ code: 'P0002' })
+    await expect(mark(B, await add(B, et, '-2 days', 'cancelled'), true)).rejects.toMatchObject({ code: 'P0002' })
   })
 
   it('a link name someone gave up stays theirs for 12 months, also after the account is deleted', async () => {
@@ -630,3 +687,12 @@ describe.each([
     expect((await db.query('select 1 from public.push_devices')).rows).toHaveLength(0)
   })
 })
+
+it('0016 without 0015 stops and changes nothing', async () => {
+  const old = new PGlite({ extensions: { btree_gist } })
+  await old.exec(SUPABASE_STUB)
+  await old.exec(SQL.slice(0, SQL.indexOf(SQL15)))
+  await expect(old.exec(SQL16)).rejects.toThrow('Run 0015 first, then this file again.')
+  expect((await old.query(`select 1 from information_schema.columns where column_name in ('questions', 'attended')`)).rows).toEqual([])
+  await old.close()
+}, 60_000)

@@ -36,6 +36,7 @@ Running a file twice gives an error such as "already exists". That is harmless: 
 | `0013_avasara_calendar` | Lets bookings go into an "Avasara" calendar in the host's own Google account instead of the main one (so Google needs no review). Adds a per-host switch that only the owner can turn on while testing, the calendar's ID (kept on the profile so a reconnect finds the same calendar), and which calendar each booking's event is in | 30 Dec 2026 |
 | `0014_avasara_calendar_for_all` | Everyone's bookings go into their own "Avasara" calendar (new hosts start that way; existing hosts are asked to reconnect once). Adds your reminder choices (an email and a pop-up before each meeting, which you set on My Home). Removes the booking-emails table and its Gmail keys | 30 Dec 2026 |
 | `0015_safety_address_alerts` | Old link names stay yours for 12 months, nobody can download the list of hosts, a daily cap on counted visits, the address of in-person meetings, and a table for alert devices. Explained below | **Not yet** |
+| `0016_questions_changes_marks` | Your own questions to guests, until when a guest may move or cancel, and who came. Explained below | **Not yet** |
 
 ## Waiting for you: 0015
 
@@ -64,3 +65,29 @@ Running a file twice gives an error such as "already exists". That is harmless: 
 | An old tab is still open | The same check fails in that tab | Reload the tab |
 | Run twice | Nothing changes | Nothing |
 | A red message | Nothing was changed: the file is all or nothing | Send the message |
+
+## Then: 0016
+
+**When:** after 0015, and after the code of the questions, the time limit and "Came / Didn't come" is live. The app works without it; only these new parts stay hidden.
+
+**How:** the same way. SQL Editor, New query, paste all of `supabase/migrations/0016_questions_changes_marks.sql`, press Run. It should say "Success. No rows returned".
+
+**What it does, step by step:**
+1. **Checks for 0015.** If 0015 was not run yet, it stops with "Run 0015 first, then this file again." and changes nothing.
+2. **Three new boxes on each meeting type:** until when a guest may change a booking (it starts at 24 hours before), your questions (at most 5), and a switch for guest sign-in with Google. The switch is off and nothing uses it yet.
+3. **New boxes on each booking:** the time limit as it was when the guest booked, the guest's answers, "can't come" said after the limit, "yes, I'm coming", and came or didn't come. Only you and our server can read the answers, like notes.
+4. **A small job, "mark who came".** It works only for your own booking, and only once the meeting has started.
+5. **The version number** becomes 16, so the app shows the new settings.
+
+**What changes for you:** from then on, guests can move or cancel a NEW booking only until 24 hours before, unless you pick another limit in Meetings. After the limit they can still tell you they can't come. Bookings already made keep the old rule: until the meeting starts.
+
+**What it doesn't touch:** no booking, host or meeting is changed or deleted.
+
+**If something is off:**
+
+| What happened | Result | What to do |
+| --- | --- | --- |
+| "Run 0015 first, then this file again." | Nothing was changed | Run 0015, then this file again |
+| Run before the code is live | Nothing breaks. New bookings keep the old rule | Nothing |
+| Run twice, or 0015 again after it | Nothing changes | Nothing |
+| A red message | Nothing was changed | Send the message |
