@@ -34,6 +34,13 @@ describe('host cancels a booking', () => {
     expect(await hostActions({ action: 'cancel', id: ID }, 'Bearer good', deps)).toEqual({ ok: true })
     expect(calls).toEqual([])
   })
+  it('sends no alert: the host did it themselves', async () => {
+    const { deps } = setup({})
+    let told = 0
+    deps.sheets = { ...deps.sheets!, notify: async () => { told++ } }
+    await hostActions({ action: 'cancel', id: ID }, 'Bearer good', deps)
+    expect(told).toBe(0)
+  })
   it('private note: saved and copied to the sheet, also on a cancelled booking; only for the host\'s own, up to the limit', async () => {
     const { deps, calls } = setup({ status: 'cancelled' })
     await hostActions({ action: 'note', id: ID, note: ' Bring the report ' }, 'Bearer good', deps)
