@@ -1,0 +1,33 @@
+import { expect, test } from './fixtures'
+
+test('mornings and evenings, set by keyboard in setup; the guest sees no times in the gap', async ({ page }) => {
+  await page.goto('#/login')
+  await page.getByRole('button', { name: 'Continue with Google' }).click()
+  await page.getByLabel('Your name').fill('Anita Rao')
+  await page.getByLabel('Link name').fill('anita')
+  await expect(page.getByText('Available')).toBeVisible()
+  await page.getByRole('button', { name: /^Next/ }).click()
+
+  await page.getByRole('combobox', { name: 'Monday, first hours, end' }).selectOption('12:00')
+  await page.getByRole('button', { name: 'Add more hours on Monday' }).press('Enter')
+  const start = page.getByRole('combobox', { name: 'Monday, second hours, start' })
+  await expect(start).toBeFocused()
+  await start.selectOption('11:00')
+  await expect(page.getByRole('alert')).toHaveText(/^These hours overlap/)
+  await expect(page.getByRole('button', { name: /^Next/ })).toBeDisabled()
+  await start.selectOption('17:00')
+  await page.getByRole('combobox', { name: 'Monday, second hours, end' }).selectOption('20:00')
+  await page.getByRole('button', { name: 'Copy Monday’s hours to all open days' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
+  await expect(page.getByRole('combobox', { name: 'Friday, second hours, start' })).toHaveValue('17:00')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.getByRole('button', { name: 'Create my link' }).click()
+  await expect(page.getByText('Mon to Fri, 9 AM to 12 PM and 5 PM to 8 PM')).toBeVisible()
+
+  await page.goto('#/u/anita')
+  await page.getByRole('button', { name: /^Tuesday/ }).click()
+  await expect(page.getByRole('button', { name: /^Morning, 6 times, 9:00.11:30 AM$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Afternoon, no times' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Evening, 6 times, 5:00.7:30 PM$/ })).toBeVisible()
+})

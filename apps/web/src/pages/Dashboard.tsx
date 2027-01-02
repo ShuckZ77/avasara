@@ -81,7 +81,7 @@ function SetupCard({ host, style }: { host: HostAccount; style: CSSProperties })
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-action-tint text-accent-ink"><Icon className="size-4" aria-hidden="true" /></span>
             <div className="min-w-0 flex-1">
               <p className="text-[14.5px] font-medium">{title}</p>
-              <p className="line-clamp-2 text-[13.5px] wrap-anywhere text-muted-foreground">{line}</p>
+              <p className={cn('text-[13.5px] wrap-anywhere text-muted-foreground', to === '/app/meetings' && 'line-clamp-2')}>{line}</p>
             </div>
             <Link to={to} aria-label={`${link} ${title.toLowerCase().replace('api', 'API')}`} className="tap shrink-0 rounded-full px-2.5 py-1 text-[13px] font-medium transition-colors hover:bg-action-tint">{link}</Link>
           </li>

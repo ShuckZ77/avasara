@@ -18,6 +18,7 @@ export function TutorsAndCoaches() {
 
       <h2>Keep control of your day</h2>
       <ul>
+        <li><b>Hours</b> can have two parts a day, such as mornings and evenings.</li>
         <li><b>Minimum notice</b> stops someone booking a class that starts in five minutes.</li>
         <li><b>Most per day</b> limits how many of each meeting type you take.</li>
         <li><b>Your own questions</b>, up to five for each meeting type: for example the student’s class and subject, so you are ready before the demo.</li>
