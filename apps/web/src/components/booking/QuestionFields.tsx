@@ -23,7 +23,7 @@ export function QuestionFields({ questions, answers, errors = {}, onChange }: { 
       const many = q.type === 'many'
       const picked = many ? (Array.isArray(given) ? given : []) : [given]
       return (
-        <fieldset key={q.id} role={many ? undefined : 'radiogroup'} aria-describedby={marks['aria-describedby']}>
+        <fieldset key={q.id} role={many ? undefined : 'radiogroup'} aria-invalid={many ? undefined : !!error} aria-describedby={marks['aria-describedby']}>
           <legend className="mb-1.5 text-[14px] font-medium wrap-anywhere">{label}</legend>
           <div className={many ? 'grid gap-2' : 'flex flex-wrap gap-2'}>
             {q.choices!.map((c, i) => (
@@ -55,9 +55,10 @@ export function QuestionFields({ questions, answers, errors = {}, onChange }: { 
       )
     }
     const max = ANSWER_MAX[q.type], left = max - text.length
-    const field = { id, maxLength: max, value: text, onChange: (e: { target: { value: string } }) => set(e.target.value), ...marks }
+    const hint = left <= 100 ? `${left} left` : undefined
+    const field = { id, maxLength: max, value: text, onChange: (e: { target: { value: string } }) => set(e.target.value), ...marks, ...(hint && !error ? { 'aria-describedby': `${id}-hint` } : {}) }
     return (
-      <Field key={q.id} id={id} label={label} error={error} hint={left <= 100 ? `${left} left` : undefined}>
+      <Field key={q.id} id={id} label={label} error={error} hint={hint}>
         {q.type === 'short' ? <Input {...field} /> : <textarea rows={3} {...field} className={AREA} />}
       </Field>
     )

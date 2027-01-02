@@ -22,7 +22,9 @@ it('two answers, then all of them, before the notes; as text', () => {
 })
 
 it('one or two short answers need no button; a long one does', () => {
-  render(<FromGuest b={booking({ answers: answers.slice(0, 2) })} />)
+  // Nothing may be cut off without a button to read the rest: 200 letters can need more than 4 lines on a phone.
+  const short = render(<FromGuest b={booking({ answers: [answers[1], { q: 'Topic', a: 'w'.repeat(200) }] })} />)
+  expect(short.container.querySelector('.line-clamp-4')).toBeNull()
   expect(screen.queryByRole('button')).toBeNull()
   render(<FromGuest b={booking({ answers: [{ q: 'X', a: 'word '.repeat(100) }] })} />)
   expect(screen.getByRole('button', { name: 'Show all of the answer from Rahul Verma' })).toBeInTheDocument()

@@ -54,6 +54,8 @@ it('asks, points at the first missing one without telling analytics more than "q
   expect(screen.getByText('Choose one.')).toBeInTheDocument()
   expect(screen.getByText('Answer this question.')).toBeInTheDocument()
   expect(document.activeElement).toBe(screen.getByRole('radio', { name: '9' }))
+  expect(screen.getByRole('radiogroup', { name: 'Which class?' })).toBeInvalid()
+  expect(screen.getByRole('radiogroup', { name: 'Which class?' })).toHaveAccessibleDescription('Choose one.')
   expect(track).toHaveBeenCalledWith('details_invalid', { fields: ['question'] })
   expect(create).not.toHaveBeenCalled()
   // The wording is text, never markup.
@@ -82,6 +84,13 @@ it('the note waits behind a link; an optional choice can be taken back; the last
   expect(screen.queryByRole('textbox', { name: /^Anything to share/ })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Add a note' }))
   expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Anything to share before the meeting? (optional)' }))
+  // Back from the times with a note, then emptied: the box stays while they write.
+  const note = () => screen.getByRole('textbox', { name: /^Anything to share/ })
+  fireEvent.change(note(), { target: { value: 'Hi' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Change time' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Continue/ }))
+  fireEvent.change(note(), { target: { value: '' } })
+  expect(note()).toHaveValue('')
   const nine = screen.getByRole('radio', { name: '9' })
   fireEvent.click(nine)
   expect(nine).toBeChecked()
@@ -90,7 +99,7 @@ it('the note waits behind a link; an optional choice can be taken back; the last
   fill('Topic', 'x'.repeat(99))
   expect(screen.queryByText(/ left$/)).toBeNull()
   fill('Topic', 'x'.repeat(150))
-  expect(screen.getByText('50 left')).toBeInTheDocument()
+  expect(screen.getByLabelText('Topic')).toHaveAccessibleDescription('50 left')
   expect(screen.getByText(/^Please don’t share passwords/)).toBeInTheDocument()
 })
 

@@ -39,7 +39,7 @@ export function GuestFields({ details, onChange, errors, event, hostName, demo }
       </Field>
       <QuestionFields questions={questions} answers={details.answers} errors={errors.answers} onChange={(answers) => onChange({ ...details, answers })} />
       {questions.length > 0 && !noting && !details.notes ? <button type="button" onClick={() => setNoting(true)} className="tap justify-self-start text-[14px] font-medium text-accent-ink hover:underline">Add a note</button> : <Field id="f-notes" label="Anything to share before the meeting? (optional)">
-        <textarea id="f-notes" autoFocus={noting} maxLength={1000} rows={3} placeholder={demo ? PLACEHOLDER.guestNotes : 'For example, what you would like to talk about.'} value={details.notes} onChange={(e) => onChange({ ...details, notes: e.target.value })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
+        <textarea id="f-notes" autoFocus={noting} maxLength={1000} rows={3} placeholder={demo ? PLACEHOLDER.guestNotes : 'For example, what you would like to talk about.'} value={details.notes} onChange={(e) => { setNoting(true); onChange({ ...details, notes: e.target.value }) }} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
       </Field>}
       {questions.some((q) => !hasChoices(q.type)) && <p className="text-[13px] text-muted-foreground">Please don’t share passwords, ID numbers or medical details here.</p>}
     </div>

@@ -8,6 +8,7 @@ export function FromGuest({ b }: { b: HostBooking }) {
   const [all, setAll] = useState(false)
   const answers = b.answers ?? []
   const more = answers.length > 2
+  // Cut only when there is a button to read the rest.
   const long = answers.slice(0, 2).some(({ a }) => a.length > 200 || a.split('\n').length > 4)
   return (
     <>
@@ -17,7 +18,7 @@ export function FromGuest({ b }: { b: HostBooking }) {
             {(all ? answers : answers.slice(0, 2)).map(({ q, a }, i) => (
               <div key={i}>
                 <dt className="wrap-anywhere text-muted-foreground">{q}</dt>
-                <dd className={cn('wrap-anywhere whitespace-pre-line', !all && 'line-clamp-4')}>{a}</dd>
+                <dd className={cn('wrap-anywhere whitespace-pre-line', !all && (more || long) && 'line-clamp-4')}>{a}</dd>
               </div>
             ))}
           </dl>
