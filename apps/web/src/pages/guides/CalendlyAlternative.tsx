@@ -18,7 +18,7 @@ export function CalendlyAlternative() {
     <GuideLayout
       path="/guides/calendly-alternative"
       title="A free, open-source Calendly alternative"
-      answer="Avasara is a free booking link for people who use Google Calendar. You can add as many meeting types as you need, and your bookings go into your own Google account. If you need team scheduling or lots of integrations, Calendly or Cal.com will suit you better today."
+      answer="Avasara is a free booking link for people who use Google Calendar. You can add up to 50 meeting types, and your bookings go into your own Google account. If you need team scheduling or lots of integrations, Calendly or Cal.com will suit you better today."
     >
       <h2>Is Calendly free?</h2>
       <p>Yes, for one event type and one calendar. Automatic reminders need a paid plan. The next plan is $10 a seat a month when paid yearly. <a href="https://calendly.com/pricing">Calendly’s prices</a>, checked on 2 January 2027.</p>
@@ -31,6 +31,7 @@ export function CalendlyAlternative() {
       <p className="text-[14px] text-muted-foreground">
         Checked on 2 January 2027. Plans change, so confirm on each company’s page:{' '}
         <a href="https://calendly.com/pricing">Calendly</a>, <a href="https://cal.com/pricing">Cal.com</a>,{' '}
+        <a href="https://cal.com/features/workflows">Cal.com’s reminders</a>,{' '}
         <a href="https://cal.com/blog/cal-com-goes-closed-source-why">Cal.com’s move to closed source</a>,{' '}
         <a href="https://support.google.com/calendar/answer/16287038">Google Calendar</a>.
       </p>

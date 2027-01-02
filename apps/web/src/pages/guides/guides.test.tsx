@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import { MemoryRouter } from 'react-router-dom'
+import { MAX_MEETING_TYPES } from '@core/limits.ts'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { HostBooking } from '@/data/store'
 import { cancelledText, movedText, reminderText } from '@/lib/host-messages'
@@ -41,6 +42,14 @@ it('answers the two questions people ask about Calendly and Cal.com', () => {
   show(CalendlyAlternative)
   expect(screen.getByRole('heading', { name: 'Is Calendly free?' }).nextElementSibling).toHaveTextContent(/one event type and one calendar/)
   expect(screen.getByRole('heading', { name: 'Is Cal.com still open source?' }).nextElementSibling).toHaveTextContent(/April 2026.*Cal\.diy/)
+})
+
+it('gives the real meeting type limit, and a source for the reminders of Cal.com', () => {
+  const { container } = show(CalendlyAlternative)
+  expect(container.textContent).toContain(`up to ${MAX_MEETING_TYPES} meeting types`)
+  expect(screen.getByRole('cell', { name: `Up to ${MAX_MEETING_TYPES}` })).toBeInTheDocument()
+  expect(container.textContent).not.toMatch(/as many meeting types/)
+  expect(container.querySelector('a[href="https://cal.com/features/workflows"]')).toBeInTheDocument()
 })
 
 it('says plainly that the booking is a link and not a bot', () => {
