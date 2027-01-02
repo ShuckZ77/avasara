@@ -30,7 +30,7 @@ test('phone tour', async ({ page }, info) => {
   await page.getByRole('button', { name: /QR code/ }).click(); await shot('06-home')
 
   await page.goto('#/app/meetings'); await page.getByRole('button', { name: 'New meeting type' }).click()
-  await page.getByRole('button', { name: 'Interview' }).click(); await page.getByLabel(/Message in the invite/).fill('Hi {guest}, see you soon.\n{host}'); await shot('07-meeting-editor')
+  await page.getByRole('button', { name: 'Interview' }).click(); await page.getByRole('button', { name: /^Message in the invite/ }).click(); await page.getByLabel(/^Your message/).fill('Hi {guest}, see you soon.\n{host}'); await shot('07-meeting-editor')
   await page.getByRole('button', { name: 'Add meeting type' }).click(); await page.getByRole('button', { name: 'Pause Interview' }).click()
   await expect(page.getByText(/is paused. Guests/)).toBeVisible(); await shot('08-meetings')
   await page.getByRole('button', { name: 'Delete Interview' }).click(); await expect(page.getByRole('dialog')).toBeVisible(); await shot('09-confirm')
