@@ -11,11 +11,11 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
 ## How it works
 
 1. **Inputs**: event type (duration, buffers before/after, minimum notice, booking window in days, daily cap), the host's weekly hours in the host's time zone, date overrides, existing Avasara bookings, and Google busy blocks from `freeBusy`.
-2. **Candidate slots** (`slots.ts`): for each day in the window, turn the host's working hours into UTC ranges (`tz.ts`, using `Intl.DateTimeFormat`), then step through them by the slot interval (default = duration).
+2. **Candidate slots** (`slots.ts`): for each day in the window, turn the host's working hours into UTC ranges (`tz.ts`, using `Intl.DateTimeFormat`), then step through them by the slot interval. Without a stored interval, step = duration + the longer of the two breaks, so start times leave room for the break (60 + 15 minutes: 9:00, 10:15, 11:30). Several ranges in a day work: those that touch or overlap become one, each of the others starts its own row of times, and a meeting never crosses a gap. No screen for a second range yet.
 3. **Filter** each candidate, recording *why* it was removed (the debug panel shows these reasons):
    - `outside_hours`: not fully inside working hours
    - `min_notice`: starts too soon
-   - `buffer`: the slot plus its buffers touches another booking
+   - `buffer`: too close to another meeting. Each booking keeps the breaks of its own meeting type (also a paused one), so the gap is the longer of "my break" and "their break", never the sum. Google busy blocks have no break of their own
    - `google_busy`: overlaps a Google busy block
    - `booked`: overlaps an Avasara booking
    - `daily_cap`: host already has the max bookings that day
@@ -59,6 +59,7 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
   | Host | 60 / hour, 200 / day | Caps the damage of a many-address attack |
   | One booking, moves | 6 / day | Each move emails people; cancelling is never limited |
   | Visitor address, private link | 120 / 10 min | |
+  | Visitor address, counted visits | 120 / 10 min, 300 / day | Keeps one sender from filling the events table |
 
   - Address = `cf-connecting-ip` only. `x-forwarded-for` can be faked; Cloudflare refuses a faked `cf-connecting-ip` (tested live, 403).
   - Counters: table `rate_limits`, reached only through `take_limits()`; keys are keyed hashes (no addresses or emails).

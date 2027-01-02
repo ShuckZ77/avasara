@@ -40,4 +40,19 @@ describe('shared scheduling (browser + server)', () => {
     expect(recheck(ctx, new Date('2027-01-04T05:00:00Z'), NOW)).toMatchObject({ ok: false, code: 'AVA-3001' })
     expect(recheck(ctx, new Date('2027-01-04T05:30:00Z'), NOW)).toMatchObject({ ok: true })
   })
+  it('a booking brings the break of its own meeting type, also when that type is paused', () => {
+    const d = data()
+    d.eventTypes[1].buffer_after_min = 15 // the paused type
+    d.bookings[0].event_type_id = 'e2'
+    expect(freeStarts(schedulingContext(d, 'intro'), ...day, NOW).map(ist)).toEqual(['10:00', '11:30'])
+    d.bookings[0].event_type_id = 'e1' // booked as the type without a break
+    expect(freeStarts(schedulingContext(d, 'intro'), ...day, NOW).map(ist)).toEqual(['10:00', '11:00', '11:30'])
+  })
+  it('moving a booking ignores its own break too', () => {
+    const d = data()
+    Object.assign(d.eventTypes[0], { buffer_after_min: 15, interval_min: 30 })
+    d.bookings[0].event_type_id = 'e1'
+    expect(freeStarts(schedulingContext(d, 'intro'), ...day, NOW).map(ist)).toEqual(['11:30'])
+    expect(freeStarts(schedulingContext(d, 'intro', 'b1'), ...day, NOW).map(ist)).toEqual(['10:00', '10:30', '11:00', '11:30'])
+  })
 })

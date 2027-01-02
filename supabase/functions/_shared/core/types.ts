@@ -7,6 +7,9 @@ export interface TimeRange {
   end: Date
 }
 
+/** A booking already made, with the breaks of ITS OWN meeting type around it. */
+export interface BookedRange extends TimeRange { bufferBeforeMin?: number; bufferAfterMin?: number }
+
 /** Working hours for one weekday in the host's time zone. 0 = Sunday … 6 = Saturday. `end` may be '24:00'. */
 export interface WeeklyHours {
   weekday: number
@@ -45,7 +48,7 @@ export interface SlotInput {
   /** Busy blocks from the host's calendar provider (Google today, Microsoft later). */
   busy: TimeRange[]
   /** Avasara bookings with status confirmed or pending. */
-  bookings: TimeRange[]
+  bookings: BookedRange[]
   /** The range the guest is looking at. */
   from: Date
   to: Date

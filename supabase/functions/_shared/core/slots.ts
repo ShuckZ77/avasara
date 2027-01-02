@@ -22,12 +22,21 @@ function rangesFor(date: string, input: SlotInput): TimeRange[] {
       end: zonedToUtc(r.end > r.start ? date : addDays(date, 1), r.end, input.hostTimeZone),
     }))
     .filter((r) => r.end > r.start)
+    // Ranges that overlap or touch become one, so a meeting can run across the join and every start is judged once.
+    .sort((a, b) => a.start.getTime() - b.start.getTime())
+    .reduce<TimeRange[]>((out, r) => {
+      const last = out[out.length - 1]
+      if (!last || r.start > last.end) out.push(r)
+      else if (r.end > last.end) last.end = r.end
+      return out
+    }, [])
 }
 
 export function buildSlots(input: SlotInput): SlotResult {
   const { rules, hostTimeZone: tz, now } = input
   const duration = rules.durationMin * MIN
-  const step = (rules.intervalMin ?? rules.durationMin) * MIN
+  // Start times leave room for the break. Without it, a correct break would hide every second time.
+  const step = (rules.intervalMin ?? rules.durationMin + Math.max(rules.bufferBeforeMin ?? 0, rules.bufferAfterMin ?? 0)) * MIN
   if (duration <= 0 || step <= 0) throw new Error('durationMin and intervalMin must be positive')
 
   const earliest = now.getTime() + (rules.minNoticeMin ?? 0) * MIN
@@ -38,6 +47,8 @@ export function buildSlots(input: SlotInput): SlotResult {
   const before = (rules.bufferBeforeMin ?? 0) * MIN
   const after = (rules.bufferAfterMin ?? 0) * MIN
   const taken = [...input.busy, ...input.bookings]
+  // Each booking with its own breaks. The gap between two meetings is the longer of the two breaks, never their sum.
+  const withBreaks = input.bookings.map((b) => ({ start: new Date(b.start.getTime() - (b.bufferBeforeMin ?? 0) * MIN), end: new Date(b.end.getTime() + (b.bufferAfterMin ?? 0) * MIN) }))
 
   // Bookings per host-local date, for the daily cap.
   const perDay = new Map<string, number>()
@@ -49,7 +60,7 @@ export function buildSlots(input: SlotInput): SlotResult {
   const free: TimeRange[] = []
   const hidden: SlotResult['hidden'] = []
   const hide = (start: number, reason: HiddenReason) => hidden.push({ start: new Date(start), reason })
-  // Overlapping hour ranges (two rows for one weekday) must not produce duplicate slots.
+  // A range that runs past midnight can meet the next day's first one: judge each start once.
   const seen = new Set<number>()
 
   // Walk host-local dates covering [from, to), one day of slack each side for zones far from UTC.
@@ -68,7 +79,7 @@ export function buildSlots(input: SlotInput): SlotResult {
         else if (s < earliest) hide(s, 'min_notice')
         else if (input.bookings.some((b) => overlaps(slot, b))) hide(s, 'booked')
         else if (input.busy.some((b) => overlaps(slot, b))) hide(s, 'google_busy')
-        else if ((before || after) && taken.some((b) => overlaps(padded, b))) hide(s, 'buffer')
+        else if (taken.some((b) => overlaps(padded, b)) || withBreaks.some((b) => overlaps(slot, b))) hide(s, 'buffer')
         else if (capped) hide(s, 'daily_cap')
         else free.push(slot)
       }

@@ -4,10 +4,10 @@ import { checkBookable, type BookableResult } from './booking.ts'
 import { AvasaraError, type Availability, type EventType, type Profile } from './model.ts'
 import { availabilityFromRows, eventTypeFromRow, profileFromRow, type EventTypeRow, type OverrideRow, type ProfileRow, type WeeklyRow } from './rows.ts'
 import { buildSlots } from './slots.ts'
-import type { TimeRange } from './types.ts'
+import type { BookedRange, TimeRange } from './types.ts'
 
 /** A booking as far as scheduling cares: when, and whether it still holds the time. */
-export interface BusyBooking { id: string; start_utc: string; end_utc: string; status: string }
+export interface BusyBooking { id: string; start_utc: string; end_utc: string; status: string; event_type_id?: string }
 
 export interface HostData {
   profile: ProfileRow
@@ -22,7 +22,7 @@ export interface SchedulingContext {
   eventType: EventType
   availability: Availability
   /** Active bookings (pending + confirmed) that block time. */
-  bookings: TimeRange[]
+  bookings: BookedRange[]
 }
 
 /** Context for one ACTIVE meeting type (AVA-2002 otherwise). `ignoreBookingId`: a booking being moved frees its own slot. */
@@ -35,7 +35,10 @@ export function schedulingContext(d: HostData, eventSlug: string, ignoreBookingI
     availability: availabilityFromRows(d.profile.id, d.weekly, d.overrides),
     bookings: d.bookings
       .filter((b) => b.id !== ignoreBookingId && (b.status === 'confirmed' || b.status === 'pending'))
-      .map((b) => ({ start: new Date(b.start_utc), end: new Date(b.end_utc) })),
+      .map((b) => {
+        const own = d.eventTypes.find((e) => e.id === b.event_type_id) // paused types count too: their bookings still stand
+        return { start: new Date(b.start_utc), end: new Date(b.end_utc), bufferBeforeMin: own?.buffer_before_min, bufferAfterMin: own?.buffer_after_min }
+      }),
   }
 }
 

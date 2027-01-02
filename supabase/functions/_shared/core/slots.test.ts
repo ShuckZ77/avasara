@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { checkBookable } from './booking.ts'
 import { buildSlots } from './slots.ts'
 import { toZoned, zonedToUtc } from './tz.ts'
-import type { SlotInput } from './types.ts'
+import type { BookedRange, EventRules, SlotInput } from './types.ts'
 
 const IST = 'Asia/Kolkata'
 const NY = 'America/New_York'
@@ -78,12 +79,12 @@ describe('buildSlots', () => {
   })
 
   it('buffer: before and after buffers keep space around busy blocks', () => {
-    const i = input({ rules: { durationMin: 30, bufferBeforeMin: 10, bufferAfterMin: 15 }, busy: [range(MON, '10:00', '10:30')] })
+    const i = input({ rules: { durationMin: 30, intervalMin: 30, bufferBeforeMin: 10, bufferAfterMin: 15 }, busy: [range(MON, '10:00', '10:30')] })
     expect(hiddenMap(i)).toEqual({ '09:30': 'buffer', '10:00': 'google_busy', '10:30': 'buffer' })
   })
 
   it('buffer applies to Avasara bookings too', () => {
-    const i = input({ rules: { durationMin: 30, bufferAfterMin: 15 }, bookings: [range(MON, '11:00', '11:30')] })
+    const i = input({ rules: { durationMin: 30, intervalMin: 30, bufferAfterMin: 15 }, bookings: [range(MON, '11:00', '11:30')] })
     expect(hiddenMap(i)['10:30']).toBe('buffer')
   })
 
@@ -191,5 +192,76 @@ describe('input edge cases (independent review)', () => {
     })
     expect(buildSlots(i).free.map((s) => toZoned(s.start, SYD).time)).toContain('16:30')
     expect(buildSlots(i).free).toHaveLength(16)
+  })
+})
+
+describe('breaks count both ways', () => {
+  const ten = (o: Partial<BookedRange> = {}): BookedRange => ({ ...range(MON, '10:00', '11:00'), ...o })
+  const on = (rules: Partial<EventRules>, ...bookings: BookedRange[]) =>
+    input({ rules: { durationMin: 60, ...rules }, weeklyHours: [{ weekday: 1, start: '09:00', end: '15:00' }], bookings })
+
+  it('the break after a booking hides the time right after it', () => {
+    expect(freeTimes(on({ bufferAfterMin: 15 }, ten({ bufferAfterMin: 15 })))).toEqual(['11:30', '12:45', '14:00'])
+    expect(freeTimes(on({ bufferAfterMin: 15, intervalMin: 15 }, ten({ bufferAfterMin: 15 })))[0]).toBe('11:15')
+  })
+  it('the gap is the longer of the two breaks, never their sum', () => {
+    expect(freeTimes(on({ bufferBeforeMin: 15, intervalMin: 15 }, ten({ bufferAfterMin: 15 }))).slice(0, 2)).toEqual(['09:00', '11:15'])
+  })
+  it('two meeting types: each booking keeps the break of its own type', () => {
+    expect(freeTimes(on({}, ten({ bufferAfterMin: 10 })))).toEqual(['09:00', '12:00', '13:00', '14:00'])
+    expect(freeTimes(on({}, ten({ bufferBeforeMin: 5 })))).toEqual(['11:00', '12:00', '13:00', '14:00'])
+  })
+  it('no breaks: back to back is fine', () => {
+    expect(freeTimes(on({}, ten()))).toEqual(['09:00', '11:00', '12:00', '13:00', '14:00'])
+  })
+  it('the check before saving agrees with the list', () => {
+    const i = on({ bufferAfterMin: 15, intervalMin: 60 }, ten({ bufferAfterMin: 15 }))
+    expect(checkBookable(i, at(MON, '11:00'))).toMatchObject({ ok: false, code: 'AVA-3001', reason: 'buffer' })
+    for (const s of buildSlots(i).free) expect(checkBookable(i, s.start)).toMatchObject({ ok: true })
+  })
+})
+
+describe('start times leave room for the break', () => {
+  /** 9 to 5, each guest takes the first (or last) free time until the day is full. */
+  function fullDay(rules: EventRules, pick: 0 | -1 = 0): string[] {
+    const bookings: BookedRange[] = []
+    for (;;) {
+      const next = buildSlots(input({ rules, weeklyHours: [{ weekday: 1, start: '09:00', end: '17:00' }], bookings })).free.at(pick)
+      if (!next) return bookings.map((b) => local(b.start))
+      bookings.push({ ...next, bufferBeforeMin: rules.bufferBeforeMin, bufferAfterMin: rules.bufferAfterMin })
+    }
+  }
+  it.each([['Coaching', 60, 15, 6], ['Demo class', 30, 10, 12], ['Doctor visit', 15, 5, 24], ['Interview', 45, 15, 8]])('%s, %i + %i min: %i a day', (_name, durationMin, bufferAfterMin, most) => {
+    expect(fullDay({ durationMin, bufferAfterMin })).toHaveLength(most)
+    expect(fullDay({ durationMin, bufferAfterMin }, -1)).toHaveLength(most)
+  })
+  it('steps by the longer of the two breaks', () => {
+    expect(fullDay({ durationMin: 60, bufferBeforeMin: 15, bufferAfterMin: 10 }).slice(0, 3)).toEqual(['09:00', '10:15', '11:30'])
+  })
+  it('a stored interval still wins', () => {
+    expect(freeTimes(input({ rules: { durationMin: 60, bufferAfterMin: 15, intervalMin: 30 } })).slice(0, 2)).toEqual(['09:00', '09:30'])
+  })
+})
+
+describe('several ranges in one day', () => {
+  const day = (rules: EventRules, ...ranges: [string, string][]) => input({ rules, weeklyHours: ranges.map(([start, end]) => ({ weekday: 1, start, end })) })
+  const hour: EventRules = { durationMin: 60 }
+  it('each range starts its own row of times, in any order', () => {
+    expect(freeTimes(day(hour, ['17:00', '19:00'], ['09:00', '11:00']))).toEqual(['09:00', '10:00', '17:00', '18:00'])
+  })
+  it('ranges that touch or overlap become one', () => {
+    expect(freeTimes(day({ durationMin: 90 }, ['09:00', '10:00'], ['10:00', '12:00']))).toEqual(['09:00', '10:30'])
+    expect(freeTimes(day(hour, ['09:00', '11:00'], ['10:30', '13:00']))).toEqual(['09:00', '10:00', '11:00', '12:00'])
+    expect(freeTimes(day(hour, ['09:00', '13:00'], ['10:00', '11:00']))).toEqual(['09:00', '10:00', '11:00', '12:00'])
+  })
+  it('a meeting never crosses a gap', () => {
+    expect(checkBookable(day(hour, ['09:00', '11:00'], ['11:30', '13:00']), at(MON, '10:30'))).toMatchObject({ ok: false })
+  })
+  it('the daily limit counts the whole day', () => {
+    expect(freeTimes({ ...day({ durationMin: 60, dailyCap: 1 }, ['09:00', '11:00'], ['17:00', '19:00']), bookings: [range(MON, '09:00', '10:00')] })).toEqual([])
+  })
+  it('until midnight, with the next day starting at 00:00', () => {
+    const i = day(hour, ['22:00', '24:00'], ['09:00', '10:00'])
+    expect(freeTimes({ ...i, weeklyHours: [...i.weeklyHours, { weekday: 2, start: '00:00', end: '01:00' }] })).toEqual(['09:00', '22:00', '23:00'])
   })
 })
