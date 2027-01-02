@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Version **v0.10.0**, then 2 Jan 2027: audit fixes; P1 (link previews with the name, `/status`, safety fixes, Google in setup, shorter My Home, address, Zoom/Teams); P2 alerts and the New mark; new front page (three scenes, six cards); two guides; download my data and delete my account
-- State: unit, e2e, clean-link e2e and phone tour green; migrations 0001-0015 applied. Alerts stay hidden until `VAPID_KEY` exists (`docs/modules/alerts.md`)
-- Next: P3 (two ranges a day, days off from-to, cut-off with "I can't come", events deleted in Google, migration 0016), then own questions. Owner: Cloudflare Functions "Fail open", backup secrets, alert key, turn off Supabase's database audit log. Build order in the PM repo, `docs/avasara-plan.html`
+- Version **v0.10.0**, then 2 Jan 2027: audit fixes; P1, P2 and the new front page; P3 to P5: two ranges a day, days off from-to, time limit with "I can't come", "Removed in Google", own questions, Came / Didn't come, Today and tomorrow, Offer times, Book next, calendar file alarm
+- State: unit, e2e, clean-link e2e and phone tour green; migrations 0001-0015 applied, **0016 waits for the owner** (`docs/database-changes.md`; until then questions, limit and marks stay hidden). `VAPID_KEY` is set; alerts not yet tried on real phones
+- Next: P6 ("Still coming?" link, guest sign-in with Google). Open: "Removed in Google" and the sheet's answers column need one try with a real Google account; the alarm on a real iPhone. Owner: 0016, backup secrets, Cloudflare Functions "Fail open", turn off Supabase's database audit log
 - Owner setup done: Calendar, Sheets, Drive APIs; secrets; VITE_GOOGLE_CLIENT_ID; Search Console verified; app In production
 - Agent used: Claude Code (Opus 5.6), 2027-01-02
 
