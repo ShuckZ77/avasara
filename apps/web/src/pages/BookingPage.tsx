@@ -25,7 +25,7 @@ import type { BookingReceipt } from '@/data/store'
 import { useGuestStore } from '@/data/guest-store'
 import { track } from '@/lib/analytics'
 import { dayPart } from '@/lib/format'
-import { detailProblems, phonePrefix, type DetailErrors, type Details } from '@/lib/guest-details'
+import { answersTo, detailProblems, firstWrong, phonePrefix, type DetailErrors, type Details } from '@/lib/guest-details'
 import { pageFailed } from '@/lib/page-failed'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
@@ -117,7 +117,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const [refresh, setRefresh] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null)
-  const [details, setDetails] = useState<Details>(() => ({ name: '', email: '', phone: phonePrefix(initialTimeZone()), notes: '' }))
+  const [details, setDetails] = useState<Details>(() => ({ name: '', email: '', phone: phonePrefix(initialTimeZone()), notes: '', answers: {} }))
   const [errors, setErrors] = useState<DetailErrors>({})
   const bot = useBotCheck(store.kind === 'local' ? undefined : botCheckKey()) // never in the demo
   const [formNotice, setFormNotice] = useState<string | null>(null)
@@ -213,11 +213,11 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
   async function confirm(e: React.FormEvent) {
     e.preventDefault()
-    const errs = detailProblems(details, { byPhone, hostName: host.name.split(' ')[0], tz })
+    const errs = detailProblems(details, { byPhone, hostName: host.name.split(' ')[0], tz, questions: event?.questions })
     setErrors(errs)
     if (Object.keys(errs).length) {
-      track('details_invalid', { fields: Object.keys(errs) })
-      document.getElementById(`f-${Object.keys(errs)[0]}`)?.focus()
+      track('details_invalid', { fields: Object.keys(errs).map((f) => (f === 'answers' ? 'question' : f)) })
+      document.getElementById(firstWrong(errs))?.focus()
       return
     }
     setStep('booking')
@@ -240,6 +240,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
             email: details.email,
             phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined,
             notes: details.notes,
+            ...(event!.questions?.length ? { answers: answersTo(event!.questions, details.answers) } : {}),
           },
           botToken: human.token, source: currentSource(),
         }),
@@ -268,6 +269,19 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
         pageFailed(embed ? '/embed/' : '/u/', code === 'AVA-9003' ? code : 'AVA-9001')
         bot.renew()
         setFormNotice("We couldn't hear back, so we don't know if this went through. Check your connection and tap Confirm again. It can't book you twice.")
+        setStep('details')
+        return
+      }
+      // The host changed the questions meanwhile: show them as they are now, with every answer that still fits.
+      if (code === 'AVA-3012') {
+        bot.renew()
+        let message = `${host.name.split(' ')[0]} just changed the questions. Please check them and confirm again.`
+        try {
+          const now = (await store.getPublicHost(host.handle))?.eventTypes.find((t) => t.slug === event!.slug)
+          if (alive.current && now) setEvent(now)
+        } catch (e) { message = messageOf(e) }
+        if (!alive.current) return
+        setFormNotice(message)
         setStep('details')
         return
       }
