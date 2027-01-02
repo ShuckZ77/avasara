@@ -18,6 +18,7 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-2005 | Host | Setup details invalid | "Check the setup details and try again." | Bad handle, name under 2 chars, no hours, end before start, or empty meeting. Booking: also a web address in the guest's name ("Enter your name without a link.") |
 | AVA-2006 | Host | Would leave no active meeting type | "Keep at least one active meeting type." | Pausing or deleting the last active one |
 | AVA-2007 | Host | Booking not found | "That booking was not found." | Wrong id or another host's booking |
+| AVA-2008 | Host | "Delete my account" while a meeting is not over (HTTP 409) | How many meetings, and "Cancel them in Bookings first, or wait until they are over." | `_shared/account-api.ts`; guests must never be left with a dead link |
 | AVA-3001 | Booking | Slot no longer free | "Someone just took that time. Pick another." | Overlap constraint or Google busy re-check |
 | AVA-3002 | Booking | Calendar event creation failed | "We couldn't create the meeting. The host has been notified." | See logs with requestId; Google 4xx/5xx |
 | AVA-3003 | Booking | Form validation failed | Field-level messages | Check `form` schema |

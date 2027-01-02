@@ -33,3 +33,19 @@
 
 - Unit: encrypt then decrypt returns the same value; a wrong key fails.
 - Manual: sign in, check `google_tokens` has one row with ciphertext (not a readable token); revoke at myaccount.google.com/permissions, load the booking page, confirm the reconnect banner and AVA-1003 in the debug panel.
+
+## Delete my account, download my data (Profile)
+
+**Download:** the browser builds one JSON file (`lib/my-data.ts`) from rows the host may already read (`store.exportMyData()`): profile, hours, meeting types, bookings with notes. No tokens, hashes or ids of our tables. It asks for every page of 1,000 bookings, and fails rather than leave notes or links out.
+
+**Delete:** `host-actions { action: 'delete-account', confirm }` (`_shared/account-api.ts`). No new SQL. In this order:
+1. Who: only from the verified session. An id in the request is ignored. The host types their link name; the server checks it too.
+2. Meetings: refused (AVA-2008) while one is not cancelled and not over. After deletion the guest's private link is dead, and Avasara never emails guests by itself. So the host cancels each one first (Google tells that guest), or waits until it is over.
+3. Google: ask Google to end the access, then delete the token row. Not confirmed: the account still goes, and the last screen links to the Google Account page.
+4. Check the meetings once more, because someone may have booked meanwhile.
+5. Delete the sign-in (`auth.admin.deleteUser`). Every table hangs on it with `on delete cascade`, so the database deletes all rows in the same transaction: all or nothing (`schema.test.ts`).
+6. The browser signs out.
+
+**If it stops half way:** pressing the button again is safe. Before step 5 the account is still there, at worst without Google. After it, a real session without an account (`user_not_found`) counts as done. Another open tab is signed out on its next load, because a profile without a sign-in can't be made (23503).
+
+**What stays:** the link name for 12 months, without an owner (0015); anonymous visit counts without the host; events and sheets in the host's own Google account; the encrypted nightly copies for up to 30 days; bookings they made with other hosts. An account that never finished setup has no link name and no Profile page: the owner deletes it in Supabase on request.

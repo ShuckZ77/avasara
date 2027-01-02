@@ -4,6 +4,7 @@
 // Embedded filters: https://supabase.com/docs/reference/javascript/using-filters
 // Exact version, the same as in pnpm-lock.yaml: change both together (pinned.test.ts).
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0'
+import type { AccountDeps } from './account-api.ts'
 import type { BookingRecord, Calendars, Db, Sheets, SheetSink } from './booking-api.ts'
 import type { AttendingDeps } from './attending-api.ts'
 import type { BookingQuery } from './public-api.ts'
@@ -13,7 +14,7 @@ import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
-import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, appSecretOk, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, GoogleError, GoogleNotFound, GoogleRevoked, GoogleSetup, moveEvent, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, withLimit, type GoogleDeps } from './google.ts'
+import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, appSecretOk, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, GoogleError, GoogleNotFound, GoogleRevoked, GoogleSetup, moveEvent, revoke, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, withLimit, type GoogleDeps } from './google.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import { tokenCache } from './token-cache.ts'
 import type { HostData } from './core/scheduling.ts'
@@ -378,6 +379,47 @@ export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps {
     calendars: cals,
     sheets: sheets(),
     log,
+  }
+}
+
+/** Dependencies of "Delete my account" (account-api.ts). */
+export function accountDeps(): AccountDeps {
+  return {
+    async userFromJwt(jwt) {
+      const { data, error } = await sb.auth.getUser(jwt)
+      // The session is real, but its account is gone: https://supabase.com/docs/guides/auth/debugging/error-codes
+      return error?.code === 'user_not_found' ? 'deleted' : data.user?.id ?? null
+    },
+    async linkName(hostId) {
+      const { data, error } = await sb.from('profiles').select('handle').eq('id', hostId).maybeSingle()
+      if (error) throw error
+      return data?.handle ?? null
+    },
+    async openMeetings(hostId) {
+      // https://supabase.com/docs/reference/javascript/select (count without rows)
+      const { count, error } = await sb.from('bookings').select('id', { count: 'exact', head: true })
+        .eq('host_id', hostId).in('status', ['pending', 'confirmed']).gt('end_utc', new Date().toISOString())
+      if (error || count === null) throw error ?? new Error('no count')
+      return count
+    },
+    async loadToken(hostId) {
+      const { data, error } = await sb.from('google_tokens').select('enc_refresh').eq('host_id', hostId).maybeSingle()
+      if (error) throw error
+      return data?.enc_refresh ?? null
+    },
+    revoke: async (token) => {
+      try { return !!googleCfg && !!keyP && await revoke(googleCfg, await decrypt(await keyP, token)) } catch { return false }
+    },
+    async deleteToken(hostId) {
+      const { error } = await sb.from('google_tokens').delete().eq('host_id', hostId)
+      if (error) throw error
+    },
+    async deleteUser(hostId) {
+      // One transaction: every table points back to the sign-in with "on delete cascade" (tested in schema.test.ts).
+      // https://supabase.com/docs/reference/javascript/auth-admin-deleteuser
+      const { error } = await sb.auth.admin.deleteUser(hostId)
+      if (error && error.code !== 'user_not_found') throw error
+    },
   }
 }
 

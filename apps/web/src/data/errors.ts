@@ -10,6 +10,7 @@ export const MESSAGES: Record<string, string> = {
   'AVA-2005': 'Check the details and try again.',
   'AVA-2006': 'Keep at least one active meeting type.',
   'AVA-2007': 'That booking was not found.',
+  'AVA-2008': 'Cancel your meetings that are not over first, or wait until they are over.',
   'AVA-3001': 'Someone just took that time. Pick another.',
   'AVA-3004': 'Too many attempts. Try again later.',
   'AVA-3005': "That time can't be booked anymore.",
