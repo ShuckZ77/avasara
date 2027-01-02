@@ -70,7 +70,7 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
       aria-label={v.id ? 'Edit meeting type' : 'New meeting type'}
     >
       <h2 id="m-heading" ref={heading} tabIndex={-1} className="scroll-mt-24 text-xl outline-none">{v.id ? 'Edit meeting type' : 'New meeting type'}</h2>
-      {!v.id && <TemplateChips onPick={(t) => setV((x) => ({ ...blankMeeting(), inviteNote: x.inviteNote, questions: x.questions, changeNoticeMin: x.changeNoticeMin, ...t }))} />}
+      {!v.id && <TemplateChips onPick={(t) => setV((x) => ({ ...blankMeeting(), inviteNote: x.inviteNote, questions: x.questions, changeNoticeMin: x.changeNoticeMin, guestGoogle: x.guestGoogle, ...t }))} />}
       <div>
         <label htmlFor="m-title" className="mb-1.5 block text-[14px] font-medium">Name</label>
         <Input id="m-title" required maxLength={80} value={v.title} onChange={(e) => set({ title: e.target.value })} placeholder={PLACEHOLDER.meetingTitle} />

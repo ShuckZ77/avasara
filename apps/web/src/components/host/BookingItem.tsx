@@ -64,7 +64,7 @@ export function BookingItem({ b, timeZone, onCancel, remindAs, lastTime, isNew, 
         {!compact && (
           <>
             <p className="flex flex-wrap gap-x-3 text-[13.5px] text-muted-foreground">
-              <span className="min-w-0 break-words">{b.guestEmail}</span>{b.guestPhone && <span>{b.guestPhone}</span>}
+              <span className="min-w-0 break-words">{b.guestEmail}{b.guestVerified && ' · Google email'}</span>{b.guestPhone && <span>{b.guestPhone}</span>}
             </p>
             {came.row}
             <BookingContact b={b} timeZone={timeZone} remindAs={remindAs} />

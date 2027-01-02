@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info } from 'lucide-react'
+import { flushSync } from 'react-dom'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import { AvasaraError, hostCalls, usesOwnLink, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
@@ -19,8 +20,12 @@ import { StillLoading } from '@/components/booking/StillLoading'
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 // The host's own confirmation after "Book next"; guests never load it.
 const BookedFor = lazy(() => import('@/components/booking/BookedFor').then((m) => ({ default: m.BookedFor })))
+// Only for meetings that ask for it (the host's switch).
+const loadGuestGoogle = () => import('@/components/booking/GuestGoogle')
+const GuestGoogle = lazy(() => loadGuestGoogle().then((m) => ({ default: m.GuestGoogle })))
 import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import type { GooglePerson } from '@/components/booking/GuestGoogle'
 import type { CalendarEvent } from '@/lib/ics'
 import { detectTimeZone, noonOf, timeFormatter, weeksToShow, zoneCity, zoneLongName } from '@/lib/format'
 import type { BookingReceipt } from '@/data/store'
@@ -42,6 +47,7 @@ import { botCheckKey, useBotCheck } from '@/lib/turnstile'
 
 const WEEK = 7
 const ADDRESS_LATER = 'You get the address after you book.'
+const SIGN_IN_LATER = "You'll sign in with Google to book."
 const TZ_KEY = 'avasara-guest-tz'
 
 type Step = 'type' | 'time' | 'details' | 'booking' | 'done'
@@ -129,7 +135,14 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
   const [details, setDetails] = useState<Details>(() => ({ name: bookFor?.name ?? '', email: bookFor?.email ?? '', phone: bookFor?.phone ?? phonePrefix(initialTimeZone()), notes: '', answers: {} }))
   const forName = bookFor && firstName(details.name)
   const [errors, setErrors] = useState<DetailErrors>({})
-  const bot = useBotCheck(store.kind === 'local' ? undefined : botCheckKey()) // never in the demo
+  /** The guest's Google sign-in, in memory only. Kept when the time or the meeting changes. */
+  const [person, setPerson] = useState<GooglePerson | null>(null)
+  const signIn = !!event?.guestGoogle && !bookFor // a host who books for someone is already signed in
+  const who = signIn ? person : null
+  const guest = who ? { ...details, name: who.name, email: who.email } : details
+  const signedAs = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { if (signIn) void loadGuestGoogle().catch(() => {}) }, [signIn])
+  const bot = useBotCheck(store.kind === 'local' || bookFor ? undefined : botCheckKey()) // never in the demo; a host's session is enough
   const [formNotice, setFormNotice] = useState<string | null>(null)
   /** The time whose booking answer was lost, so a "taken" on the retry can say it was probably theirs. */
   const lostTry = useRef<number | null>(null)
@@ -223,7 +236,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
 
   async function confirm(e: React.FormEvent) {
     e.preventDefault()
-    const errs = detailProblems(details, { byPhone, hostName: bookFor ? 'you' : host.name.split(' ')[0], tz, questions: event?.questions })
+    const errs = detailProblems(guest, { byPhone, hostName: bookFor ? 'you' : host.name.split(' ')[0], tz, questions: event?.questions })
     setErrors(errs)
     if (Object.keys(errs).length) {
       track('details_invalid', { fields: Object.keys(errs).map((f) => (f === 'answers' ? 'question' : f)) })
@@ -246,13 +259,14 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
         store.createBooking({
           handle: host.handle, eventSlug: event!.slug, start: pick!,
           guest: {
-            name: details.name,
-            email: details.email,
+            name: guest.name,
+            email: guest.email,
             phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined,
             notes: details.notes,
             ...(event!.questions?.length ? { answers: answersTo(event!.questions, details.answers) } : {}),
+            ...(who ? { credential: who.credential } : {}),
           },
-          botToken: human.token, source: bookFor ? 'host' : currentSource(),
+          botToken: human.token, source: bookFor ? 'host' : currentSource(), ...(bookFor ? { asHost: true } : {}),
         }),
         wait(500),
       ])
@@ -265,8 +279,8 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
     } catch (err) {
       if (!alive.current) return
       const code = err instanceof AvasaraError ? err.code : ''
-      // Too many tries (AVA-3004) or the bot check failed (AVA-3008): the time is fine, so stay here.
-      if (code === 'AVA-3004' || code === 'AVA-3008') {
+      // Too many tries (AVA-3004), the bot check failed (AVA-3008) or the host's session ended (AVA-1001): the time is fine, so stay here.
+      if (code === 'AVA-3004' || code === 'AVA-3008' || code === 'AVA-1001') {
         bot.renew()
         setFormNotice((err as AvasaraError).message)
         setStep('details')
@@ -282,10 +296,14 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
         setStep('details')
         return
       }
-      // The host changed the questions meanwhile: show them as they are now, with every answer that still fits.
-      if (code === 'AVA-3012') {
+      // The host changed the questions meanwhile, or now asks for a Google sign-in: show the meeting as it is now, with every
+      // answer that still fits. A sign-in that was sent and refused is too old (Google's lasts an hour).
+      if (code === 'AVA-3012' || code === 'AVA-3013') {
         bot.renew()
-        let message = `${host.name.split(' ')[0]} just changed the questions. Please check them and confirm again.`
+        const first = host.name.split(' ')[0]
+        let message = code === 'AVA-3012' ? `${first} just changed the questions. Please check them and confirm again.`
+          : who ? 'Your Google sign-in timed out. Sign in again; your answers are kept.' : `${first} now asks guests to sign in with Google. Your answers are kept.`
+        if (code === 'AVA-3013') setPerson(null)
         try {
           const now = (await store.getPublicHost(host.handle))?.eventTypes.find((t) => t.slug === event!.slug)
           if (alive.current && now) setEvent(now)
@@ -372,6 +390,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
             </p>
           )}
           {event?.hasAddress && step !== 'done' && <p className="mt-1 text-[13.5px] text-muted-foreground md:hidden">{ADDRESS_LATER}</p>}
+          {signIn && step === 'time' && <p className="mt-1 text-[13.5px] text-muted-foreground md:hidden">{SIGN_IN_LATER}</p>}
           {event && step === 'time' && <MeetingAbout key={event.slug} text={event.description} className="mt-2 md:hidden" />}
           {/* Larger screens: the full summary card. */}
           {event && (
@@ -383,6 +402,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
               <dt className="sr-only">Where</dt>
               <dd className="flex items-center gap-2 text-muted-foreground"><PlaceIcon meeting={event.meeting} />{event.meeting}</dd>
               {event.hasAddress && step !== 'done' && <dd className="text-[13.5px] text-muted-foreground">{ADDRESS_LATER}</dd>}
+              {signIn && step === 'time' && <dd className="text-[13.5px] text-muted-foreground">{SIGN_IN_LATER}</dd>}
               {event.description && <><dt className="sr-only">About</dt><dd><MeetingAbout key={event.slug} text={event.description} /></dd></>}
               {pick && step !== 'time' && (
                 <>
@@ -497,8 +517,19 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">{bookFor ? `${forName || 'Guest'}'s details` : 'Your details'}</h1>
               <p className="mt-1 text-[14px] text-muted-foreground">{pickLabel} · {event.durationMin} min</p>
               {limitLine && <p className="mt-1 text-[14px] text-muted-foreground">{limitLine}</p>}
-              <GuestFields details={details} onChange={setDetails} errors={errors} event={event} hostName={host.name.split(' ')[0]} demo={store.kind === 'local'} forGuest={bookFor && (forName || 'them')} />
+              {signIn && !who ? null : <GuestFields details={details} onChange={setDetails} errors={errors} event={event} hostName={host.name.split(' ')[0]} demo={store.kind === 'local'} forGuest={bookFor && (forName || 'them')}
+                who={who && (
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-action-tint px-3 py-2.5 text-[14px]">
+                    <p ref={signedAs} tabIndex={-1} className="min-w-0 wrap-anywhere outline-none">Booking as <b className="font-semibold">{who.name}</b>, {who.email.split('@')[0]}<wbr />@{who.email.split('@')[1]}</p>
+                    <button type="button" disabled={step === 'booking'} onClick={() => { setPerson(null); heading.current?.focus() }} className="tap font-medium text-accent-ink hover:underline">Use another account</button>
+                  </div>
+                )} />}
               {formNotice && <p ref={problem} tabIndex={-1} role="alert" className="mt-5 outline-none rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{formNotice}</p>}
+              {signIn && !who ? (
+                <Suspense fallback={<div className="h-28" />}>
+                  <GuestGoogle host={{ handle: host.handle, first: host.name.split(' ')[0] }} slug={event.slug} onPerson={(p) => { flushSync(() => { setPerson(p); setFormNotice(null) }); signedAs.current?.focus() }} />
+                </Suspense>
+              ) : <>
               {/* Cloudflare's bot check: takes no space unless it needs the guest to tick a box. */}
               <div ref={bot.box} className={bot.visible ? 'mt-5' : undefined} />
               <Button type="submit" variant="action" size="lg" className="relative mt-6 w-full overflow-hidden" disabled={step === 'booking'} aria-busy={step === 'booking'}>
@@ -508,6 +539,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
               {!bookFor && <p className="mt-3 text-[13px] text-muted-foreground">
                 Your details are shared with {host.name.split(' ')[0]} for this meeting. See our <Link to="/privacy" target={newTab}>Privacy Policy</Link>.
               </p>}
+              </>}
             </form>
           )}
 
@@ -533,13 +565,13 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
               {receipt?.address && <Address text={receipt.address} className="mx-auto mt-3 max-w-sm text-[14.5px]" />}
               <p className="mx-auto mt-4 max-w-sm text-[13.5px] wrap-anywhere text-muted-foreground">
                 {store.kind === 'local'
-                  ? <>In the real app, a calendar invite{wantsMeet(event.meeting) ? ' with a Meet link' : ''} goes to {details.email.trim()}. This demo doesn't send emails.</>
+                  ? <>In the real app, a calendar invite{wantsMeet(event.meeting) ? ' with a Meet link' : ''} goes to {guest.email.trim()}. This demo doesn't send emails.</>
                   : receipt?.joinUrl
-                    ? <>{receipt.invited ? `A Google Calendar invite is on its way to ${details.email.trim()}. ` : 'Save this link for the meeting: '}<a href={receipt.joinUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join on {joinName(receipt.joinUrl)}</a></>
+                    ? <>{receipt.invited ? `A Google Calendar invite is on its way to ${guest.email.trim()}. ` : 'Save this link for the meeting: '}<a href={receipt.joinUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join on {joinName(receipt.joinUrl)}</a></>
                   : receipt?.meetUrl
-                    ? <>A Google Calendar invite with the Meet link is on its way to {details.email.trim()}. <a href={receipt.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join with Google Meet</a></>
+                    ? <>A Google Calendar invite with the Meet link is on its way to {guest.email.trim()}. <a href={receipt.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join with Google Meet</a></>
                     : receipt?.invited
-                      ? <>A Google Calendar invite is on its way to {details.email.trim()}.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
+                      ? <>A Google Calendar invite is on its way to {guest.email.trim()}.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
                     : receipt?.inviteLater
                       ? <>Your calendar invite may take a minute. If it doesn't come, contact {host.name.split(' ')[0]}. Keep your private link below.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
                       : <>{(wantsMeet(event.meeting) || usesOwnLink(event.meeting)) && `${host.name.split(' ')[0]} will send you the meeting link. `}Add the meeting to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}

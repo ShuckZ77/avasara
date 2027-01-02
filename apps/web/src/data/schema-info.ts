@@ -24,6 +24,7 @@ export const SCHEMA: TableInfo[] = [
       { name: 'buffer_before_min', type: 'int' }, { name: 'buffer_after_min', type: 'int' }, { name: 'min_notice_min', type: 'int' },
       { name: 'window_days', type: 'int' }, { name: 'daily_cap', type: 'int' }, { name: 'active', type: 'boolean' }, { name: 'created_at', type: 'timestamptz' },
       { name: 'change_notice_min', type: 'int', note: 'guests may change until this many minutes before' }, { name: 'questions', type: 'jsonb', note: 'up to 5 own questions' },
+      { name: 'guest_google', type: 'boolean', note: 'guests must sign in with Google' },
     ],
   },
   {
@@ -51,6 +52,7 @@ export const SCHEMA: TableInfo[] = [
       { name: 'created_at', type: 'timestamptz' },
       { name: 'change_notice_min', type: 'int', note: 'the rule when it was booked; null = until the start' }, { name: 'answers', type: 'jsonb' },
       { name: 'late_cancel', type: 'boolean', note: "“I can't come” after the limit" }, { name: 'attended', type: 'boolean', note: 'null = not marked' },
+      { name: 'guest_verified', type: 'boolean', note: 'Google proved the guest’s email' },
     ],
   },
 ]

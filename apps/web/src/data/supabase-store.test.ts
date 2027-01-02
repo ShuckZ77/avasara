@@ -244,6 +244,21 @@ describe('SupabaseStore (guest side)', () => {
     expect(await code(store.createBooking(input))).toBe('AVA-9001')
     expect(calls.length - before).toBe(1)
   })
+  it('a guest\'s Google sign-in goes to `book`; the host books for a guest through host-actions, with their own session', async () => {
+    const reply = { body: { id: 'b1', start: '2027-01-04T04:30:00Z', end: '2027-01-04T05:00:00Z', token: 'a'.repeat(32), invited: false } }
+    const input = { handle: 'anita', eventSlug: 'intro', start: new Date('2027-01-04T04:30:00Z'), guest: { name: 'Rahul', email: 'r@x.io', credential: 'h.p.s' } }
+    const guest = storeWith((c) => (c.path === 'book' ? reply : undefined))
+    await guest.store.createBooking(input)
+    expect(guest.calls[0].body).toMatchObject({ guest: { credential: 'h.p.s' } })
+    expect(guest.calls[0].headers.get('Authorization')).toBeNull()
+    expect(await code(guest.store.createBooking({ ...input, asHost: true }))).toBe('AVA-1001') // no session, nothing sent
+    expect(guest.calls).toHaveLength(1)
+
+    const host = storeWith((c) => (c.path === 'host-actions' ? reply : undefined), { signedIn: true })
+    expect((await host.store.createBooking({ ...input, asHost: true, source: 'host' })).id).toBe('b1')
+    expect(host.calls[0]).toMatchObject({ path: 'host-actions', body: { action: 'host-book', handle: 'anita', eventSlug: 'intro' } })
+    expect(host.calls[0].headers.get('Authorization')).toMatch(/^Bearer /)
+  })
   it('manage link: a malformed token is refused without a request; actions go to the manage function', async () => {
     const view = { id: '00000000-0000-4000-8000-000000000001', hostName: 'Anita', hostHandle: 'anita', hostTimeZone: 'Asia/Kolkata', eventSlug: 'intro',
       eventTitle: 'Intro', durationMin: 30, meeting: 'Meet', start: '2027-01-04T04:30:00.000Z', end: '2027-01-04T05:00:00.000Z', status: 'cancelled' }

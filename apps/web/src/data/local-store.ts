@@ -32,7 +32,7 @@ async function sha256(text: string) {
 }
 
 /** What 0016 gives every meeting type. */
-const withDefaults = (e: EventTypeRow): EventTypeRow => ({ change_notice_min: CHANGE_NOTICE_DEFAULT, questions: [], ...e })
+const withDefaults = (e: EventTypeRow): EventTypeRow => ({ change_notice_min: CHANGE_NOTICE_DEFAULT, questions: [], guest_google: false, ...e })
 
 export class LocalStore implements DataStore {
   readonly kind = 'local' as const
@@ -148,7 +148,7 @@ export class LocalStore implements DataStore {
     return freeStarts(ctx, q.from, q.to, this.now(), busyFor(q.from, q.to))
   }
 
-  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; source?: string }): Promise<BookingReceipt> {
+  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; source?: string; asHost?: boolean }): Promise<BookingReceipt> {
     await this.init()
     const token = random()
     const tokenHash = await sha256(token)
@@ -157,6 +157,10 @@ export class LocalStore implements DataStore {
       const { ctx, busyFor } = this.context(t, input.handle, input.eventSlug)
       const at = input.start.getTime()
       const erow = t.event_types.find((e) => e.id === ctx.eventType.id)!
+      if (input.asHost && this.sessionHostId() !== ctx.profile.id) return fail('AVA-1001')
+      // No server here to check a sign-in with; the real one does (booking-api.ts).
+      const verified = !!erow.guest_google && !input.asHost
+      if (verified && !input.guest.credential) return fail('AVA-3013')
       const given = checkAnswers(questionsFrom(erow.questions), input.guest.answers)
       if (!given.ok) return fail('AVA-3012')
       const check = recheck(ctx, input.start, this.now(), busyFor(new Date(at - 86_400_000), new Date(at + 86_400_000)))
@@ -166,7 +170,7 @@ export class LocalStore implements DataStore {
         guest_name: input.guest.name.trim(), guest_email: input.guest.email.trim(), guest_phone: input.guest.phone?.trim() || null,
         notes: input.guest.notes?.trim() || null, start_utc: input.start.toISOString(), end_utc: check.end.toISOString(),
         status: 'confirmed', source: input.source ?? null, google_event_id: null, manage_token_hash: tokenHash, created_at: this.now().toISOString(),
-        change_notice_min: erow.change_notice_min, answers: given.answers.length ? given.answers : null, late_cancel: false, attended: null,
+        change_notice_min: erow.change_notice_min, answers: given.answers.length ? given.answers : null, guest_verified: verified, late_cancel: false, attended: null,
       }
       t.bookings.push(row)
       const joinUrl = usesOwnLink(ctx.eventType.meeting) ? ctx.eventType.joinLink : undefined
@@ -325,7 +329,7 @@ export class LocalStore implements DataStore {
           guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined,
           start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at), source: b.source ?? undefined, hostNote: b.host_note ?? undefined,
           joinUrl: (!!e && usesOwnLink(e.meeting) && e.join_link) || undefined, address: e?.address || undefined,
-          answers: b.answers ?? undefined, attended: b.attended ?? null, lateCancel: !!b.late_cancel,
+          answers: b.answers ?? undefined, guestVerified: !!b.guest_verified, attended: b.attended ?? null, lateCancel: !!b.late_cancel,
         }
       })
       .sort((a, b) => b.start.getTime() - a.start.getTime())

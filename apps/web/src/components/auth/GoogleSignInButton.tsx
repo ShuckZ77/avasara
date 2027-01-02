@@ -7,10 +7,12 @@ import { useTheme } from '@/lib/theme'
 /** Google's own "Continue with Google" button (rendered by Google, so it always meets their branding rules).
  *  The ID token comes back to this page; `onCredential` gets it with the raw nonce for Supabase.
  *  If Google's script is blocked or slow, `onUnavailable` lets the page fall back to the redirect sign-in. */
-export function GoogleSignInButton({ clientId, onCredential, onUnavailable }: {
+export function GoogleSignInButton({ clientId, onCredential, onUnavailable, wait = GOOGLE_WAIT }: {
   clientId: string
   onCredential: (credential: string, nonce: string) => void
   onUnavailable: () => void
+  /** What to read while Google gets ready: no jokes on a real booking page. */
+  wait?: string[]
 }) {
   const box = useRef<HTMLDivElement>(null)
   const { dark } = useTheme()
@@ -60,7 +62,7 @@ export function GoogleSignInButton({ clientId, onCredential, onUnavailable }: {
   // Same height as Google's large button, so nothing jumps when it appears.
   return (
     <div className="relative h-11">
-      <div className={`absolute inset-0 transition-opacity duration-300 ${ready ? 'pointer-events-none opacity-0' : ''}`}>{!settled && <WaitPill label="Loading Google sign-in" lines={GOOGLE_WAIT} />}</div>
+      <div className={`absolute inset-0 transition-opacity duration-300 ${ready ? 'pointer-events-none opacity-0' : ''}`}>{!settled && <WaitPill label="Loading Google sign-in" lines={wait} />}</div>
       {/* Google's button is an embedded frame with a light colour scheme. If its container is dark, browsers paint the
           frame's background white (a box behind the button in dark mode). Matching the scheme keeps it transparent.
           https://developer.mozilla.org/docs/Web/CSS/color-scheme */}

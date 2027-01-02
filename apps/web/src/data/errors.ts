@@ -21,6 +21,7 @@ export const MESSAGES: Record<string, string> = {
   'AVA-3010': "This meeting has already started, so it can't be moved or cancelled here. Contact the host instead.",
   'AVA-3011': "It's too late to change this booking here. Contact the host.",
   'AVA-3012': 'The questions changed. Check your answers and confirm again.',
+  'AVA-3013': 'This host asks guests to sign in with Google. Sign in and confirm again.',
   'AVA-9001': 'Something went wrong. Try again.',
   'AVA-9003': "Can't reach Avasara. Check your connection and try again.",
 }

@@ -96,8 +96,8 @@ export class SupabaseStore implements DataStore {
    *  Runs next to the database (our region); retries let Supabase choose, in case that region has trouble.
    *  https://supabase.com/docs/guides/functions/regional-invocation
    *  `early`: the answer to the same call, already under way (it has its own time limit). A try that takes too long counts
-   *  as network loss. */
-  private async request<T>(path: string, body: unknown, retry: boolean, early?: Promise<Response>): Promise<T> {
+   *  as network loss. `headers`: for a call that needs a sign-in. */
+  private async request<T>(path: string, body: unknown, retry: boolean, early?: Promise<Response>, headers: Record<string, string> = { 'Content-Type': 'text/plain' }): Promise<T> {
     const attempts = retry ? 3 : 1
     for (let i = 0; ; i++) {
       let res: Response | null = null
@@ -106,7 +106,7 @@ export class SupabaseStore implements DataStore {
       const timer = setTimeout(() => stop.abort(), retry ? READ_MS : CHANGE_MS)
       try {
         res = i === 0 && early ? await early : await this.fetchFn(`${this.config.url}${path}${i === 0 ? this.inRegion() : ''}`, {
-          method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' }, signal: stop.signal,
+          method: 'POST', body: JSON.stringify(body), headers, signal: stop.signal,
         })
         reply = await (res.ok ? res.json() : res.json().catch(() => null))
       } catch { res = null /* network loss or too slow: maybe retry below */ } finally { clearTimeout(timer) }
@@ -234,15 +234,15 @@ export class SupabaseStore implements DataStore {
   }
 
   /** The server re-checks the time and saves it; never retried automatically (no double bookings). */
-  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string; source?: string }): Promise<BookingReceipt> {
+  async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string; source?: string; asHost?: boolean }): Promise<BookingReceipt> {
     this.firstView = null // whatever happens next, show fresh times afterwards
-    const { name, email, phone, notes, answers } = input.guest
-    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; joinUrl?: string | null; address?: string; invited?: boolean; inviteLater?: boolean; changeUntil?: string }>('book', {
-      handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
-      guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}), ...(answers ? { answers } : {}) },
+    const { name, email, phone, notes, answers, credential } = input.guest
+    const r = await this.request<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; joinUrl?: string | null; address?: string; invited?: boolean; inviteLater?: boolean; changeUntil?: string }>(`/functions/v1/${input.asHost ? 'host-actions' : 'book'}`, {
+      ...(input.asHost ? { action: 'host-book' } : {}), handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
+      guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}), ...(answers ? { answers } : {}), ...(credential ? { credential } : {}) },
       ...(input.botToken ? { botToken: input.botToken } : {}),
       ...(input.source ? { source: input.source } : {}),
-    }, false)
+    }, false, undefined, input.asHost ? await this.hostHeaders() : undefined)
     return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, ...(r.joinUrl ? { joinUrl: r.joinUrl } : {}), ...(r.address ? { address: r.address } : {}), invited: r.invited ?? !!r.meetUrl, ...(r.inviteLater ? { inviteLater: true } : {}), ...(r.changeUntil ? { changeUntil: new Date(r.changeUntil) } : {}) }
   }
 
@@ -363,15 +363,20 @@ export class SupabaseStore implements DataStore {
     return (await this.hostFn<{ revoked?: boolean }>('google-calendar', { action: 'disconnect' })).revoked !== false
   }
 
-  /** A server function called as the signed-in host (their session token proves who they are). */
-  private async hostFn<T>(name: string, body: unknown): Promise<T> {
+  private async hostHeaders() {
     const { data } = await (await this.client()).auth.getSession()
     const token = data.session?.access_token ?? fail('AVA-1001')
+    return { apikey: this.config.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+  }
+
+  /** A server function called as the signed-in host (their session token proves who they are). */
+  private async hostFn<T>(name: string, body: unknown): Promise<T> {
+    const headers = await this.hostHeaders()
     let res: Response
     try {
       res = await this.fetchFn(`${this.config.url}/functions/v1/${name}${this.inRegion()}`, {
         method: 'POST', body: JSON.stringify(body),
-        headers: { apikey: this.config.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers,
       })
     } catch { throw avaError('AVA-9003') }
     const json = await res.json().catch(() => null) as { error?: { code?: string; message?: string } } | null
@@ -492,7 +497,7 @@ export class SupabaseStore implements DataStore {
     const c = await this.client()
     // RLS returns only this host's bookings; the meeting details come in the same request.
     // Private notes and the host's own links live in their own tables; trouble there must not hide the bookings.
-    const more: Promise<string> = this.schema().catch((e) => { if (complete) throw e; return 14 }).then((v) => (v >= 16 ? 'answers,attended,late_cancel,' : ''))
+    const more: Promise<string> = this.schema().catch((e) => { if (complete) throw e; return 14 }).then((v) => (v >= 16 ? 'answers,guest_verified,attended,late_cancel,' : ''))
     const [rows, notes, details] = await Promise.all([more.then((m) => this.pages(complete, () => c.from('bookings')
       .select(`${m}id,event_type_id,guest_name,guest_email,guest_phone,notes,meet_url,source,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)`)
       .neq('status', 'failed').order('start_utc', { ascending: false }).order('id'))) as Promise<unknown[]>,
@@ -587,7 +592,7 @@ export class SupabaseStore implements DataStore {
 const withDates = (v: GuestView): GuestBooking => ({ ...v, start: new Date(v.start), end: new Date(v.end), changeUntil: v.changeUntil ? new Date(v.changeUntil) : undefined })
 
 interface BookingJoin {
-  id: string; event_type_id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; answers?: Answer[] | null; attended?: boolean | null; late_cancel?: boolean; meet_url?: string | null; source?: string | null
+  id: string; event_type_id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; answers?: Answer[] | null; guest_verified?: boolean; attended?: boolean | null; late_cancel?: boolean; meet_url?: string | null; source?: string | null
   start_utc: string; end_utc: string; status: HostBooking['status']; created_at: string
   event_types: { title: string; duration_min: number; meeting: string } | null
 }
@@ -597,5 +602,5 @@ export const hostBookingFromJoin = (b: BookingJoin): HostBooking => ({
   id: b.id, eventTitle: b.event_types?.title ?? 'Meeting', durationMin: b.event_types?.duration_min ?? 0, meeting: b.event_types?.meeting ?? '',
   guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined, meetUrl: b.meet_url ?? undefined,
   start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status, createdAt: new Date(b.created_at), source: b.source ?? undefined,
-  ...(b.late_cancel === undefined ? {} : { answers: b.answers ?? undefined, attended: b.attended, lateCancel: b.late_cancel }),
+  ...(b.late_cancel === undefined ? {} : { answers: b.answers ?? undefined, guestVerified: !!b.guest_verified, attended: b.attended, lateCancel: b.late_cancel }),
 })

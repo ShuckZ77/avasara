@@ -70,6 +70,7 @@ export function Developers() {
           <p>Extras, on the same element: <C>data-meeting="intro-call"</C> opens one meeting, and <C>data-theme="dark"</C> suits dark websites.</p>
           <h3>Do something after a booking</h3>
           <Code>{EVENT}</Code>
+          <p>If a meeting asks guests to sign in with Google, they book it in a new tab, and your website gets no message.</p>
           <p>If your website sends a Content-Security-Policy, allow <C>{SITE}</C> in <C>script-src</C> and <C>frame-src</C>.</p>
 
           <h2 id="start">API in 5 minutes</h2>
