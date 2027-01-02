@@ -24,7 +24,12 @@ const host = (): HostData => ({
 })
 const db: Db = {
   hostByHandle: async () => host(), hostById: async () => host(), bookingById: async (id) => { const r = rows.find((x) => x.id === id); return r ? { ...r } : null },
-  insertBooking: async () => {}, updateBooking: async (id, patch) => { patches.push(patch); Object.assign(rows.find((r) => r.id === id)!, patch) },
+  insertBooking: async () => {}, updateBooking: async (id, patch, still) => {
+    const r = rows.find((x) => x.id === id)!
+    if (still && (r.status !== still.status || r.start_utc !== still.start_utc)) return false
+    patches.push(patch)
+    Object.assign(r, patch)
+  },
   meetingDetails: async () => ({ join_link: 'https://zoom.us/j/1', invite_note: null, address: '12 MG Road' }),
 }
 const deps = (): ComingDeps => ({
@@ -73,6 +78,25 @@ describe('the guest answers', () => {
     expect(await code(ask('yes'))).toBe('AVA-3007')
     now = '2027-01-08T00:00:00Z'
     expect((await ask('no')).status).toBe('cancelled') // also long after
+  })
+  it('pressed again while the first answer is still on its way: one cancel, the host is told once', async () => {
+    const both = await Promise.all([ask('no'), ask('no')])
+    expect(both.map((v) => v.status)).toEqual(['cancelled', 'cancelled'])
+    expect(told).toEqual(['cancelled late'])
+    expect(patches).toHaveLength(1)
+  })
+  it('the host moves it while the answer is being saved: the new time stays booked, and comes back', async () => {
+    const moved = { start_utc: '2027-01-07T04:30:00+00:00', end_utc: '2027-01-07T05:00:00+00:00' }
+    const d = deps()
+    d.calendars = { forHost: async () => { Object.assign(rows[0], moved); return null } } // connecting to Google takes a moment
+    expect(await coming({ action: 'coming-no', id: A, token: await token(A), start: START }, d)).toMatchObject({ status: 'confirmed', saidYes: false, start: moved.start_utc, end: moved.end_utc })
+    expect([patches, told]).toEqual([[], []])
+  })
+  it('cancelled while the yes is being saved: never answered with "you are coming"', async () => {
+    const d = deps()
+    d.db = { ...db, updateBooking: async (...a) => { rows[0].status = 'cancelled'; return db.updateBooking(...a) } }
+    expect(await code(coming({ action: 'coming-yes', id: A, token: await token(A), start: START }, d))).toBe('AVA-3007')
+    expect(rows[0].coming_start).toBeNull()
   })
   it('in time it is an ordinary cancel; after a yes too', async () => {
     now = '2027-01-04T10:00:00Z'

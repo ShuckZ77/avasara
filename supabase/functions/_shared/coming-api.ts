@@ -42,11 +42,11 @@ export async function coming(input: unknown, d: ComingDeps): Promise<ComingView>
     else if (new Date(row.start_utc) <= now) fail('AVA-3010')
     else if (Date.parse(b.start as string) === Date.parse(row.start_utc)) {
       if (action === 'yes') {
-        await d.db.updateBooking(row.id, { coming_start: row.start_utc })
+        if (await d.db.updateBooking(row.id, { coming_start: row.start_utc }, row) === false) return coming(input, d) // cancelled or moved just now: look again
         row = { ...row, coming_start: row.start_utc }
       } else {
-        await changeBooking('cancel', row, () => now, d.db, d.clock, d.calendars, d.log, d.sheets, d.guard, { cantCome: true })
-        row = { ...row, status: 'cancelled' }
+        const v = await changeBooking('cancel', row, () => now, d.db, d.clock, d.calendars, d.log, d.sheets, d.guard, { cantCome: true, onlyThen: true })
+        row = { ...row, status: v.status, start_utc: v.start, end_utc: v.end }
       }
     }
   }

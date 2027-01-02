@@ -477,6 +477,7 @@ export class LocalStore implements DataStore {
     b.start_utc = start.toISOString()
     b.end_utc = check.end.toISOString()
     b.attended = null
+    b.coming_start = null
     if (mine) b.change_notice_min = null // the guest didn't choose this time
     return this.guestView(t, b, mine)
   }

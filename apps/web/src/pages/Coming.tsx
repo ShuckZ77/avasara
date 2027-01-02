@@ -20,10 +20,14 @@ const isCode = (e: unknown, ...codes: string[]) => e instanceof AvasaraError && 
 /** "Still coming?", from the link in the host's reminder. Opening it saves nothing: chat apps and mail scanners open links by
  *  themselves, so only a press on a button sends an answer. */
 export function Coming() {
-  const params = useParams()
+  const { id = '', token = '' } = useParams()
   const { hash } = useLocation()
-  const id = params.id ?? ''
-  const token = params.token ?? hash.slice(1)
+  const key = token || hash.slice(1)
+  // A second link opened in the same tab starts afresh: never one booking on screen and another one's buttons.
+  return <Answer key={`${id} ${key}`} id={id} token={key} />
+}
+
+function Answer({ id, token }: { id: string; token: string }) {
   const [state, setState] = useState<State>(null)
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState('')

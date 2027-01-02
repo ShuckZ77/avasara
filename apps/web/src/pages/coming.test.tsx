@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { avaError } from '@/data/errors'
 import { LocalStore } from '@/data/local-store'
@@ -124,6 +124,25 @@ it('the host moved it while the page was open: the new time, and nothing saved',
   expect(await mine()).toMatchObject({ status: 'confirmed', saidYes: false })
   press('Yes, I’m coming')
   expect(await screen.findByRole('heading', { name: /^Thanks\./ })).toBeInTheDocument()
+})
+
+it('moved away and back: the old yes does not count again', async () => {
+  const token = (await link()).split('/').pop()!
+  await store.coming('yes', id, token, new Date('2027-01-06T04:30:00Z'))
+  await store.moveMyBooking(id, new Date('2027-01-07T05:30:00Z'))
+  await store.moveMyBooking(id, new Date('2027-01-06T04:30:00Z'))
+  expect((await mine()).saidYes).toBe(false)
+})
+
+it('another link opened in the same tab: the first booking is not shown, and not answered, under it', async () => {
+  const first = await link()
+  const real = store.coming.bind(store)
+  store.coming = async (what, which, ...a) => (which === 'other' ? new Promise(() => {}) : real(what, which, ...a))
+  render(<MemoryRouter initialEntries={[first]}><Link to="/c/other#x">next</Link><Routes><Route path="/c/:id/:token" element={<Coming />} /><Route path="/c/:id" element={<Coming />} /></Routes></MemoryRouter>)
+  await screen.findByRole('button', { name: 'Yes, I’m coming' })
+  fireEvent.click(screen.getByRole('link', { name: 'next' }))
+  expect(screen.queryByRole('button', { name: 'Yes, I’m coming' })).toBeNull()
+  expect(screen.queryByText('Demo class with Anita Rao')).toBeNull()
 })
 
 it('the answer got lost: both buttons stay, and pressing again is safe', async () => {

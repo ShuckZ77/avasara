@@ -547,7 +547,7 @@ describe('a meeting that has started', () => {
 /** Every change sent to the database, to check that no column is named before it exists. */
 function watch(db: Db) {
   const patches: object[] = []
-  return { patches, db: { ...db, updateBooking: async (id: string, p: Parameters<Db['updateBooking']>[1]) => { patches.push(p); await db.updateBooking(id, p) } } }
+  return { patches, db: { ...db, updateBooking: async (id: string, p: Parameters<Db['updateBooking']>[1]) => { patches.push(p); return db.updateBooking(id, p) } } }
 }
 const at = (iso: string) => ({ now: () => new Date(iso) })
 
@@ -608,11 +608,11 @@ describe('until when a guest may move or cancel', () => {
     expect(await code(ask('cancel', '2027-01-04T02:46:00Z'))).toBe('AVA-3011')
     expect((await ask('cancel', '2027-01-04T02:45:00Z')).status).toBe('cancelled')
   })
-  it('a guest\'s own move counts from the new start; a host\'s move lifts the limit; both clear "came"', async () => {
+  it('a guest\'s own move counts from the new start; a host\'s move lifts the limit; both clear "came" and "said yes"', async () => {
     const { ask, rows, r, db } = await booked(1440)
-    rows[0].attended = false
+    Object.assign(rows[0], { attended: false, coming_start: rows[0].start_utc })
     expect((await ask('reschedule', NOW.toISOString(), NEW)).changeUntil).toBe('2027-01-06T04:30:00.000Z')
-    expect(rows[0]).toMatchObject({ change_notice_min: 1440, attended: null })
+    expect(rows[0]).toMatchObject({ change_notice_min: 1440, attended: null, coming_start: null })
     rows[0].attended = false
     // The host or their API (no `guest`): also long after the limit.
     const view = await changeBooking('reschedule', (await db.bookingById(r.id))!, () => new Date('2027-01-08T04:30:00Z'), db, at('2027-01-07T04:00:00Z'), { forHost: async () => null }, () => {}, { forHost: async () => null }, noGuard)
