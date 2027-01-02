@@ -28,7 +28,7 @@ export function NextStep({ step, google, url, onLater, style }: { step: Next; go
     <section aria-label="Next step" className="stagger rounded-2xl border border-gold bg-surface p-5" style={style}>
       <h2 className="font-sans text-[16px] font-semibold break-words">{title}</h2>
       <p className="mt-1 text-[14.5px] break-words text-muted-foreground">{line}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-y-2">
         {withGoogle ? (
           <Button variant="action" disabled={!!google.busy} onClick={async () => { setError(''); setError(await google.connect('calendar')) }}>{google.busy === 'calendar' ? 'Connecting…' : action}</Button>
         ) : kind === 'share' ? (
@@ -38,7 +38,7 @@ export function NextStep({ step, google, url, onLater, style }: { step: Next; go
         ) : (
           <Button variant="action" asChild><Link to="/app/meetings" state={{ edit: meeting!.id }} className="text-on-action no-underline">{action}</Link></Button>
         )}
-        {kind !== 'reconnect' && <Button variant="ghost" className="text-muted-foreground" onClick={onLater}>Later</Button>}
+        {kind !== 'reconnect' && <Button variant="ghost" className="px-3 text-muted-foreground" onClick={onLater}>Later</Button>}
       </div>
       {error && <p role="alert" className="mt-3 text-[14px] text-danger">{error}</p>}
     </section>

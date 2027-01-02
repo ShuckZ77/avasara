@@ -21,6 +21,9 @@
 | Guest got no invite | `sendUpdates` not `all`, or guest email typo | Function log step `calendar.insert` |
 | Works locally, blank page on GitHub Pages | Vite `base` not `/avasara/`, or BrowserRouter used | `vite.config.ts`, use HashRouter |
 | Sign-in loops back | Redirect URL not allowed | Supabase Auth → URL configuration; Google OAuth redirect URI = Supabase callback |
+| A shared link shows no name in its preview | The function didn't run or our server was slow | `curl -sI https://bookavasara.pages.dev/u/<name>` should show `x-avasara-page: function`. Pages are fine either way |
+| A release stops at "Check the site on a test address" | The new site is broken on Cloudflare; nothing went live | Open https://check.bookavasara.pages.dev and read the step's log |
+| Guests meet errors we don't see | | In `events`: `page_failed` by `path` and `code` |
 | Functions 401 | Missing `Authorization` header or wrong anon key | Network tab |
 
 ## Undo a bad release

@@ -46,6 +46,14 @@ test('clean links: deep links, the demo and unknown pages', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 })
 
+test('clean links: the status page opens and a missing guide is not the home page', async ({ page }) => {
+  await page.goto('status')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('link', { name: /@/ }).first()).toHaveAttribute('href', /^mailto:/)
+  // Cloudflare sends this file, with status 404, for anything missing under /guides.
+  expect(await (await page.request.get('/guides/404.html')).text()).toContain('noindex')
+})
+
 test('clean links: home, privacy and terms have real text without JavaScript (crawlers, Google review)', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL })
   const page = await context.newPage()

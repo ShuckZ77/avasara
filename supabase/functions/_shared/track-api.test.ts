@@ -24,6 +24,11 @@ describe('track', () => {
       { name: 'booking_page_opened', handle: null, props: {} },
     ])
   })
+  it('a failed page is counted by page and code only, never by its message', async () => {
+    expect(await run({ ...base, events: [{ name: 'page_failed', props: { path: '/b/:id', code: 'AVA-9003', message: 'secret', url: '/b/1#token' } }] })).toEqual([
+      { name: 'page_failed', handle: null, props: { path: '/b/:id', code: 'AVA-9003' } },
+    ])
+  })
   it('a list is kept only for `fields`: anywhere else it would make the saved rows several times larger', async () => {
     expect(await run({ ...base, events: [{ name: 'page_viewed', props: { path: ['/a', '/b'] } }, { name: 'time_picked', props: { part: ['evening'], days_ahead: 1 } }] })).toEqual([
       { name: 'page_viewed', handle: null, props: {} },

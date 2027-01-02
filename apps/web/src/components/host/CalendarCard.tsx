@@ -219,7 +219,7 @@ function Header({ email, count }: { email: string | null; count?: number }) {
       <span className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white dark:bg-[#131314]"><GoogleG className="size-5" /></span>
       <div className="min-w-0 flex-1">
         <h2 id="h-cal" className="font-sans text-[16px] font-semibold">Google</h2>
-        <p className="truncate text-[13px] text-muted-foreground">{email ?? 'Calendar and bookings sheet'}</p>
+        <p className="truncate text-[13px] text-muted-foreground">{email ?? 'Calendar and sheet'}</p>
       </div>
       {count !== undefined && (
         <div className="swap flex shrink-0 flex-col items-end gap-1.5">

@@ -22,7 +22,7 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 | `page_viewed` | Any route change | `path` (route pattern, e.g. `/u/:handle`) |
 | `cta_clicked` | Landing buttons | `cta`: `get_link` · `see_booking_page` · `how_it_works` |
 | `demo_booked` | Landing demo card booked | (none) |
-| `booking_page_opened` | Guest opens a booking page | `host_known`: boolean · `src`: the link's `?src=` tag (`whatsapp`, `qr`, `bio`, `email`, `website`) |
+| `booking_page_opened` | Guest opens a booking page | `host_known`: boolean · `src`: the link's `?src=` tag (`whatsapp`, `qr`, `bio`, `email`, `maps`, `website`) |
 | `event_type_selected` | Guest picks a meeting | `duration_min` |
 | `time_picked` | Guest picks a time | `part`: Morning/Afternoon/Evening · `days_ahead` |
 | `details_started` | Guest presses Continue | (none) |
@@ -31,8 +31,9 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 | `timezone_changed` | Guest picks a new zone | (none; the zone itself is not sent) |
 | `part_of_day_switched` | Guest switches tab | `part` |
 | `theme_changed` | Light/Dark/System chosen | `theme` |
-| `host_signed_in` | Host signs in | `new_host`: boolean |
-| `setup_completed` | Host finishes the 3-step setup (activation) | `days_per_week` · `duration_min` |
+| `host_signed_in` | Host signs in | `new_host`: boolean · `src`: where they came from, one fixed word (`lib/source.ts`, `hostSource`) |
+| `setup_completed` | The link is created, step 3 of setup (activation); connecting Google comes after it | `days_per_week` · `duration_min` · `src` as above |
+| `page_failed` | A page crashed, could not load, or a booking's answer was lost | `path`: route pattern · `code`: an AVA code or `crash`. Never the message: it can hold a link or a name |
 | `link_shared` | Host copies, shares or opens their link | `via`: `copy` · `whatsapp` · `open` |
 | `guest_rescheduled` | Guest moves their booking via the manage link | `days_moved` (whole days, signed) |
 | `guest_cancelled` | Guest cancels via the manage link | (none) |
@@ -47,6 +48,7 @@ Every event also carries: `ts` (ISO time), `session` (random id), `width` (`phon
 ## What can go wrong
 | Risk | Guard |
 | --- | --- |
+| The source of a host names a person | `hostSource` keeps a fixed word for known sites and our own `?src=` tags (also `booking_page`, the footer of a booking page), else `other`; never the address they came from |
 | Personal data slips into an event | `track()` accepts only the typed properties above; unit test rejects unknown keys |
 | Events double-count (React strict mode, re-renders) | Track in event handlers, not in render; page views fire once per route change |
 | Ad blockers drop events | Same-origin storage now; own endpoint later (no third-party domain) |

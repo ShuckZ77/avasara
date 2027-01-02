@@ -35,7 +35,7 @@
 ## Highlights
 
 ### For you, the host
-- **Ready in three steps:** sign in with Google and pick ready-made meetings. You get your link, a QR code and texts to paste.
+- **Ready in a few minutes:** sign in with Google, pick a ready-made meeting, connect your calendar. You get your link, a QR code and texts to paste.
 - **Your hours, your rules:** weekly hours, days off, notice time, and how far ahead people can book.
 - **Meet anywhere:** Google Meet, phone, WhatsApp call, your own Zoom or Teams link, or in person.
 - **Bookings in one place:** one-tap WhatsApp reminders and private notes only you can see. The **I'm attending** tab lists meetings you booked with others.
@@ -127,6 +127,7 @@ apps/web/src/
   lib/              routing (link styles), SEO, analytics, theme, ics, format, links
   styles/tokens.css design tokens (light + dark)
 apps/web/public/    embed.js, openapi.json, icons
+apps/web/functions/ Cloudflare Pages Function: the host's name in link previews
 supabase/
   migrations/       numbered SQL files + schema tests (real Postgres via PGlite)
   functions/        slots, book, manage, track, api, google-calendar, host-actions, health

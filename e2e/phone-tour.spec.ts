@@ -27,7 +27,7 @@ test('phone tour', async ({ page }, info) => {
   await page.getByRole('button', { name: /^Next/ }).click(); await page.getByRole('button', { name: 'Every day 10–6' }).click(); await shot('04-setup-hours')
   await page.getByRole('button', { name: /^Next/ }).click(); await page.getByRole('button', { name: 'Demo class' }).click(); await shot('05-setup-meeting')
   await page.getByRole('button', { name: 'Create my link' }).click()
-  await page.getByRole('button', { name: /QR code/ }).click(); await page.getByRole('button', { name: 'Good to know' }).click(); await shot('06-home')
+  await page.getByRole('button', { name: /QR code/ }).click(); await shot('06-home')
 
   await page.goto('#/app/meetings'); await page.getByRole('button', { name: 'New meeting type' }).click()
   await page.getByRole('button', { name: 'Interview' }).click(); await page.getByLabel(/Message in the invite/).fill('Hi {guest}, see you soon.\n{host}'); await shot('07-meeting-editor')
@@ -44,6 +44,7 @@ test('phone tour', async ({ page }, info) => {
 
   for (const [name, path] of [['14-bookings', 'bookings'], ['15-hours', 'hours'], ['16-insights', 'insights'], ['17-profile', 'profile'], ['17-website', 'connect']]) {
     await page.goto(`#/app/${path}`); await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    if (path === 'insights') await page.getByRole('button', { name: 'Good to know' }).click()
     if (path === 'bookings') { await page.getByRole('button', { name: /^Add a note/ }).click(); await page.getByLabel(/Private note/).fill('Bring last term\'s report. https://drive.google.com/file/d/example'); await page.getByRole('button', { name: 'Save note' }).click(); await expect(page.getByRole('button', { name: /^Edit note/ })).toBeVisible() }
     await shot(name)
   }
@@ -51,6 +52,7 @@ test('phone tour', async ({ page }, info) => {
   await expect(page.getByRole('group', { name: /times$/ })).toBeVisible(); await shot('14-move')
   await page.goto('#/app/bookings?show=attending'); await expect(page.getByText(/Nothing to attend yet|with Tony/).first()).toBeVisible(); await shot('14-attending')
   await page.goto('#/developers'); await shot('19-developers')
+  await page.goto('#/status'); await shot('19-status')
   for (const g of ['calendly-alternative', 'whatsapp-booking-link', 'tutors-and-coaches', 'doctors-and-clinics']) { await page.goto(`#/guides/${g}`); await shot(`18-${g}`) }
 
   // Tablet width, where the host pages once got too cramped.
