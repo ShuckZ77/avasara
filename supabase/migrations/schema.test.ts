@@ -10,7 +10,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql', '0013_avasara_calendar.sql', '0014_avasara_calendar_for_all.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql', '0013_avasara_calendar.sql', '0014_avasara_calendar_for_all.sql', '0015_safety_address_alerts.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL15 = readFileSync(join(__dirname, '0015_safety_address_alerts.sql'), 'utf8')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -77,7 +78,7 @@ describe.each([
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     )
-    expect(r.rows.map((x) => x.relname)).toEqual(['api_keys', 'availability_overrides', 'availability_weekly', 'booking_notes', 'bookings', 'event_types', 'events', 'google_tokens', 'meeting_details', 'profiles', 'rate_limits'])
+    expect(r.rows.map((x) => x.relname)).toEqual(['api_keys', 'availability_overrides', 'availability_weekly', 'booking_notes', 'bookings', 'event_types', 'events', 'google_tokens', 'meeting_details', 'profiles', 'push_devices', 'rate_limits', 'retired_handles'])
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true)
   })
 
@@ -236,12 +237,10 @@ describe.each([
     )).rejects.toThrow(/check/)
   })
 
-  it('guests (anon) see public profiles and active meetings only, and no bookings', async () => {
-    const p = await as<{ handle: string }>('anon', null, `select handle from public.public_profiles order by handle`)
-    expect(p.rows.map((r) => r.handle)).toEqual(['anita', 'priya'])
+  it('guests (anon) can list no hosts, no meetings and no bookings: the server shows them one page at a time (0015)', async () => {
+    await expect(as('anon', null, `select handle from public.public_profiles`)).rejects.toThrow(/does not exist/)
     await expect(as('anon', null, `select * from public.profiles`)).rejects.toThrow(/permission denied/)
-    const e = await as<{ slug: string }>('anon', null, `select slug from public.event_types where host_id = $1`, [B])
-    expect(e.rows.map((r) => r.slug)).toEqual(['intro']) // paused 'secret' is hidden
+    await expect(as('anon', null, `select slug from public.event_types`)).rejects.toThrow(/permission denied/)
     // Guests have no table rights on bookings at all (stronger than RLS returning zero rows).
     await expect(as('anon', null, `select * from public.bookings`)).rejects.toThrow(/permission denied/)
     await expect(as('anon', null, `insert into public.bookings (host_id, event_type_id, guest_name, guest_email, start_utc, end_utc, manage_token_hash)
@@ -281,11 +280,12 @@ describe.each([
     expect(r.affectedRows).toBe(1)
   })
 
-  it('the public view hides roles and unfinished profiles', async () => {
-    await db.exec(`insert into auth.users values ('00000000-0000-0000-0000-0000000000dd'); insert into public.profiles (id) values ('00000000-0000-0000-0000-0000000000dd')`)
-    const v = await as<Record<string, unknown>>('anon', null, `select * from public.public_profiles`)
-    expect(v.rows.every((r) => !('role' in r))).toBe(true)
-    expect(v.rows.some((r) => r.id === '00000000-0000-0000-0000-0000000000dd')).toBe(false)
+  it('a signed-in host sees only their own profile and meetings, and asks about one link name at a time', async () => {
+    expect((await as('authenticated', A, `select handle from public.profiles`)).rows).toEqual([{ handle: 'anita' }])
+    expect((await as<{ host_id: string }>('authenticated', A, `select host_id from public.event_types`)).rows.every((r) => r.host_id === A)).toBe(true)
+    const taken = async (uid: string, name: string) => (await as<{ t: boolean }>('authenticated', uid, 'select public.handle_taken($1) as t', [name])).rows[0].t
+    expect([await taken(A, 'priya'), await taken(A, 'PRIYA'), await taken(A, 'anita'), await taken(A, 'nobody-here')]).toEqual([true, true, false, false])
+    await expect(as('anon', null, `select public.handle_taken('priya')`)).rejects.toThrow(/permission denied/)
   })
 
   it('more data rules: reserved names, day-off rows, phone format', async () => {
@@ -310,14 +310,11 @@ describe.each([
     expect(tr.rows[0]?.n).toBe(0)
   })
 
-  it('the public view is read-only: guests and hosts cannot write through it', async () => {
-    for (const [role, uid] of [['anon', null], ['authenticated', A]] as const) {
-      await expect(as(role, uid, `update public.public_profiles set name = 'Hacked' where handle = 'priya'`)).rejects.toThrow(/permission denied/)
-      await expect(as(role, uid, `delete from public.public_profiles where handle = 'priya'`)).rejects.toThrow(/permission denied/)
-      await expect(as(role, uid, `insert into public.public_profiles (id, handle) values (gen_random_uuid(), 'evil')`)).rejects.toThrow(/permission denied/)
-    }
-    const r = await db.query<{ name: string }>(`select name from public.profiles where handle = 'priya'`)
-    expect(r.rows[0]?.name).toBe('Priya Sharma')
+  it('nobody can write to someone else\'s profile: the old public view is gone (0015)', async () => {
+    for (const [role, uid] of [['anon', null], ['authenticated', A]] as const) await expect(as(role, uid, `update public.public_profiles set name = 'Hacked' where handle = 'priya'`)).rejects.toThrow(/does not exist/)
+    await expect(as('anon', null, `update public.profiles set name = 'Hacked' where handle = 'priya'`)).rejects.toThrow(/permission denied/)
+    await as('authenticated', A, `update public.profiles set name = 'Hacked' where handle = 'priya'`) // row-level security: no row matches
+    expect((await db.query(`select name from public.profiles where handle = 'priya'`)).rows).toEqual([{ name: 'Priya Sharma' }])
   })
 
   it('hosts can only cancel: no re-confirming or marking failed', async () => {
@@ -333,14 +330,14 @@ describe.each([
     expect(sqlList).toEqual([...RESERVED_HANDLES].sort())
   })
 
-  it('hosts can manage their own hours and meeting types; guests read active meeting types', async () => {
+  it('hosts can manage their own hours and meeting types', async () => {
     await as('authenticated', A, `insert into public.availability_weekly (host_id, weekday, start_min, end_min) values ('${A}', 1, 540, 1020)`)
     await as('authenticated', A, `insert into public.event_types (host_id, slug, title, duration_min) values ('${A}', 'deep-dive', 'Deep dive', 60)`)
     const h = await as<{ n: number }>('authenticated', A, `select count(*)::int as n from public.availability_weekly`)
     expect(h.rows[0]?.n).toBe(1)
     await expect(as('authenticated', B, `insert into public.availability_weekly (host_id, weekday, start_min, end_min) values ('${A}', 2, 540, 600)`))
       .rejects.toThrow(/row-level security/)
-    const g = await as<{ slug: string }>('anon', null, `select slug from public.event_types where host_id = $1 order by slug`, [A])
+    const g = await as<{ slug: string }>('authenticated', A, `select slug from public.event_types order by slug`)
     expect(g.rows.map((r) => r.slug)).toEqual(['deep-dive', 'intro'])
   })
 
@@ -510,5 +507,97 @@ describe.each([
     await expect(as('authenticated', A, `update public.bookings set google_calendar_id = 'x1234@group.calendar.google.com' where host_id = '${A}'`)).rejects.toThrow(/permission denied/)
     await db.query(`delete from public.google_tokens`)
     await db.query(`update public.profiles set calendar_mode = 'avasara', avasara_calendar_id = null where id = $1`, [A])
+  })
+
+  it('0015 can be run twice: the app sees version 15, and a newer number is never turned back', async () => {
+    const version = async () => (await as<{ v: number }>('authenticated', A, 'select public.schema_version() as v')).rows[0].v
+    await db.exec(SQL15)
+    expect(await version()).toBe(15)
+    expect((await as('service_role', null, 'select public.schema_version() as v')).rows).toEqual([{ v: 15 }])
+    await expect(as('anon', null, 'select public.schema_version()')).rejects.toThrow(/permission denied/)
+    await db.exec(`begin; create or replace function public.schema_version() returns int language sql immutable set search_path = '' as 'select 16'`)
+    await db.exec(SQL15)
+    expect(await version()).toBe(16)
+    await db.exec('rollback')
+  })
+
+  it('a link name someone gave up stays theirs for 12 months, also after the account is deleted', async () => {
+    const C = '00000000-0000-0000-0000-0000000000f1', D = '00000000-0000-0000-0000-0000000000f2', E = '00000000-0000-0000-0000-0000000000f3'
+    await db.exec(`insert into auth.users values ('${C}'), ('${D}'), ('${E}'); insert into public.profiles (id, handle, name) values ('${C}', 'cara', 'Cara'), ('${D}', 'dev', 'Dev')`)
+    const rename = (uid: string, name: string) => as('authenticated', uid, 'update public.profiles set handle = $1 where id = $2', [name, uid])
+    const taken = async (uid: string, name: string) => (await as<{ t: boolean }>('authenticated', uid, 'select public.handle_taken($1) as t', [name])).rows[0].t
+    const kept = async (where: string) => (await db.query<{ handle: string }>(`select handle from public.retired_handles where ${where} order by handle`)).rows.map((r) => r.handle)
+
+    await rename(C, 'cara-new')
+    await expect(rename(D, 'cara')).rejects.toMatchObject({ code: '23505' }) // the app says "That link name is taken"
+    await expect(as('authenticated', E, `insert into public.profiles (id, handle, name) values ('${E}', 'cara', 'E')`)).rejects.toMatchObject({ code: '23505' })
+    expect([await taken(D, 'cara'), await taken(C, 'cara')]).toEqual([true, false])
+    await rename(C, 'cara') // its owner takes it back
+    expect(await kept(`host_id = '${C}'`)).toEqual(['cara-new'])
+
+    for (let i = 0; i < 8; i++) await rename(C, `cara-${i}`) // nobody can hoard names: only the newest 5 are kept
+    expect(await kept(`host_id = '${C}'`)).toEqual(['cara-2', 'cara-3', 'cara-4', 'cara-5', 'cara-6'])
+    await rename(D, 'cara-1') // not among the newest 5, so free again
+
+    await db.exec(`delete from auth.users where id = '${C}'`)
+    expect(await kept('host_id is null')).toEqual(['cara-2', 'cara-3', 'cara-4', 'cara-5', 'cara-6', 'cara-7'])
+    await expect(rename(D, 'cara-7')).rejects.toMatchObject({ code: '23505' })
+    await db.exec(`update public.retired_handles set until = now() - interval '1 second' where handle = 'cara-7'`)
+    expect(await taken(D, 'cara-7')).toBe(false)
+    await rename(D, 'cara-7') // after 12 months anyone may have it
+    for (const role of ['anon', 'authenticated', 'service_role'] as const) await expect(as(role, D, 'select * from public.retired_handles')).rejects.toThrow(/permission denied/)
+  })
+
+  it('counted visits stop at 20,000 a day and while their table is too big, so they never fill the database', async () => {
+    const add = () => as('service_role', null, `select public.add_events('capped01', 'phone', '[{"name":"page_viewed"}]')`)
+    const saved = async () => (await db.query(`select 1 from public.events where session = 'capped01'`)).rows.length
+    await db.exec(`delete from public.rate_limits where key = 'events:day'`)
+    await add()
+    await db.exec(`update public.rate_limits set hits = 19999 where key = 'events:day'`)
+    for (let i = 0; i < 3; i++) await add()
+    expect(await saved()).toBe(2)
+    await db.exec(`update public.rate_limits set expires_at = now() - interval '1 second' where key = 'events:day'`) // the next day
+    await add()
+    expect(await saved()).toBe(3)
+
+    const small = SQL15.replace('200 * 1024 * 1024', '1024 * 1024') // the same file with the limit at 1 MB
+    expect(small).not.toBe(SQL15)
+    await db.exec('begin')
+    await db.exec(small)
+    await db.exec(`insert into public.events (name, session) select 'page_viewed', 'filler' from generate_series(1, 10000)`)
+    await add()
+    expect(await saved()).toBe(3)
+    await db.exec('rollback')
+  })
+
+  it("I'm attending: only the server finds bookings by a guest's email, capital letters don't matter", async () => {
+    await db.query(`insert into public.bookings (host_id, event_type_id, guest_name, guest_email, start_utc, end_utc, manage_token_hash) values ($1, '10000000-0000-0000-0000-000000000001', 'Asha', 'Asha_K@Example.com', '2028-03-01T05:00:00Z', '2028-03-01T05:30:00Z', 'h')`, [A])
+    const find = async (email: string) => (await as<{ guest_name: string }>('service_role', null, 'select guest_name from public.bookings_of_guest($1)', [email])).rows
+    expect(await find('asha_k@EXAMPLE.com')).toEqual([{ guest_name: 'Asha' }])
+    for (const other of ['ashaxk@example.com', '%@example.com', '*']) expect(await find(other), other).toEqual([]) // no wildcards
+    for (const role of ['anon', 'authenticated'] as const) await expect(as(role, A, `select * from public.bookings_of_guest('asha_k@example.com')`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('the address of an in-person meeting: its host writes it, the server reads it, nobody else; at most 200 characters', async () => {
+    const mine = '10000000-0000-0000-0000-000000000001'
+    await as('authenticated', A, 'update public.meeting_details set address = $1 where event_type_id = $2', ['12 MG Road, Pune', mine])
+    expect((await as('service_role', null, 'select address from public.meeting_details')).rows).toEqual([{ address: '12 MG Road, Pune' }])
+    expect((await as('authenticated', B, 'select address from public.meeting_details')).rows).toEqual([])
+    await expect(as('anon', null, 'select address from public.meeting_details')).rejects.toThrow(/permission denied/)
+    await expect(as('authenticated', A, 'update public.meeting_details set address = $1', ['x'.repeat(201)])).rejects.toThrow(/check/)
+  })
+
+  it('alert devices: only the server reads or writes them, one row per address, https only, gone with the host', async () => {
+    const C = '00000000-0000-0000-0000-0000000000f4'
+    await db.exec(`insert into auth.users values ('${C}'); insert into public.profiles (id) values ('${C}')`)
+    const save = (host: string, endpoint = 'https://fcm.googleapis.com/x') => as<{ host_id: string }>('service_role', null, `insert into public.push_devices (host_id, endpoint, p256dh, auth) values ($1, $2, repeat('a', 87), repeat('b', 22))
+      on conflict (endpoint) do update set host_id = excluded.host_id, p256dh = excluded.p256dh, auth = excluded.auth, created_at = now() returning host_id`, [host, endpoint])
+    await save(A)
+    expect((await save(C)).rows).toEqual([{ host_id: C }]) // the next person who signs in on that phone
+    expect((await db.query('select 1 from public.push_devices')).rows).toHaveLength(1)
+    await expect(save(A, 'http://fcm.googleapis.com/x')).rejects.toThrow(/check/)
+    for (const role of ['anon', 'authenticated'] as const) await expect(as(role, A, 'select * from public.push_devices')).rejects.toThrow(/permission denied/)
+    await db.exec(`delete from auth.users where id = '${C}'`)
+    expect((await db.query('select 1 from public.push_devices')).rows).toHaveLength(0)
   })
 })
