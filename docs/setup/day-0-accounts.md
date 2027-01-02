@@ -38,6 +38,8 @@ supabase secrets set GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... \
   TOKEN_ENCRYPTION_KEY=... APP_URL=https://shuckz77.github.io/avasara
 ```
 
+Phone alerts (optional): run `node scripts/make-push-key.mjs` once and paste the line it prints as the secret `VAPID_KEY` (Supabase → Edge Functions → Secrets), nowhere else. Without it the alerts card is not shown.
+
 ## 6. Coding agent
 - [ ] Install your agent (Claude Code, Codex, Gemini CLI or Copilot). It reads `AGENTS.md` (Claude Code reads it through `CLAUDE.md`).
 - [ ] Install Node 20+ and pnpm: `npm i -g pnpm`.

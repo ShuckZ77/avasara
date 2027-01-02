@@ -39,7 +39,7 @@ Shared types: `core/model.ts` (Profile, EventType, Availability, PublicHost, Ava
 | `booking_notes` | The host's private note per booking (0011). Separate, so no guest function can pass it on | No | Own: read | Read and write (`host-actions`) |
 | `api_keys` | API keys: name, access, first letters, hash (0010) | No | Own: see (not the hash), remove; make through `create_api_key()` | Only through `use_api_key()` |
 | `retired_handles` | Link names given up, kept 12 months for their last owner, 5 per host (0015) | No | No; the name check is `handle_taken()` | No |
-| `push_devices` | Devices for booking alerts (0015); not used yet | No | No | Read and write |
+| `push_devices` | Devices for booking alerts (0015), see [alerts.md](alerts.md) | No | No | Read and write |
 | `rate_limits` | Attempt counters with hashed keys (0008) | No | No | Only through `take_limits()` |
 
 RLS is on for every table; policies use `(select auth.uid())`. Exact rights per role: migrations 0002, 0004, 0005, tested under both old and new Supabase default grants (`schema.test.ts`). Planned: an encrypted `google_tokens` table (service role only) with the Calendar connector.
