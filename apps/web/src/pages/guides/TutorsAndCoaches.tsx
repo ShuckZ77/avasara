@@ -20,6 +20,7 @@ export function TutorsAndCoaches() {
       <ul>
         <li><b>Minimum notice</b> stops someone booking a class that starts in five minutes.</li>
         <li><b>Most per day</b> limits how many of each meeting type you take.</li>
+        <li><b>Your own questions</b>, up to five for each meeting type: for example the student’s class and subject, so you are ready before the demo.</li>
         <li><b>Days off</b> close your page for exams, holidays or travel.</li>
         <li><b>Pause</b> hides one meeting type, for example when your demo classes are full.</li>
         <li>Students abroad see every time in their own time zone.</li>
@@ -29,7 +30,7 @@ export function TutorsAndCoaches() {
       <p>Send the link in reply to “Can we try one class first?”, or add it to your Instagram bio. On a poster, use the QR code from your dashboard. We have <Link to="/guides/appointment-messages">messages for parents and students</Link> you can copy, from the first confirmation to a missed class.</p>
 
       <h2>A list you can use</h2>
-      <p>Turn on the bookings sheet and each class becomes a row in a Google Sheet in your own Drive: date, time, name, email, phone, notes and status. It updates when someone moves or cancels.</p>
+      <p>Turn on the bookings sheet and each class becomes a row in a Google Sheet in your own Drive: date, time, name, email, phone, notes, answers and status. It updates when someone moves or cancels.</p>
 
       <h2>For coaching institutes and admissions teams</h2>
       <p>Today each teacher or counsellor needs their own link. That can work for a small team that lists its links on one page. Avasara does not yet have:</p>

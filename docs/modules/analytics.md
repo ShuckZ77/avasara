@@ -26,7 +26,7 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 | `event_type_selected` | Guest picks a meeting | `duration_min` |
 | `time_picked` | Guest picks a time | `part`: Morning/Afternoon/Evening · `days_ahead` |
 | `details_started` | Guest presses Continue | (none) |
-| `details_invalid` | Submit with errors | `fields`: list of field names with errors |
+| `details_invalid` | Submit with errors | `fields`: list of field names with errors. `question` stands for the host's own questions; their words and the answers are never sent |
 | `booking_completed` | Confirmation shown | `duration_min` · `days_ahead` · `tz_differs`: boolean |
 | `timezone_changed` | Guest picks a new zone | (none; the zone itself is not sent) |
 | `part_of_day_switched` | Guest switches tab | `part` |

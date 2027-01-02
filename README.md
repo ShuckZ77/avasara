@@ -42,6 +42,7 @@
 ### For you, the host
 - **Ready in a few minutes:** sign in with Google, pick a ready-made meeting, connect your calendar. You get your link, a QR code and texts to paste.
 - **Your hours, your rules:** weekly hours, days off, notice time, and how far ahead people can book.
+- **Your own questions:** up to five for each meeting type, from ready-made sets or your own words. You read the answers on the booking, in the invite and in your sheet.
 - **Meet anywhere:** Google Meet, phone, WhatsApp call, your own Zoom or Teams link, or in person.
 - **Bookings in one place:** one-tap WhatsApp reminders and private notes only you can see. The **I'm attending** tab lists meetings you booked with others.
 - **Insights:** which meetings and which places (WhatsApp, website, QR) bring bookings. No cookies.
@@ -109,7 +110,7 @@ Full guide with Node.js and Python examples: **[/developers](https://bookavasara
 ## Coming next
 - **AI assistants that book you:** Claude, ChatGPT and others will find a time and book through an MCP server, with the guest confirming.
 - **Webhooks:** your program gets told about new, moved and cancelled bookings, so it doesn't need to keep asking.
-- **Form questions** on the booking page, automatic reminders, team accounts, Hindi, and a self-host Docker image.
+- **Automatic reminders**, team accounts, Hindi, and a self-host Docker image.
 
 The full plan is in [docs/progress.md](docs/progress.md).
 

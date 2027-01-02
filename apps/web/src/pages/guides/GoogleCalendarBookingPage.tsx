@@ -45,7 +45,6 @@ export function GoogleCalendarBookingPage() {
       <h2>Stay with Google if</h2>
       <ul>
         <li>You offer one kind of meeting.</li>
-        <li>You want your own questions on the booking form.</li>
         <li>You already pay for a plan that includes the extras you need.</li>
         <li>You’d rather not connect another service to your calendar.</li>
       </ul>
