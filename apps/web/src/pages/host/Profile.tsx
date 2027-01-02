@@ -4,6 +4,7 @@ import { AvasaraError, handleProblem } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
+import { YourData } from '@/components/host/YourData'
 import { getStore } from '@/data/store'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useHostArea } from '@/hooks/useHostArea'
@@ -62,7 +63,7 @@ export function Profile() {
     }
   }
 
-  return (
+  return (<>
     <form className="enter" onSubmit={save}>
       <h1 className="text-3xl">Profile</h1>
       <p className="mt-1 text-[14.5px] text-muted-foreground">What people see on your booking page.</p>
@@ -119,5 +120,6 @@ export function Profile() {
         </Suspense>
       )}
     </form>
-  )
+    <YourData handle={p.handle} />
+  </>)
 }

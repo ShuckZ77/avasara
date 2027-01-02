@@ -39,7 +39,7 @@ export function Privacy() {
         <li><b>What we store</b>: your Google email address, an encrypted access key (token), the ID of your Avasara calendar, the ID and Meet link of events we create, your reminder choices, and the ID of your bookings sheet. We check your busy times when they are needed and don’t save them.</li>
         <li><b>How we protect it</b>: the token is encrypted before it is saved, the encryption key is kept apart from the database, and only our server can use it. It is never sent to a browser. Connections use HTTPS.</li>
         <li><b>Who receives it</b>: guests see your free times and receive the invite for the meeting they book. Three service providers process it only to run Avasara: Supabase (our database and server, in Tokyo, Japan), Cloudflare (website hosting) and GitHub (an encrypted copy of our database, made each night and deleted after 30 days). We don’t share Google data with anyone else: no advertisers, data brokers or AI providers, and we never sell it.</li>
-        <li><b>How long we keep it, and deleting it</b>: your busy times are used for that one request and never stored. Event IDs and Meet links stay with the booking they belong to. The encrypted key is kept until you disconnect. “Disconnect Google” on My Home deletes it and asks Google to cancel our access; if Google doesn’t confirm, we tell you how to remove it yourself. The encrypted nightly copies still hold it for up to 30 days. You can also remove Avasara at any time in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account</a>. Events and sheets already made stay in your own Google account.</li>
+        <li><b>How long we keep it, and deleting it</b>: your busy times are used for that one request and never stored. Event IDs and Meet links stay with the booking they belong to. The encrypted key is kept until you disconnect or delete your account. “Disconnect Google” on My Home and “Delete my account” in Profile delete it and ask Google to cancel our access; if Google doesn’t confirm, we tell you how to remove it yourself. The encrypted nightly copies still hold it for up to 30 days. You can also remove Avasara at any time in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account</a>. Events and sheets already made stay in your own Google account.</li>
         <li><b>AI</b>: we don’t use Google user data, including data from Google Workspace APIs, to develop, improve or train AI or machine learning models.</li>
       </ul>
       <p>
@@ -79,10 +79,13 @@ export function Privacy() {
 
       <h2>How long we keep it</h2>
       <p>
-        Bookings are kept while the host’s account is active so they can see their history. Hosts can ask us to delete
-        their account (see contact below); we then delete their profile, meeting types, bookings and Google connection within 30 days. Deleted
-        information leaves the encrypted nightly copies within 30 more days. If a host changes their link name or their account is
-        deleted, we keep the old link name for 12 months, so nobody else can take it and receive their guests. Our server logs hold
+        Bookings are kept while the host’s account is active so they can see their history. Hosts can delete their account
+        themselves with “Delete my account” in Profile, once all their meetings are over or cancelled, so no guest is left with a dead
+        link. It deletes their sign-in, profile, hours, meeting types, bookings, notes, API keys and Google connection at once.
+        Events and sheets already in their own Google account stay there. If they can’t use that button, they can ask us (see contact
+        below) and we do it within 30 days. Deleted information leaves the encrypted nightly copies within 30 more days. If a host changes their link name or their account is
+        deleted, we keep the old link name for 12 months, so nobody else can take it and receive their guests. Anonymous visit counts
+        stay, without a link to the deleted host. Our server logs hold
         no names, emails or notes and are kept for about a day; our providers’ technical logs can hold the email address of a
         signed-in person for about a day. Anonymous analytics are deleted after about 13 months.
       </p>
@@ -90,7 +93,8 @@ export function Privacy() {
       <h2>Your rights</h2>
       <p>
         You can ask to see, correct, export or delete your information, and you can withdraw consent (for example by
-        disconnecting Google Calendar). Guests can cancel or reschedule from the private link in their confirmation, and can ask
+        disconnecting Google Calendar). Hosts can save their profile, hours, meeting types, bookings and notes as one file with
+        “Download my data” in Profile. Guests can cancel or reschedule from the private link in their confirmation, and can ask
         the host or us to delete their booking details. These rights apply under India’s Digital Personal Data Protection Act,
         2023 and, where relevant, the GDPR.
       </p>
