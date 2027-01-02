@@ -19,6 +19,7 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-2006 | Host | Would leave no active meeting type | "Keep at least one active meeting type." | Pausing or deleting the last active one |
 | AVA-2007 | Host | Booking not found | "That booking was not found." | Wrong id or another host's booking |
 | AVA-2008 | Host | "Delete my account" while a meeting is not over (HTTP 409) | How many meetings, and "Cancel them in Bookings first, or wait until they are over." | `_shared/account-api.ts`; guests must never be left with a dead link |
+| AVA-2009 | Host | "Delete my account" stopped half way (HTTP 503) | "We couldn't finish deleting your account. Try again..." and to connect Google again if they keep it | Sign-in service or database failed after Google access ended. The log line `account: delete` has the kind of error. Pressing again is safe |
 | AVA-3001 | Booking | Slot no longer free | "Someone just took that time. Pick another." | Overlap constraint or Google busy re-check |
 | AVA-3002 | Booking | Calendar event creation failed | "We couldn't create the meeting. The host has been notified." | See logs with requestId; Google 4xx/5xx |
 | AVA-3003 | Booking | Form validation failed | Field-level messages | Check `form` schema |
@@ -30,7 +31,7 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-3010 | Booking | The guest tried to move or cancel a meeting that has started (HTTP 409). Hosts and their API may | "This meeting has already started, so it can't be moved or cancelled here. Contact the host instead." | `guest` in `changeBooking` (booking-api.ts): private link and "I'm attending" |
 | AVA-3008 | Booking | Bot check failed or missing (HTTP 403) | "We couldn't check that you're human. Try again, or use another browser if it keeps happening." | Turnstile; function log `bot`: no-token / refused + Cloudflare's error codes |
 | AVA-4001 | Google | Google rate limit (429 / 403 usageLimits) | "Busy right now, try again in a minute." | Back-off and retry |
-| AVA-4002 | Google | Google server error | Same as above | Retry with back-off |
+| AVA-4002 | Google | Google server error | Same as above. "Delete my account": "We couldn't reach Google to make sure the guests of your cancelled meetings know..." (HTTP 503) | Retry with back-off |
 | AVA-5001 | AI | AI reply was not valid JSON for the schema | (none; calendar shows normally) | Fall back to the normal calendar; log the provider and model |
 | AVA-5002 | AI | AI provider quota or key error | "AI help is off right now." | Free-tier limit hit or bad key; hide the AI box |
 | AVA-6001 | API | Key missing, wrong or removed (HTTP 401) | "Missing or wrong API key..." | Keys are `avk_` + 64 hex; only the hash is stored |

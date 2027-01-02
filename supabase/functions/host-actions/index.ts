@@ -1,6 +1,5 @@
 // Signed-in function "host-actions": the host's cancel, move and private note (_shared/host-api.ts), deleting the
-// account (_shared/account-api.ts), and the meetings a
-// person booked with others, "I'm attending" (_shared/attending-api.ts). Checks the host's own session inside
+// account (_shared/account-api.ts), and the meetings a person booked with others, "I'm attending" (_shared/attending-api.ts). Checks the host's own session inside
 // (deployed with --no-verify-jwt like the others). Logic: _shared/host-api.ts
 import { deleteAccount } from '../_shared/account-api.ts'
 import { attending } from '../_shared/attending-api.ts'
@@ -13,7 +12,7 @@ Deno.serve(jsonEndpoint('host-actions', (body, req) => {
   const auth = req.headers.get('Authorization')
   const action = (body as { action?: unknown } | null)?.action
   if (typeof action === 'string' && action.startsWith('attending')) return attending(body as Record<string, unknown>, auth, attendingDeps(req, log))
-  if (action === 'delete-account') return deleteAccount(body as Record<string, unknown>, auth, accountDeps())
+  if (action === 'delete-account') return deleteAccount(body as Record<string, unknown>, auth, accountDeps(log))
   // The host opens or moves their own booking: the same parts as "I'm attending", but checked as the booking's host.
   if (action === 'host-get' || action === 'host-move') return hostChange(body, auth, { ...attendingDeps(req, log), userFromJwt: hostDeps(calendars(), log).userFromJwt })
   return hostActions(body, auth, hostDeps(calendars(), log))

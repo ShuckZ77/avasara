@@ -41,11 +41,14 @@
 **Delete:** `host-actions { action: 'delete-account', confirm }` (`_shared/account-api.ts`). No new SQL. In this order:
 1. Who: only from the verified session. An id in the request is ignored. The host types their link name; the server checks it too.
 2. Meetings: refused (AVA-2008) while one is not cancelled and not over. After deletion the guest's private link is dead, and Avasara never emails guests by itself. So the host cancels each one first (Google tells that guest), or waits until it is over.
-3. Google: ask Google to end the access, then delete the token row. Not confirmed: the account still goes, and the last screen links to the Google Account page.
-4. Check the meetings once more, because someone may have booked meanwhile.
-5. Delete the sign-in (`auth.admin.deleteUser`). Every table hangs on it with `on delete cascade`, so the database deletes all rows in the same transaction: all or nothing (`schema.test.ts`).
-6. The browser signs out.
+3. Cancelled meetings that are not over: remove their events in Google once more, while we still may. A cancel Google missed is tried again in the background for 42 seconds, and that stops working once access ends. Google can't be reached: stop here (AVA-4002), nothing is deleted. Google refuses for good (access removed): carry on.
+4. Google: ask Google to end the access. Confirmed: delete the token row. Not confirmed: the row stays until step 6 deletes it, so a second try asks Google again; the account still goes, and the last screen links to the Google Account page.
+5. Check the meetings once more, because someone may have booked meanwhile.
+6. Delete the sign-in (`auth.admin.deleteUser`). Every table hangs on it with `on delete cascade`, so the database deletes all rows in the same transaction: all or nothing (`schema.test.ts`).
+7. The browser signs out.
 
-**If it stops half way:** pressing the button again is safe. Before step 5 the account is still there, at worst without Google. After it, a real session without an account (`user_not_found`) counts as done. Another open tab is signed out on its next load, because a profile without a sign-in can't be made (23503).
+**If it stops half way:** pressing the button again is safe. Before step 6 the account is still there, at worst without Google, and the message says so (AVA-2009). After it, a real session without an account (`user_not_found`) counts as done. Another open tab is signed out on its next load, because a profile without a sign-in can't be made (23503).
 
 **What stays:** the link name for 12 months, without an owner (0015); anonymous visit counts without the host; events and sheets in the host's own Google account; the encrypted nightly copies for up to 30 days; bookings they made with other hosts. An account that never finished setup has no link name and no Profile page: the owner deletes it in Supabase on request.
+
+**Check once in the live project:** Supabase can also write sign-in events to our database (`auth.audit_log_entries`). Those rows are not tied to the user, so deleting the account leaves them, and the privacy page doesn't mention them. Supabase > Authentication > Audit Logs: turn "Write audit logs to the database" off, then clear the old rows once. https://supabase.com/docs/guides/auth/audit-logs

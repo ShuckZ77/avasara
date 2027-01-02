@@ -383,8 +383,10 @@ export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps {
 }
 
 /** Dependencies of "Delete my account" (account-api.ts). */
-export function accountDeps(): AccountDeps {
+export function accountDeps(log: AccountDeps['log']): AccountDeps {
   return {
+    log,
+    calendar: (hostId) => calendars().forHost(hostId),
     async userFromJwt(jwt) {
       const { data, error } = await sb.auth.getUser(jwt)
       // The session is real, but its account is gone: https://supabase.com/docs/guides/auth/debugging/error-codes
@@ -401,6 +403,12 @@ export function accountDeps(): AccountDeps {
         .eq('host_id', hostId).in('status', ['pending', 'confirmed']).gt('end_utc', new Date().toISOString())
       if (error || count === null) throw error ?? new Error('no count')
       return count
+    },
+    async cancelledEvents(hostId) {
+      const { data, error } = await sb.from('bookings').select('google_event_id,google_calendar_id')
+        .eq('host_id', hostId).eq('status', 'cancelled').gt('end_utc', new Date().toISOString()).not('google_event_id', 'is', null)
+      if (error) throw error
+      return data ?? []
     },
     async loadToken(hostId) {
       const { data, error } = await sb.from('google_tokens').select('enc_refresh').eq('host_id', hostId).maybeSingle()
