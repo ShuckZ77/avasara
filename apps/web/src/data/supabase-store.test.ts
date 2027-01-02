@@ -388,6 +388,41 @@ describe('SupabaseStore (host side)', () => {
     expect(calls.at(-1)?.headers.get('Authorization')).toMatch(/^Bearer ey/)
   })
 
+  describe('my data and my account', () => {
+    const join = (n: number) => ({ id: `b${n}`, event_type_id: 'e1', guest_name: `Guest ${n}`, guest_email: 'r@x.io', guest_phone: null, notes: null, start_utc: '2026-01-04T05:00:00Z', end_utc: '2026-01-04T05:30:00Z', status: 'confirmed', created_at: '2026-01-01T00:00:00Z', event_types: { title: 'Intro call', duration_min: 30, meeting: 'Google Meet' } })
+    it('the download asks for every page of bookings (the database gives 1,000 at a time)', async () => {
+      const all = Array.from({ length: 1001 }, (_, i) => join(i))
+      const page = (c: Call, rows: unknown[]) => { const from = Number(c.query.get('offset') ?? 0); return { body: rows.slice(from, from + 1000) } }
+      const { store, calls } = storeWith((c) => c.path === 'bookings' ? page(c, all) : c.path === 'booking_notes' ? page(c, [{ booking_id: 'b1000', body: 'Bring the report' }]) : c.path === 'profiles' ? { body: [accountRow()] } : undefined, { signedIn: true })
+      const mine = await store.exportMyData()
+      expect(mine.host.profile.name).toBe('Anita Rao')
+      expect(mine.bookings).toHaveLength(1001)
+      expect(mine.bookings.at(-1)).toMatchObject({ guestName: 'Guest 1000', hostNote: 'Bring the report' })
+      expect(calls.map((c) => c.query.get('select')).join()).not.toMatch(/hash|token|enc_/)
+    })
+    it.each(['booking_notes', 'meeting_details'])('the download fails rather than quietly leave out %s', async (broken) => {
+      const { store } = storeWith((c) => c.path === broken ? { status: 400, body: {} } : c.path === 'profiles' ? { body: [accountRow()] } : { body: [] }, { signedIn: true })
+      expect(await code(store.exportMyData())).toBe('AVA-9001')
+    })
+    it('delete: the server decides who, then this browser forgets the session', async () => {
+      const { store, calls } = storeWith((c) => (c.path === 'host-actions' ? { body: { ok: true, googleRevoked: false } } : { status: 403, body: { code: 'user_not_found' } }), { signedIn: true })
+      expect(await store.deleteMyAccount('anita')).toEqual({ googleRevoked: false })
+      expect(calls[0]).toMatchObject({ path: 'host-actions', body: { action: 'delete-account', confirm: 'anita' } })
+      expect(Object.keys(calls[0].body as object)).toEqual(['action', 'confirm'])
+      expect(await store.currentHost()).toBeNull()
+    })
+    it('delete refused: still signed in, with the words of the server', async () => {
+      const { store } = storeWith((c) => (c.path === 'host-actions' ? { status: 409, body: { error: { code: 'AVA-2008', message: 'You have 1 meeting that is not over.' } } } : { body: [accountRow()] }), { signedIn: true })
+      await expect(store.deleteMyAccount('anita')).rejects.toMatchObject({ code: 'AVA-2008', message: 'You have 1 meeting that is not over.' })
+      expect(await store.currentHost()).not.toBeNull()
+    })
+    it('another tab after the account is gone: signed out, not "something went wrong"', async () => {
+      const { store } = storeWith((c) => (c.method === 'GET' ? { body: [] } : c.path === 'profiles' ? pgError(409, '23503') : { status: 403, body: {} }), { signedIn: true })
+      expect(await store.currentHost()).toBeNull()
+      expect(await code(store.saveHours([{ weekday: 1, start: '09:00', end: '17:00' }]))).toBe('AVA-1001')
+    })
+  })
+
   it("Google's own button: the ID token and the RAW nonce are handed to Supabase; a refusal is AVA-1005", async () => {
     const got: unknown[] = []
     let refuse = false

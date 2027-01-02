@@ -1,8 +1,9 @@
 // Local mode: the whole data model in this browser (IndexedDB via Dexie; localStorage fallback).
 // Same contract as the Supabase adapter, including the server-style re-check before saving a booking.
 // Tables mirror supabase/migrations/0001_init.sql exactly (see rows.ts). Not shared between devices.
-import { handleProblem, IN_PERSON, ONLINE_LINK, type HostAccount, type PublicHost } from '@core/model.ts'
+import { AvasaraError, handleProblem, IN_PERSON, ONLINE_LINK, type HostAccount, type PublicHost } from '@core/model.ts'
 import type { WeeklyHours } from '@core/types.ts'
+import { notOverMessage } from '@core/account.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from '@core/scheduling.ts'
 import { fail } from './errors'
 import { badDaysOff, badEventType, badHours, badProfile, badSetup, slugFor } from './rules'
@@ -11,7 +12,7 @@ import {
   availabilityFromRows, eventTypeFromRow, eventTypeToRow, profileFromRow, profileToRow, weeklyToRows,
   type BookingRow, type Tables,
 } from './rows'
-import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, PageViews, ProfileInput, SetupInput } from './store'
+import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, MyData, PageViews, ProfileInput, SetupInput } from './store'
 import { SEED_HOST_ID, seedBusy, seedPriya } from './seed'
 import { PRIYA } from '@/lib/sample-host'
 
@@ -325,6 +326,30 @@ export class LocalStore implements DataStore {
       if (!b) return fail('AVA-2007')
       b.host_note = note || null
     })
+  }
+
+  async exportMyData(): Promise<MyData> {
+    return { host: (await this.currentHost()) ?? fail('AVA-1001'), bookings: await this.listMyBookings() }
+  }
+
+  /** Same rules as the server (_shared/account-api.ts). */
+  async deleteMyAccount(confirm: string) {
+    const id = this.sessionHostId()
+    if (!id) return fail('AVA-1001')
+    await this.init()
+    await this.backend.write((t) => {
+      const handle = t.profiles.find((p) => p.id === id)?.handle
+      if (!handle || confirm.trim().toLowerCase() !== handle) return fail('AVA-2005')
+      const open = t.bookings.filter((b) => b.host_id === id && b.status !== 'cancelled' && b.status !== 'failed' && new Date(b.end_utc) > this.now()).length
+      if (open) throw new AvasaraError('AVA-2008', notOverMessage(open))
+      t.profiles = t.profiles.filter((p) => p.id !== id)
+      t.event_types = t.event_types.filter((e) => e.host_id !== id)
+      t.availability_weekly = t.availability_weekly.filter((w) => w.host_id !== id)
+      t.availability_overrides = t.availability_overrides.filter((o) => o.host_id !== id)
+      t.bookings = t.bookings.filter((b) => b.host_id !== id)
+    })
+    await this.signOut()
+    return { googleRevoked: true }
   }
 
   /** Visits are counted by the server; a browser on its own has none. */

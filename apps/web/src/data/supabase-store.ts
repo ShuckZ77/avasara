@@ -16,7 +16,7 @@ import {
   type EventTypeRow, type OverrideRow, type ProfileRow, type WeeklyRow,
 } from './rows'
 import { badDaysOff, badEventType, badHours, badProfile, badSetup, slugFor } from './rules'
-import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, PageViews, ProfileInput, SetupInput } from './store'
+import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, MyData, PageViews, ProfileInput, SetupInput } from './store'
 
 /** One request for the whole host account (embedded via the foreign keys to profiles). */
 const ACCOUNT_QUERY = 'id,handle,name,headline,time_zone,place,role,created_at,event_types(*),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)'
@@ -43,6 +43,9 @@ interface PgError { code?: string; message?: string; status?: number }
 interface DetailsRow { event_type_id: string; join_link: string | null; invite_note: string | null; address?: string | null }
 /** The function isn't there: its migration hasn't been run. https://docs.postgrest.org/en/stable/references/errors.html */
 const notRunYet = (e: PgError | null) => e?.code === 'PGRST202' || e?.code === '42883'
+
+/** What to do when private extras can't be read: go on without them, or (`complete`) fail. */
+const unless = (complete: boolean) => (e: unknown): never[] => { if (complete) throw e; return [] }
 
 /** Database / network error -> AVA code (docs/errors.md). Exported for tests. */
 export function toAvaError(e: PgError | null | undefined, fallback = 'AVA-9001'): AvasaraError {
@@ -149,12 +152,12 @@ export class SupabaseStore implements DataStore {
     return (await this.userId()) ?? fail('AVA-1001')
   }
 
-  private async loadAccount(id: string): Promise<HostAccount | null> {
+  private async loadAccount(id: string, complete = false): Promise<HostAccount | null> {
     const c = await this.client()
     // The host's own links and invite words are kept apart from public meeting data; trouble there must not lock them out.
     const [row, details] = await Promise.all([
       this.run(c.from('profiles').select(ACCOUNT_QUERY).eq('id', id).maybeSingle()),
-      this.details(c).catch(() => []),
+      this.details(c).catch(unless(complete)),
     ])
     if (!row) return null
     const account = accountFromRow(row as unknown as AccountRow)
@@ -263,10 +266,12 @@ export class SupabaseStore implements DataStore {
     if (existing) return existing
     const meta = (user.user_metadata ?? {}) as { full_name?: string; name?: string }
     // ON CONFLICT DO NOTHING: two tabs (or StrictMode) creating it at once is harmless.
-    await this.run(c.from('profiles').upsert(
+    const { error } = await c.from('profiles').upsert(
       { id: user.id, name: (meta.full_name ?? meta.name ?? '').trim().slice(0, 80), time_zone: browserTimeZone() },
       { onConflict: 'id', ignoreDuplicates: true },
-    ))
+    )
+    if (error?.code === '23503') { await this.signOut(); return null } // the account was deleted, in another tab say
+    if (error) throw toAvaError(error)
     return this.loadAccount(user.id)
   }
 
@@ -476,16 +481,17 @@ export class SupabaseStore implements DataStore {
 
   // ---------------- Host bookings ----------------
 
-  async listMyBookings(): Promise<HostBooking[]> {
+  /** `complete` (the download): every page, and an error instead of missing notes, links or addresses. */
+  async listMyBookings(complete = false): Promise<HostBooking[]> {
     await this.requireUser()
     const c = await this.client()
     // RLS returns only this host's bookings; the meeting details come in the same request.
     // Private notes and the host's own links live in their own tables; trouble there must not hide the bookings.
-    const [rows, notes, details] = await Promise.all([this.run(c.from('bookings')
+    const [rows, notes, details] = await Promise.all([this.pages(complete, () => c.from('bookings')
       .select('id,event_type_id,guest_name,guest_email,guest_phone,notes,meet_url,source,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)')
-      .neq('status', 'failed').order('start_utc', { ascending: false })),
-      (this.run(c.from('booking_notes').select('booking_id,body')) as Promise<{ booking_id: string; body: string }[] | null>).catch(() => []),
-      this.details(c).catch(() => []),
+      .neq('status', 'failed').order('start_utc', { ascending: false }).order('id')),
+      (this.pages(complete, () => c.from('booking_notes').select('booking_id,body').order('booking_id')) as Promise<{ booking_id: string; body: string }[]>).catch(unless(complete)),
+      this.details(c).catch(unless(complete)),
     ])
     const noteOf = new Map((notes ?? []).map((n) => [n.booking_id, n.body]))
     const detailsOf = new Map((details ?? []).map((d) => [d.event_type_id, d]))
@@ -493,6 +499,29 @@ export class SupabaseStore implements DataStore {
       const b = hostBookingFromJoin(r), d = detailsOf.get(r.event_type_id)
       return { ...b, hostNote: noteOf.get(r.id), joinUrl: (b.meeting === ONLINE_LINK && d?.join_link) || undefined, address: (b.meeting === IN_PERSON && d?.address) || undefined }
     })
+  }
+
+  /** The database answers with at most 1,000 rows; `all`: keep asking until the last page.
+   *  https://supabase.com/docs/reference/javascript/range */
+  private async pages<T>(all: boolean, query: () => { range(from: number, to: number): PromiseLike<{ data: T[] | null; error: PgError | null }> }): Promise<T[]> {
+    const rows: T[] = []
+    for (;;) {
+      const page = (await this.run(query().range(rows.length, rows.length + 999))) ?? []
+      rows.push(...page)
+      if (!all || page.length < 1000) return rows
+    }
+  }
+
+  async exportMyData(): Promise<MyData> {
+    const id = await this.requireUser()
+    const [host, bookings] = await Promise.all([this.loadAccount(id, true), this.listMyBookings(true)])
+    return { host: host ?? fail('AVA-1001'), bookings }
+  }
+
+  async deleteMyAccount(confirm: string): Promise<{ googleRevoked: boolean }> {
+    const r = await this.hostFn<{ googleRevoked: boolean }>('host-actions', { action: 'delete-account', confirm })
+    await this.signOut()
+    return { googleRevoked: r.googleRevoked }
   }
 
   async saveBookingNote(bookingId: string, note: string): Promise<void> {

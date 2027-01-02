@@ -172,3 +172,27 @@ describe('host bookings (local mode)', () => {
     await expect(s.cancelBooking('nope')).rejects.toMatchObject({ code: 'AVA-2007' })
   })
 })
+
+describe('my data and my account (local mode)', () => {
+  it('deletes only this host, signs out, and frees nothing of others', async () => {
+    const s = store()
+    await s.signIn()
+    await s.completeSetup(setup)
+    const day = { from: new Date('2027-01-03T18:30:00Z'), to: new Date('2027-01-04T18:30:00Z') }
+    const [slot] = await s.getFreeSlots({ handle: 'anita', eventSlug: 'maths-tuition', ...day })
+    await s.createBooking({ handle: 'anita', eventSlug: 'maths-tuition', start: slot, guest: { name: 'Rahul', email: 'r@example.com' } })
+    const [p] = await s.getFreeSlots({ handle: 'priya', eventSlug: 'intro', ...day })
+    await s.createBooking({ handle: 'priya', eventSlug: 'intro', start: p, guest: { name: 'Anita', email: 'a@example.com' } })
+    expect((await s.exportMyData()).bookings.map((b) => b.guestName)).toEqual(['Rahul'])
+
+    await expect(s.deleteMyAccount('anita')).rejects.toMatchObject({ code: 'AVA-2008' }) // the meeting is not over
+    await s.cancelBooking((await s.listMyBookings())[0].id)
+    await expect(s.deleteMyAccount('priya')).rejects.toMatchObject({ code: 'AVA-2005' })
+    await s.deleteMyAccount('anita')
+    expect(await s.currentHost()).toBeNull()
+    const t = await s.dump()
+    expect([t.profiles, t.event_types, t.availability_weekly, t.bookings].map((rows) => new Set(rows.map((r) => 'host_id' in r ? r.host_id : r.id)).size)).toEqual([1, 1, 1, 1]) // only the sample host
+    expect(t.bookings).toHaveLength(1)
+    await expect(s.deleteMyAccount('anita')).rejects.toMatchObject({ code: 'AVA-1001' })
+  })
+})
