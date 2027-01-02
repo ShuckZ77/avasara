@@ -32,7 +32,7 @@ test('host edits meetings, hours, days off and profile; changes show on the book
   // Hours: add a day off.
   await menu.getByRole('link', { name: 'Hours' }).click()
   const future = new Date(NOW.getTime() + 10 * 86_400_000).toISOString().slice(0, 10)
-  await page.getByLabel('Date').fill(future)
+  await page.getByLabel('From').fill(future)
   await page.getByRole('button', { name: 'Add day off' }).click()
   await expect(page.getByRole('list', { name: 'Upcoming days off' }).getByRole('listitem')).toHaveCount(1)
 
@@ -93,11 +93,10 @@ test('a link to one meeting; an empty week leads to the next free time; My Home 
 
   const menu = page.getByRole('navigation', { name: 'Host menu' })
   await menu.getByRole('link', { name: 'Hours' }).click()
-  for (const day of ['04', '05', '06', '07', '08']) {
-    await page.getByLabel('Date').fill(`2027-01-${day}`)
-    await page.getByRole('button', { name: 'Add day off' }).click()
-    await expect(page.getByRole('button', { name: `Remove day off 2027-01-${day}` })).toBeVisible()
-  }
+  await page.getByLabel('From').fill('2027-01-04')
+  await page.getByLabel('To (optional)').fill('2027-01-08')
+  await page.getByRole('button', { name: 'Add days off' }).click()
+  await expect(page.getByRole('list', { name: 'Upcoming days off' }).getByRole('listitem')).toHaveText([/(4 to 8|Jan 4 to 8)/])
 
   await menu.getByRole('link', { name: 'Meetings' }).click()
   await page.getByRole('button', { name: 'New meeting type' }).click()

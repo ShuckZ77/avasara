@@ -11,7 +11,7 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
 ## How it works
 
 1. **Inputs**: event type (duration, buffers before/after, minimum notice, booking window in days, daily cap), the host's weekly hours in the host's time zone, date overrides, existing Avasara bookings, and Google busy blocks from `freeBusy`.
-2. **Candidate slots** (`slots.ts`): for each day in the window, turn the host's working hours into UTC ranges (`tz.ts`, using `Intl.DateTimeFormat`), then step through them by the slot interval. Without a stored interval, step = duration + the longer of the two breaks, so start times leave room for the break (60 + 15 minutes: 9:00, 10:15, 11:30). Several ranges in a day work: those that touch or overlap become one, each of the others starts its own row of times, and a meeting never crosses a gap. No screen for a second range yet.
+2. **Candidate slots** (`slots.ts`): for each day in the window, turn the host's working hours into UTC ranges (`tz.ts`, using `Intl.DateTimeFormat`), then step through them by the slot interval. Without a stored interval, step = duration + the longer of the two breaks, so start times leave room for the break (60 + 15 minutes: 9:00, 10:15, 11:30). Several ranges in a day work: those that touch or overlap become one, each of the others starts its own row of times, and a meeting never crosses a gap. Hosts set up to two ranges a day in setup and in Hours (`components/host/HoursEditor.tsx`); more than two saved ranges are shown and kept.
 3. **Filter** each candidate, recording *why* it was removed (the debug panel shows these reasons):
    - `outside_hours`: not fully inside working hours
    - `min_notice`: starts too soon

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CalendarOff, X } from 'lucide-react'
 import { AvasaraError } from '@core/model.ts'
 import { toZoned } from '@core/tz.ts'
@@ -6,35 +7,72 @@ import type { WeeklyHours } from '@core/types.ts'
 import { Button } from '@/components/ui/button'
 import { HoursEditor } from '@/components/host/HoursEditor'
 import { SaveStatus, type SaveState } from '@/components/host/SaveStatus'
+import { badHours } from '@/data/rules'
 import { getStore } from '@/data/store'
 import { Tip } from '@/components/ui/tip'
 import { useHostArea } from '@/hooks/useHostArea'
-import { noonOf, zoneLongName } from '@/lib/format'
+import { useMyBookings } from '@/hooks/useMyBookings'
+import { DAYS_OFF_MAX, daysBetween, runLabel, runsOf, type Run } from '@/lib/days-off'
+import { zoneLongName } from '@/lib/format'
+import { sortHours } from '@/lib/hours'
+
+const DATE = 'h-10 rounded-lg border border-input bg-surface px-2 aria-invalid:border-danger'
+
+/** Bookings already made in the days off. Nothing is said while we don't know. */
+function BookedThen({ from, to, tz }: Run & { tz: string }) {
+  const { items } = useMyBookings()
+  const [now] = useState(() => Date.now())
+  const day = (ms: number) => toZoned(new Date(ms), tz).date
+  const n = (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() > now && day(b.start.getTime()) <= to && day(b.end.getTime() - 1) >= from).length
+  return (
+    <p role="status" className="text-[14px]">
+      {n > 0 && <span className="mt-3 block">{n} {n === 1 ? 'booking is' : 'bookings are'} {from === to ? 'on this day' : 'in these days'}. {n === 1 ? 'It stays' : 'They stay'} booked. <Link to="/app/bookings" className="tap">See bookings</Link></span>}
+    </p>
+  )
+}
 
 /** Weekly hours and days off. */
 export function Hours() {
   const { host, setHost } = useHostArea()
-  const [weekly, setWeekly] = useState<WeeklyHours[]>(host.availability.weekly)
-  const [newDay, setNewDay] = useState('')
-  const [status, setStatus] = useState<SaveState>({ kind: 'idle' })
+  const saved = sortHours(host.availability.weekly)
+  const [weekly, setWeekly] = useState<WeeklyHours[]>(saved)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [added, setAdded] = useState<Run | null>(null)
+  const [status, setStatus] = useState<SaveState & { daysOff?: boolean }>({ kind: 'idle' })
+  const offBox = useRef<HTMLElement>(null)
   const tz = host.profile.timeZone
   const [today] = useState(() => toZoned(new Date(), tz).date)
   const daysOff = host.availability.overrides.filter((o) => o.ranges.length === 0).map((o) => o.date).filter((d) => d >= today)
-  const dirty = JSON.stringify(weekly) !== JSON.stringify(host.availability.weekly)
-  const bad = weekly.length === 0 || weekly.some((w) => !(w.end > w.start))
-  const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: tz })
+  const dirty = JSON.stringify(sortHours(weekly)) !== JSON.stringify(saved)
+  // What the two dates stand for, and what is wrong with them.
+  const chosen: Run | null = from ? { from, to: to || from } : null
+  const newDays = chosen && chosen.to >= from ? daysBetween(from, chosen.to) : []
+  const problem = from && to && to < from ? 'To must be on or after From.'
+    : new Set([...daysOff, ...newDays]).size > DAYS_OFF_MAX ? `You can plan up to ${DAYS_OFF_MAX} days off.` : ''
+  const noted = problem ? null : chosen ?? added
 
-  async function run(op: () => ReturnType<ReturnType<typeof getStore>['saveHours']>): Promise<boolean> {
-    setStatus({ kind: 'saving' })
+  /** `done` runs once it is saved, also after "Try again". */
+  async function run(op: () => ReturnType<ReturnType<typeof getStore>['saveHours']>, done: () => void, daysOff?: boolean) {
+    setStatus({ kind: 'saving', daysOff })
     try {
       setHost(await op())
-      setStatus({ kind: 'saved' })
-      return true
+      setStatus({ kind: 'saved', daysOff })
+      done()
     } catch (e) {
-      setStatus({ kind: 'error', message: e instanceof AvasaraError ? e.message : 'Something went wrong. Nothing was changed.', retry: () => void run(op) })
-      return false
+      setStatus({ kind: 'error', daysOff, message: e instanceof AvasaraError ? e.message : 'Something went wrong. Nothing was changed.', retry: () => void run(op, done, daysOff) })
     }
   }
+  const saveWeek = () => run(() => getStore().saveHours(sortHours(weekly)), () => setWeekly((now) => (now === weekly ? sortHours(now) : now)))
+  const addDaysOff = () => run(() => getStore().setDaysOff([...daysOff, ...newDays]), () => { setAdded(chosen); setFrom(''); setTo('') }, true)
+  const removeDaysOff = (r: Run, place: number) => run(() => getStore().setDaysOff(daysOff.filter((d) => d < r.from || d > r.to)), () => {
+    setAdded(null)
+    // The button is gone: on to the next one, or to the first field when none is left.
+    setTimeout(() => {
+      const left = offBox.current?.querySelectorAll<HTMLElement>('li button')
+      ;(left?.[Math.min(place, left.length - 1)] ?? offBox.current?.querySelector('input'))?.focus()
+    })
+  }, true)
 
   return (
     <div className="enter">
@@ -45,27 +83,34 @@ export function Hours() {
         <h2 id="h-week" className="mb-4 font-sans text-[16px] font-semibold">Weekly hours</h2>
         <HoursEditor value={weekly} onChange={setWeekly} />
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button variant="action" disabled={!dirty || bad || status.kind === 'saving'} onClick={() => run(() => getStore().saveHours(weekly))}>Save hours</Button>
-          {dirty && <Button variant="ghost" onClick={() => setWeekly(host.availability.weekly)}>Undo changes</Button>}
-          <SaveStatus state={status} />
+          <Button variant="action" disabled={!dirty || badHours(weekly) || status.kind === 'saving'} onClick={saveWeek}>Save hours</Button>
+          {dirty && <Button variant="ghost" onClick={() => setWeekly(saved)}>Undo changes</Button>}
+          <SaveStatus state={status.daysOff ? { kind: 'idle' } : status} />
         </div>
       </section>
 
-      <section aria-labelledby="h-off" className="mt-6 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <section ref={offBox} aria-labelledby="h-off" className="mt-6 rounded-2xl border border-line bg-surface p-4 sm:p-5">
         <h2 id="h-off" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><CalendarOff className="size-4 text-accent-ink" aria-hidden="true" />Days off</h2>
         <p className="mt-1 text-[14px] text-muted-foreground">Holidays or busy days. No one can book you on these dates.</p>
-        <div className="mt-4 flex flex-wrap items-end gap-2">
-          <label className="grid gap-1.5 text-[14px] font-medium">Date
-            <input type="date" min={today} value={newDay} onChange={(e) => setNewDay(e.target.value)} className="h-10 rounded-lg border border-input bg-surface px-2" />
+        {/* A form, so the browser itself refuses a date before today. */}
+        <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void addDaysOff() }}>
+          <label className="grid gap-1.5 text-[14px] font-medium">From
+            <input type="date" min={today} value={from} onChange={(e) => setFrom(e.target.value)} className={DATE} />
           </label>
-          <Button variant="outline" disabled={!newDay || daysOff.includes(newDay)} onClick={async () => { if (await run(() => getStore().setDaysOff([...daysOff, newDay]))) setNewDay('') }}>Add day off</Button>
-        </div>
+          <label className="grid gap-1.5 text-[14px] font-medium">To (optional)
+            <input type="date" min={from || today} value={to} onChange={(e) => setTo(e.target.value)} aria-invalid={problem ? true : undefined} aria-describedby={problem ? 'off-problem' : undefined} className={DATE} />
+          </label>
+          <Button type="submit" variant="outline" disabled={!!problem || newDays.every((d) => daysOff.includes(d)) || status.kind === 'saving'}>{to && to !== from ? 'Add days off' : 'Add day off'}</Button>
+        </form>
+        {problem && <p id="off-problem" role="alert" className="mt-2 text-[13px] text-danger">{problem}</p>}
+        {noted && <BookedThen {...noted} tz={tz} />}
+        {status.daysOff && !(status.kind === 'saved' && from) && <div className="mt-2"><SaveStatus state={status} /></div>}
         {daysOff.length > 0 ? (
           <ul className="mt-4 flex flex-wrap gap-2" aria-label="Upcoming days off">
-            {daysOff.map((d) => (
-              <li key={d} className="flex items-center gap-1 rounded-full border border-line-strong bg-paper py-1 pr-1 pl-3 text-[14px]">
-                {fmt.format(noonOf(d, tz))}
-                <Tip text="Open this day for bookings again"><button type="button" aria-label={`Remove day off ${d}`} onClick={() => run(() => getStore().setDaysOff(daysOff.filter((x) => x !== d)))} className="grid size-7 place-items-center rounded-full hover:bg-muted">
+            {runsOf(daysOff).map((r, i) => (
+              <li key={r.from} className="flex items-center gap-1 rounded-full border border-line-strong bg-paper py-1 pr-1 pl-3 text-[14px]">
+                {runLabel(r, today.slice(0, 4))}
+                <Tip text={`Open ${r.to === r.from ? 'this day' : 'these days'} for bookings again`}><button type="button" aria-label={`Remove ${runLabel(r, today.slice(0, 4), 'long')}`} onClick={() => removeDaysOff(r, i)} className="grid size-7 place-items-center rounded-full hover:bg-muted">
                   <X className="size-3.5" aria-hidden="true" />
                 </button></Tip>
               </li>

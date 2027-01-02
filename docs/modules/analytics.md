@@ -32,7 +32,7 @@ North-star (after launch, needs real accounts): completed bookings per active ho
 | `part_of_day_switched` | Guest switches tab | `part` |
 | `theme_changed` | Light/Dark/System chosen | `theme` |
 | `host_signed_in` | Host signs in | `new_host`: boolean · `src`: where they came from, one fixed word (`lib/source.ts`, `hostSource`) |
-| `setup_completed` | The link is created, step 3 of setup (activation); connecting Google comes after it | `days_per_week` · `duration_min` · `src` as above |
+| `setup_completed` | The link is created, step 3 of setup (activation); connecting Google comes after it | `days_per_week` (days, not time ranges) · `duration_min` · `src` as above |
 | `page_failed` | A page crashed, could not load, or a booking's answer was lost | `path`: route pattern · `code`: an AVA code or `crash`. Never the message: it can hold a link or a name |
 | `link_shared` | Host copies, shares or opens their link | `via`: `copy` · `whatsapp` · `open` |
 | `guest_rescheduled` | Guest moves their booking via the manage link | `days_moved` (whole days, signed) |

@@ -15,7 +15,7 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-2002 | Host | Event type not found or inactive | "This meeting type isn't available." | Paused or deleted |
 | AVA-2003 | Host | Host has no availability set | "No times are open yet." | Host must set hours |
 | AVA-2004 | Host | Link name already taken | "That link name is taken. Try another." | Someone else has this handle; suggest variants |
-| AVA-2005 | Host | Setup details invalid | "Check the setup details and try again." | Bad handle, name under 2 chars, no hours, end before start, or empty meeting. Booking: also a web address in the guest's name ("Enter your name without a link."). Alerts: an unknown push service or broken key ("This browser's alert service isn't supported."; the log has the host name) |
+| AVA-2005 | Host | Setup details invalid | "Check the setup details and try again." | Bad handle, name under 2 chars, no hours, end before start, two time ranges of one day that overlap, or empty meeting. Booking: also a web address in the guest's name ("Enter your name without a link."). Alerts: an unknown push service or broken key ("This browser's alert service isn't supported."; the log has the host name) |
 | AVA-2006 | Host | Would leave no active meeting type | "Keep at least one active meeting type." | Pausing or deleting the last active one |
 | AVA-2007 | Host | Booking not found | "That booking was not found." | Wrong id or another host's booking |
 | AVA-2008 | Host | "Delete my account" while a meeting is not over (HTTP 409) | How many meetings, and "Cancel them in Bookings first, or wait until they are over." | `_shared/account-api.ts`; guests must never be left with a dead link |
