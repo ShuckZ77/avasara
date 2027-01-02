@@ -111,7 +111,7 @@ pnpm lint    # oxlint
 
 To run your own live copy, you need your own Supabase project and Google client: start with [docs/setup/day-0-accounts.md](docs/setup/day-0-accounts.md).
 
-Every push to `main` runs the unit and end-to-end tests (both link styles), a size budget and a dependency audit. It then deploys the server functions to Supabase and the site to Cloudflare Pages, and runs a health check.
+Every push to `main` runs the unit and end-to-end tests (both link styles), a size budget and a dependency audit. A separate job, the only one with the release keys, then deploys the server functions to Supabase and the site to Cloudflare Pages, and runs a health check.
 
 ## How it's built
 - **Web app:** React, Vite, TypeScript (strict), Tailwind, shadcn/ui. Hosted on Cloudflare Pages.

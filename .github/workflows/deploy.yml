@@ -20,7 +20,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Which release keys exist? Asked in a job of its own, so the build job, which runs other people's code, never gets them.
+  # https://docs.github.com/actions/how-tos/write-workflows/choose-what-workflows-do/pass-job-outputs
+  configured:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      cloudflare: ${{ steps.keys.outputs.cloudflare }}
+      supabase: ${{ steps.keys.outputs.supabase }}
+    steps:
+      - id: keys
+        name: Cloudflare and Supabase configured?
+        run: |
+          echo "cloudflare=${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
+          echo "supabase=${{ secrets.SUPABASE_ACCESS_TOKEN != '' && github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
+
+  # Tests and builds everything. No release key in any step: put nothing that needs one here.
   build:
+    needs: configured
     runs-on: ubuntu-latest
     timeout-minutes: 30 # a stuck run would hold up every later release
     steps:
@@ -64,11 +82,8 @@ jobs:
         run: pnpm e2e
         env:
           E2E_ROUTER: path
-      - id: cf
-        name: Cloudflare configured?
-        run: echo "enabled=${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
       - name: Build for Cloudflare (clean links at /)
-        if: steps.cf.outputs.enabled == 'true'
+        if: needs.configured.outputs.cloudflare == 'true'
         run: pnpm build && pnpm check:bundle
         env:
           VITE_BASE: /
@@ -84,15 +99,44 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           # Public Cloudflare Turnstile SITE key: turns on the booking form's bot check (repository variable).
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+      - name: Hand the built site to the release job
+        if: needs.configured.outputs.cloudflare == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # Everything that needs a release key. No pnpm install: nothing from the build's packages runs next to the keys
+  # (wrangler and supabase are still downloaded here, at fixed versions).
+  release:
+    if: github.event_name != 'pull_request'
+    needs: [configured, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # wrangler needs Node 22.19 or newer. No cache: it is shared with the build job.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Get the built site
+        if: needs.configured.outputs.cloudflare == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: apps/web/dist
+
       # ---- Server functions (Supabase): deployed from CI after every test, build and size check passed,
       # and right before the site, so a failure never leaves new server code with the old page.
       # Skipped until the SUPABASE_ACCESS_TOKEN secret exists. Guest functions are public (--no-verify-jwt) and validate input.
       # https://supabase.com/docs/guides/functions/deploy#deploy-with-ci--cd
-      - id: sb
-        name: Supabase deploys configured?
-        run: echo "enabled=${{ secrets.SUPABASE_ACCESS_TOKEN != '' && github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
       - name: Deploy server functions
-        if: steps.sb.outputs.enabled == 'true'
+        if: needs.configured.outputs.supabase == 'true'
         # The token is visible to this step only.
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -104,27 +148,29 @@ jobs:
           done
           exit 1
       - name: Health check after deploy
-        if: steps.sb.outputs.enabled == 'true'
+        if: needs.configured.outputs.supabase == 'true'
         run: curl -sS --max-time 30 --retry 3 --retry-delay 5 "https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/health?forceFunctionRegion=${{ vars.VITE_SUPABASE_REGION || 'ap-northeast-1' }}" | grep -q '"ok":true'
       # The first call after a deploy is slow (several seconds). Make it ourselves, so no guest has to wait.
       - name: Warm up the booking page
-        if: steps.sb.outputs.enabled == 'true'
+        if: needs.configured.outputs.supabase == 'true'
         run: |
           body="{\"action\":\"page\",\"handle\":\"rishish\",\"from\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"to\":\"$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)\"}"
           curl -sS -o /dev/null --max-time 30 -w 'slots: %{http_code} in %{time_total}s\n' -X POST -d "$body" "https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/slots?forceFunctionRegion=${{ vars.VITE_SUPABASE_REGION || 'ap-northeast-1' }}" || true
 
       # ---- The site itself, built and checked above.
       - name: Deploy to Cloudflare Pages
-        if: steps.cf.outputs.enabled == 'true'
+        if: needs.configured.outputs.cloudflare == 'true'
         # The token is visible to this step only. https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/
+        # From apps/web, so a `functions` folder there goes live with the site. https://developers.cloudflare.com/pages/functions/get-started/
+        working-directory: apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npx --yes wrangler@4.173.1 pages project create bookavasara --production-branch=main 2>/dev/null || true
-          npx --yes wrangler@4.173.1 pages deploy apps/web/dist --project-name=bookavasara --branch=main --commit-dirty=true
+          npx --yes wrangler@4.173.1 pages deploy dist --project-name=bookavasara --branch=main --commit-dirty=true
       - name: Keep avasara-app.pages.dev as a permanent redirect (reserved, so nobody else takes it)
-        if: steps.cf.outputs.enabled == 'true'
+        if: needs.configured.outputs.cloudflare == 'true'
         # Every path forwards to the public address (bookavasara now, avasara.app once connected); browsers keep the #part.
         # https://developers.cloudflare.com/pages/configuration/redirects/
         env:

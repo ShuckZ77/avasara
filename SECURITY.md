@@ -17,3 +17,5 @@ Include what you found, how to reproduce it, and the impact. You'll get a reply 
 - Analytics never carry personal data (`docs/modules/analytics.md`).
 - Content-Security-Policy on production builds; fonts self-hosted (no third-party requests).
 - Dependencies audited (`pnpm audit`) and updated by Dependabot; GitHub Actions pinned to commit SHAs.
+- The server functions load supabase-js from npm at one exact version, the one in `pnpm-lock.yaml`. Change both together; a test compares them.
+- Release keys are used only in the `release` job of `deploy.yml`, which installs none of the app's packages. The job that installs, tests and builds never gets them.
