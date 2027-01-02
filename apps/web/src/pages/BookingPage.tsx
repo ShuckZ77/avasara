@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
@@ -12,6 +12,7 @@ import { MeetingAbout } from '@/components/booking/MeetingAbout'
 import { Address, PlaceIcon } from '@/components/booking/Place'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
+import { NoTimes } from '@/components/booking/NoTimes'
 import { StillLoading } from '@/components/booking/StillLoading'
 // The zone search dialog loads only when a guest clicks Change (keeps the booking page light).
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
@@ -156,17 +157,18 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const weekStart = addDays(today, week * WEEK)
   // Free times for the visible week come from the store (the server's slots function, later).
   const slotsKey = event ? `${event.slug}|${tz}|${weekStart}|${refresh}` : ''
+  const timesIn = useCallback((eventSlug: string, w: number) => store.getFreeSlots({
+    handle: host.handle, eventSlug, from: zonedToUtc(addDays(today, w * WEEK), '00:00', tz), to: zonedToUtc(addDays(today, (w + 1) * WEEK), '00:00', tz),
+  }), [store, host.handle, today, tz])
   useEffect(() => {
     if (!event) return
     let current = true
-    const from = zonedToUtc(weekStart, '00:00', tz)
-    const to = zonedToUtc(addDays(weekStart, WEEK), '00:00', tz)
-    store.getFreeSlots({ handle: host.handle, eventSlug: event.slug, from, to }).then(
+    timesIn(event.slug, week).then(
       (slots) => { if (current) setFree({ key: slotsKey, slots }) },
       (err) => { if (current) setFree({ key: slotsKey, slots: [], error: messageOf(err) }) },
     )
     return () => { current = false }
-  }, [slotsKey, event, host.handle, tz, weekStart, store])
+  }, [slotsKey, event, week, timesIn])
   const loadingSlots = !free || free.key !== slotsKey
   const slotsError = loadingSlots ? undefined : free.error
 
@@ -441,7 +443,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
               <p className="mt-4 mb-2 text-[13px] text-muted-foreground">{day.long}</p>
               {firstOpen === -1
-                ? <p className="py-8 text-center text-sm text-muted-foreground">No free times this week. Try the next week.</p>
+                ? <NoTimes key={slotsKey} week={week} windowDays={event.windowDays} today={today} host={host.name} look={async (w) => (await timesIn(event.slug, w)).length} onFound={(w) => { changeWeek(w - week); heading.current?.focus() }} />
                 : <SlotPicker key={`${day.date}-${tz}`} slots={day.slots} timeZone={tz} picked={pick} onPick={pickTime} dir={dir} />}
 
               <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
