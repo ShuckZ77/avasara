@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, CalendarDays, Check, Mail, MessageCircle } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { toZoned } from '@core/tz.ts'
 import { AttendingList } from '@/components/host/AttendingList'
 import { BookingItem } from '@/components/host/BookingItem'
+import { TellGuest } from '@/components/host/TellGuest'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { getStore, type DataStore, type GuestBooking, type HostBooking } from '@/data/store'
 import { GuestStoreContext, type GuestStore } from '@/data/guest-store'
 import { Button } from '@/components/ui/button'
 import { timeFormatter } from '@/lib/format'
-import { cancelledText, emailTo, movedText, whatsAppTo } from '@/lib/host-messages'
+import { cancelledText, movedText } from '@/lib/host-messages'
 import { linkFor } from '@/lib/links'
 import { useNewMark } from '@/lib/new-mark'
 import { Reschedule } from '@/pages/ManageBooking'
@@ -137,7 +138,20 @@ function BookedWithMe() {
           {[...groups].map(([date, bs]) => (
             <section key={date} aria-label={dayFmt.format(bs[0].start)}>
               <h2 className="mb-2 font-sans text-[14px] font-semibold text-muted-foreground">{dayFmt.format(bs[0].start)}</h2>
-              <ul className="grid gap-2">{bs.map((b) => <BookingItem key={b.id} b={b} timeZone={tz} isNew={isNew(b)} found={b === found} lastTime={lastTime(b)} onCancel={tab === 'upcoming' ? cancel : undefined} remindAs={tab === 'upcoming' ? host.profile.name : undefined} />)}</ul>
+              <ul className="grid gap-2">
+                {bs.map((b) => (
+                  <BookingItem
+                    key={b.id}
+                    b={b}
+                    timeZone={tz}
+                    isNew={isNew(b)}
+                    found={b === found}
+                    lastTime={lastTime(b)}
+                    onCancel={tab === 'upcoming' ? cancel : undefined}
+                    remindAs={tab === 'upcoming' ? host.profile.name : undefined}
+                  />
+                ))}
+              </ul>
             </section>
           ))}
         </div>
@@ -199,19 +213,5 @@ export function MoveBooking() {
         </>
       )}
     </div>
-  )
-}
-
-/** Ready-written message to the guest (WhatsApp when we have their number, else their email). The host presses Send. */
-function TellGuest({ b, text, subject }: { b: HostBooking; text: string; subject: string }) {
-  const digits = b.guestPhone?.replace(/\D/g, '') ?? ''
-  const wa = digits.length >= 8
-  return (
-    <p className="mt-3 text-[14px]">
-      <a href={wa ? whatsAppTo(digits, text) : emailTo(b.guestEmail, subject, text)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium">
-        {wa ? <MessageCircle className="size-4" aria-hidden="true" /> : <Mail className="size-4" aria-hidden="true" />}Tell {b.guestName.split(' ')[0]} {wa ? 'on WhatsApp' : 'by email'}
-      </a>
-      <span className="text-muted-foreground"> · opens with a message ready, with a line for your reason. You press Send.</span>
-    </p>
   )
 }

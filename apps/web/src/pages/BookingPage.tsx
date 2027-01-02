@@ -2,14 +2,15 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
-import { AvasaraError, hostCalls, linkInName, usesOwnLink, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
+import { AvasaraError, hostCalls, usesOwnLink, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
 import { joinName } from '@core/place.ts'
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tip'
-import { Input } from '@/components/ui/input'
 import { AddToCalendar } from '@/components/booking/AddToCalendar'
 import { MeetingAbout } from '@/components/booking/MeetingAbout'
 import { Address, PlaceIcon } from '@/components/booking/Place'
+import { GuestFields } from '@/components/booking/GuestFields'
+import { KeepLink } from '@/components/booking/KeepLink'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
 import { NoTimes } from '@/components/booking/NoTimes'
@@ -21,15 +22,13 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import type { CalendarEvent } from '@/lib/ics'
 import { detectTimeZone, noonOf, timeFormatter, weeksToShow, zoneCity, zoneLongName } from '@/lib/format'
 import type { BookingReceipt } from '@/data/store'
-import { manageLinkFor } from '@/lib/links'
-import { guestPaths, useGuestStore } from '@/data/guest-store'
-import { cn } from '@/lib/utils'
+import { useGuestStore } from '@/data/guest-store'
 import { track } from '@/lib/analytics'
 import { dayPart } from '@/lib/format'
+import { detailProblems, phonePrefix, type DetailErrors, type Details } from '@/lib/guest-details'
 import { pageFailed } from '@/lib/page-failed'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
-import { PLACEHOLDER } from '@/lib/personas'
 import { BOOKED_LINES, useFunLine } from '@/lib/fun'
 import { tellParent } from '@/lib/embed'
 import { currentSource } from '@/lib/source'
@@ -40,7 +39,6 @@ const ADDRESS_LATER = 'You get the address after you book.'
 const TZ_KEY = 'avasara-guest-tz'
 
 type Step = 'type' | 'time' | 'details' | 'booking' | 'done'
-interface Details { name: string; email: string; phone: string; notes: string }
 
 /** What the page shows about a host (from the store's public profile). */
 interface HostView {
@@ -64,9 +62,6 @@ function initialTimeZone(): string {
     return detectTimeZone()
   }
 }
-
-/** Country calling code guess from the time zone (India first; others left blank for the guest). */
-const phonePrefix = (tz: string) => (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta' ? '+91 ' : '')
 
 export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date; handle?: string } = {}) {
   const params = useParams()
@@ -100,9 +95,8 @@ export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date;
 }
 
 function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
-  const { store, base, embed } = useGuestStore()
+  const { store, embed } = useGuestStore()
   const newTab = embed ? '_blank' : undefined // nothing else may open inside someone's website
-  const paths = guestPaths(base)
   const bookedLine = useFunLine(BOOKED_LINES) // demo only (see the confirmation)
   const [now] = useState(() => nowProp ?? new Date())
   const [tz, setTz] = useState(initialTimeZone)
@@ -123,9 +117,8 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const [refresh, setRefresh] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null)
-  const [copied, setCopied] = useState(false)
   const [details, setDetails] = useState<Details>(() => ({ name: '', email: '', phone: phonePrefix(initialTimeZone()), notes: '' }))
-  const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({})
+  const [errors, setErrors] = useState<DetailErrors>({})
   const bot = useBotCheck(store.kind === 'local' ? undefined : botCheckKey()) // never in the demo
   const [formNotice, setFormNotice] = useState<string | null>(null)
   /** The time whose booking answer was lost, so a "taken" on the retry can say it was probably theirs. */
@@ -218,21 +211,9 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     track('timezone_changed')
   }
 
-  function validate(d: Details) {
-    const e: Partial<Record<keyof Details, string>> = {}
-    if (d.name.trim().length < 2) e.name = 'Enter your name.'
-    else if (linkInName(d.name)) e.name = 'Enter your name without a link.'
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim())) e.email = 'Enter an email like name@example.com.'
-    const digits = d.phone.replace(/\D/g, '')
-    const typed = digits.length > 0 && digits.length !== phonePrefix(tz).replace(/\D/g, '').length
-    if (byPhone && !typed) e.phone = `Enter the number ${host.name.split(' ')[0]} should call.`
-    else if (typed && (digits.length < 7 || digits.length > 15)) e.phone = 'Enter a phone number with 7 to 15 digits' + (byPhone ? '.' : ', or leave it empty.')
-    return e
-  }
-
   async function confirm(e: React.FormEvent) {
     e.preventDefault()
-    const errs = validate(details)
+    const errs = detailProblems(details, { byPhone, hostName: host.name.split(' ')[0], tz })
     setErrors(errs)
     if (Object.keys(errs).length) {
       track('details_invalid', { fields: Object.keys(errs) })
@@ -252,7 +233,16 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     try {
       // The store re-checks the time "server side". A short minimum keeps the progress line readable.
       const [r] = await Promise.all([
-        store.createBooking({ handle: host.handle, eventSlug: event!.slug, start: pick!, guest: { name: details.name, email: details.email, phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined, notes: details.notes }, botToken: human.token, source: currentSource() }),
+        store.createBooking({
+          handle: host.handle, eventSlug: event!.slug, start: pick!,
+          guest: {
+            name: details.name,
+            email: details.email,
+            phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined,
+            notes: details.notes,
+          },
+          botToken: human.token, source: currentSource(),
+        }),
         wait(500),
       ])
       if (!alive.current) return
@@ -294,7 +284,6 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
   function again() {
     setReceipt(null)
-    setCopied(false)
     setPick(null)
     setDayIdx(null)
     setStep('time')
@@ -481,20 +470,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               </button>
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Your details</h1>
               <p className="mt-1 text-[14px] text-muted-foreground">{pickLabel} · {event.durationMin} min</p>
-              <div className="mt-5 grid gap-4">
-                <Field id="f-name" label="Name" error={errors.name}>
-                  <Input id="f-name" maxLength={80} autoComplete="name" value={details.name} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'f-name-err' : undefined} onChange={(e) => setDetails({ ...details, name: e.target.value })} placeholder={PLACEHOLDER.guestName} />
-                </Field>
-                <Field id="f-email" label="Email" hint="For details about this meeting." error={errors.email}>
-                  <Input id="f-email" maxLength={254} type="email" inputMode="email" autoComplete="email" value={details.email} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'f-email-err' : 'f-email-hint'} onChange={(e) => setDetails({ ...details, email: e.target.value })} placeholder={PLACEHOLDER.guestEmail} />
-                </Field>
-                <Field id="f-phone" label={onWhatsApp ? 'WhatsApp number' : byPhone ? 'Phone' : 'Phone (optional)'} hint={byPhone ? `${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp at this number. Include the country code' : 'this number'}.` : `So ${host.name.split(' ')[0]} can reach you about this meeting.`} error={errors.phone}>
-                  <Input id="f-phone" maxLength={20} type="tel" inputMode="tel" autoComplete="tel" value={details.phone} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'f-phone-err' : 'f-phone-hint'} onChange={(e) => setDetails({ ...details, phone: e.target.value })} />
-                </Field>
-                <Field id="f-notes" label="Anything to share before the call? (optional)">
-                  <textarea id="f-notes" maxLength={1000} rows={3} placeholder={store.kind === 'local' ? PLACEHOLDER.guestNotes : 'For example, what you would like to talk about.'} value={details.notes} onChange={(e) => setDetails({ ...details, notes: e.target.value })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
-                </Field>
-              </div>
+              <GuestFields details={details} onChange={setDetails} errors={errors} event={event} hostName={host.name.split(' ')[0]} demo={store.kind === 'local'} />
               {formNotice && <p ref={problem} tabIndex={-1} role="alert" className="mt-5 outline-none rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{formNotice}</p>}
               {/* Cloudflare's bot check: takes no space unless it needs the guest to tick a box. */}
               <div ref={bot.box} className={bot.visible ? 'mt-5' : undefined} />
@@ -538,20 +514,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                       : <>{(wantsMeet(event.meeting) || usesOwnLink(event.meeting)) && `${host.name.split(' ')[0]} will send you the meeting link. `}Add the meeting to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
               <AddToCalendar event={calEvent} className="mt-6 justify-center" />
-              {receipt && (
-                <div className="mx-auto mt-6 max-w-md rounded-xl border border-gold bg-paper p-4 text-left">
-                  <p className="text-[14px] font-semibold">Need to change it?</p>
-                  <p className="mt-0.5 text-[13.5px] text-muted-foreground">Save your private link to reschedule or cancel.{store.kind === 'local' ? " In the real app it's also in your email." : ''}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(manageLinkFor(receipt.id, receipt.cancelToken, base)); setCopied(true) } catch { window.prompt('Copy your link:', manageLinkFor(receipt.id, receipt.cancelToken, base)) } }}>
-                      {copied ? 'Copied' : 'Copy link'}
-                    </Button>
-                    <Button variant="ghost" asChild>
-                      <Link to={paths.manage(receipt.id, receipt.cancelToken)} target={newTab} className="text-ink no-underline">Manage booking</Link>
-                    </Button>
-                  </div>
-                </div>
-              )}
+              {receipt && <KeepLink receipt={receipt} />}
               <button type="button" onClick={again} className="tap mt-5 text-[14px] font-medium text-accent-ink hover:underline">Book another time</button>
             </div>
           )}
@@ -564,18 +527,6 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
           <LogoMark className="size-5 rounded-md text-[12px]" /> Booked with Avasara · Get your own link
         </Link>
       </p>
-    </div>
-  )
-}
-
-function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-[14px] font-medium">{label}</label>
-      {children}
-      {error
-        ? <p id={`${id}-err`} className="mt-1.5 text-[13px] text-danger">{error}</p>
-        : hint && <p id={`${id}-hint`} className={cn('mt-1.5 text-[13px] text-muted-foreground')}>{hint}</p>}
     </div>
   )
 }
