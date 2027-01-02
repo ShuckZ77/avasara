@@ -17,8 +17,11 @@ export function SiteFooter() {
     <footer className="border-t border-line">
       <div className="mx-auto flex max-w-6xl flex-wrap gap-4 px-[clamp(16px,4vw,40px)] py-10 text-sm">
         <a href="/">Avasara home</a>
+        <a href="/status">Help and status</a>
+        <a href="/developers">Developers</a>
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms of Use</a>
+        <a href="https://github.com/ShuckZ77/avasara">GitHub</a>
       </div>
     </footer>
   )

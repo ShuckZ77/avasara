@@ -8,6 +8,7 @@ import { TutorsAndCoaches } from '@/pages/guides/TutorsAndCoaches'
 import { WhatsAppBookingLink } from '@/pages/guides/WhatsAppBookingLink'
 import { Privacy } from '@/pages/legal/Privacy'
 import { Terms } from '@/pages/legal/Terms'
+import { Status } from '@/pages/Status'
 
 // Build-time only (apps/web/static-text.ts): public pages as plain HTML. Never imported by the app itself.
 const COMPONENTS: Record<string, ComponentType> = {
@@ -16,6 +17,7 @@ const COMPONENTS: Record<string, ComponentType> = {
   '/guides/tutors-and-coaches': TutorsAndCoaches,
   '/guides/doctors-and-clinics': DoctorsAndClinics,
   '/developers': Developers,
+  '/status': Status,
   '/privacy': Privacy,
   '/terms': Terms,
 }

@@ -5,8 +5,10 @@ import { PageBoundary } from '@/components/layout/PageBoundary'
 import { track } from '@/lib/analytics'
 import { framed } from '@/lib/embed'
 import { nextPages, pages, preloadWhenIdle } from '@/lib/preload'
-import { applySeo, GUIDES } from '@/lib/seo'
+import { routePattern } from '@/lib/page-failed'
+import { applySeo } from '@/lib/seo'
 import { hasSessionHint } from '@/lib/session-hint'
+import { hostSource } from '@/lib/source'
 // Each page is its own chunk: a guest opening a booking link downloads only the booking page.
 const Landing = lazy(() => pages.landing().then((m) => ({ default: m.Landing })))
 const Login = lazy(() => pages.login().then((m) => ({ default: m.Login })))
@@ -31,6 +33,7 @@ const Attending = lazy(() => pages.attending().then((m) => ({ default: m.Attendi
 const AttendingOne = lazy(() => pages.attending().then((m) => ({ default: m.AttendingOne })))
 const Privacy = lazy(() => pages.privacy().then((m) => ({ default: m.Privacy })))
 const Terms = lazy(() => pages.terms().then((m) => ({ default: m.Terms })))
+const Status = lazy(() => pages.status().then((m) => ({ default: m.Status })))
 const Stats = lazy(() => pages.stats().then((m) => ({ default: m.Stats })))
 const Developers = lazy(() => pages.developers().then((m) => ({ default: m.Developers })))
 const CalendlyAlternative = lazy(() => pages.guideCalendly().then((m) => ({ default: m.CalendlyAlternative })))
@@ -51,11 +54,6 @@ function ScrollToTop() {
   return null
 }
 
-const KNOWN = ['/', '/login', '/app', '/setup', '/attending', '/stats', '/db', '/privacy', '/terms', '/demo', '/developers', ...GUIDES]
-/** Route pattern only: never the handle or anything a person typed. */
-// Never record the guest's secret token: /b/<id>/<token> becomes /b/:id.
-const routePattern = (p: string) => (KNOWN.includes(p) ? p : p.startsWith('/u/') ? '/u/:handle' : p.startsWith('/embed/') ? '/embed/:handle' : p.startsWith('/b/') ? '/b/:id' : p.startsWith('/attending/') ? '/attending/:id' : p.startsWith('/demo/b/') ? '/demo/b/:id' : p.startsWith('/app/') ? p : '404')
-
 function PageViews() {
   const { key, pathname } = useLocation()
   const last = useRef<string | null>(null)
@@ -63,6 +61,7 @@ function PageViews() {
     // One event per navigation, even when React runs effects twice in development.
     if (last.current === key) return
     last.current = key
+    hostSource() // a guest who follows "Get your own link" brings its tag
     track('page_viewed', { path: routePattern(pathname) })
   }, [key, pathname])
   return null
@@ -125,6 +124,7 @@ export function App() {
         <Route path="/demo" element={<DemoBooking />} />
         <Route path="/demo/b/:id/:token" element={<DemoManage />} />
         <Route path="/demo/b/:id" element={<DemoManage />} />
+        <Route path="/status" element={<Status />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />

@@ -25,6 +25,7 @@ import { guestPaths, useGuestStore } from '@/data/guest-store'
 import { cn } from '@/lib/utils'
 import { track } from '@/lib/analytics'
 import { dayPart } from '@/lib/format'
+import { pageFailed } from '@/lib/page-failed'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { PLACEHOLDER } from '@/lib/personas'
@@ -269,6 +270,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       // Stay on the form with the time kept; sending again is safe, because a time can't be booked twice.
       if (code === 'AVA-9003' || code === 'AVA-9001' || !code) {
         lostTry.current = pick!.getTime()
+        pageFailed(embed ? '/embed/' : '/u/', code === 'AVA-9003' ? code : 'AVA-9001')
         bot.renew()
         setFormNotice("We couldn't hear back, so we don't know if this went through. Check your connection and tap Confirm again. It can't book you twice.")
         setStep('details')
@@ -553,7 +555,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       </main>
 
       <p className="pb-8 text-center text-[13px] text-muted-foreground">
-        <Link to="/" target={newTab} className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
+        <Link to="/?src=booking_page" target={newTab} className="tap inline-flex items-center gap-2 text-muted-foreground no-underline hover:text-accent-ink">
           <LogoMark className="size-5 rounded-md text-[12px]" /> Booked with Avasara · Get your own link
         </Link>
       </p>

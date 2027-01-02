@@ -33,7 +33,7 @@ const home = (guides: string) => `<main>
       <h2>Guides</h2>
       <ul>${guides}</ul>
       <p>This site needs JavaScript to book a time or sign in.</p>
-      <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a> · <a href="${REPO}">Source code</a></p>
+      <p><a href="/status">Help and status</a> · <a href="/developers">Developers</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a> · <a href="${REPO}">Source code</a></p>
     </main>`
 
 const ROOT = '<div id="root"></div>'
@@ -107,6 +107,7 @@ ${guides.map(([at, p]) => `- [${short(p)}](${site}${at}): ${p.description}`).joi
 ## More
 
 - [Demo booking page](${site}/demo)
+- [Help and live status](${site}/status)
 - [Privacy Policy](${site}/privacy)
 - [Source code](${REPO})
 `

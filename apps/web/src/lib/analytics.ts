@@ -1,6 +1,7 @@
 // Product analytics: own, privacy-first, no cookies, no personal data. Tracking plan: docs/modules/analytics.md
 import { ALLOWED_EVENTS } from '@core/events.ts'
 import type { DayPart } from '@/lib/format'
+import type { FailCode } from './page-failed'
 
 /** Every event and the only properties it may carry. Never add names, emails, phones, notes or exact times. */
 export interface EventMap {
@@ -16,8 +17,9 @@ export interface EventMap {
   timezone_changed: Record<string, never>
   part_of_day_switched: { part: DayPart }
   theme_changed: { theme: 'light' | 'dark' | 'system' }
-  host_signed_in: { new_host: boolean }
-  setup_completed: { days_per_week: number; duration_min: number }
+  host_signed_in: { new_host: boolean; src?: string }
+  setup_completed: { days_per_week: number; duration_min: number; src?: string }
+  page_failed: { path: string; code: FailCode }
   link_shared: { via: 'copy' | 'whatsapp' | 'open' }
   guest_rescheduled: { days_moved: number }
   guest_cancelled: Record<string, never>

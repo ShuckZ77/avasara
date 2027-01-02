@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { AlertTriangle, Check, Globe } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { AvasaraError, handleProblem } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -112,6 +113,7 @@ export function Profile() {
           <SaveStatus state={status} />
         </div>
       </div>
+      <p className="mt-5 text-[14px]"><Link to="/status" className="tap">Help and status</Link></p>
       {question}
       {tzOpen && (
         <Suspense fallback={null}>

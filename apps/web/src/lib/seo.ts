@@ -40,6 +40,11 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
     description: 'Show a booking page on any website with two lines, or use the free REST API to read free times and make, move or cancel bookings.',
     updated: '2026-12-15',
   },
+  '/status': {
+    title: 'Is Avasara working? Live status | Avasara',
+    description: 'See whether Avasara booking pages, sign-in and Google Calendar are working right now.',
+    updated: '2027-01-02',
+  },
   '/privacy': {
     title: 'Privacy Policy | Avasara',
     description: 'What Avasara collects, why, how Google data is used and protected, and your choices.',
