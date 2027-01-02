@@ -321,7 +321,7 @@ const hostSheet: Sheets = {
       const { data: p } = await sb.from('profiles').select('time_zone').eq('id', hostId).maybeSingle()
       const tz = p?.time_zone ?? 'UTC'
       return {
-        upsert: (b, isNew) => g.use(() => (isNew ? appendSheetRows(googleCfg!, g.at, sheetId, [sheetRow(b)]) : upsertSheetRow(googleCfg!, g.at, sheetId, sheetRow(b)))),
+        upsert: (b, isNew) => g.use(() => (isNew && !b.answers?.length ? appendSheetRows(googleCfg!, g.at, sheetId, [sheetRow(b)]) : upsertSheetRow(googleCfg!, g.at, sheetId, sheetRow(b)))),
         setNote: async (id, note) => { await g.use(() => setSheetNote(googleCfg!, g.at, sheetId, id, note)) },
         setStatus: (id, status) => {
           const u = localParts(new Date().toISOString(), tz)
@@ -385,7 +385,7 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
         id: b.id, status: b.status, start: b.start_utc, end: b.end_utc, timeZone: p?.time_zone ?? 'UTC', meeting: b.event_types?.title ?? '',
         guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone, notes: b.notes,
         meetUrl: b.meet_url ?? (usesOwnLink(b.event_types?.meeting) ? links.get(b.event_type_id) ?? null : null), hostNote: noteOf.get(b.id) ?? '',
-        source: b.source, createdAt: b.created_at, updatedAt: new Date().toISOString(),
+        source: b.source, createdAt: b.created_at, updatedAt: new Date().toISOString(), answers: b.answers,
       }))
     },
   }

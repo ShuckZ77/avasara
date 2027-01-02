@@ -2,13 +2,16 @@
 // A booking_id | B date | C start_time | D end_time | E duration_min | F meeting | G guest_name | H guest_email |
 // I guest_phone | J status | K notes | L meet_link | M source | N booked_at | O last_updated
 // P host_notes was added on 15 Dec 2026, at the end, so nothing moved. A host who already uses column P keeps it.
+// Q answers (the host's own questions) was added on 2 Jan 2027 the same way: written once with the row, and by a full sync.
 // Written with valueInputOption USER_ENTERED so dates, times and numbers are real values (sortable, filterable);
 // every free-text cell gets a leading apostrophe, which forces plain text: guest input can never run as a formula.
 // Column names are SQL-style (owner, 14 Dec): easy to import into databases and tools.
-export const SHEET_HEADER = ['booking_id', 'date', 'start_time', 'end_time', 'duration_min', 'meeting', 'guest_name', 'guest_email', 'guest_phone', 'status', 'notes', 'meet_link', 'source', 'booked_at', 'last_updated', 'host_notes']
+export const SHEET_HEADER = ['booking_id', 'date', 'start_time', 'end_time', 'duration_min', 'meeting', 'guest_name', 'guest_email', 'guest_phone', 'status', 'notes', 'meet_link', 'source', 'booked_at', 'last_updated', 'host_notes', 'answers']
+import { answersText, type Answer } from './core/questions.ts'
 /** Columns Avasara rewrites on every change (A-O). The host's note (P) is written only when the note changes. */
 export const FIXED_COLS = 15
 export const NOTE_COL = 'P'
+export const ANSWERS_COL = 'Q'
 export const STATUS_COL = 'J'
 export const UPDATED_COL = 'O'
 
@@ -18,6 +21,7 @@ export interface SheetBooking {
   source: string | null; createdAt: string; updatedAt: string
   /** The host's private note; only for a full sync. */
   hostNote?: string
+  answers?: Answer[] | null
 }
 
 /** Text that Sheets must keep exactly as typed (never a formula, number or date). */
@@ -35,10 +39,11 @@ export function sheetRow(b: SheetBooking): string[] {
   const s = localParts(b.start, b.timeZone), e = localParts(b.end, b.timeZone)
   const booked = localParts(b.createdAt, b.timeZone), updated = localParts(b.updatedAt, b.timeZone)
   const minutes = Math.round((new Date(b.end).getTime() - new Date(b.start).getTime()) / 60000)
+  const answers = asText(answersText(b.answers))
   return [
     asText(b.id), s.date, s.time, e.time, String(minutes), asText(b.meeting), asText(b.guestName), asText(b.guestEmail),
     asText(b.guestPhone), statusLabel(b.status), asText(b.notes), asText(b.meetUrl), asText(b.source),
     `${booked.date} ${booked.time}`, `${updated.date} ${updated.time}`,
-    ...(b.hostNote === undefined ? [] : [asText(b.hostNote)]),
+    ...(b.hostNote === undefined && !answers ? [] : [asText(b.hostNote)]), ...(answers ? [answers] : []),
   ]
 }

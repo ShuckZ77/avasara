@@ -257,7 +257,7 @@ describe('HTTP layer', () => {
     expect(taken.status).toBe(404)
     expect((await taken.json()).error.code).toBe('AVA-2001')
     expect((await post('{not json')).status).toBe(400)
-    expect((await post('x'.repeat(9000))).status).toBe(413)
+    expect((await post('x'.repeat(17_000))).status).toBe(413)
     expect((await ep(new Request('https://x/functions/v1/book'))).status).toBe(405)
   })
   it('logs carry a requestId and never the guest details or token', async () => {

@@ -83,6 +83,9 @@ export function checkAnswers(questions: Question[], given: unknown): { ok: true;
   return { ok: true, answers }
 }
 
+/** "Question: answer", one per line, for the invite and the sheet. Plain text: whoever shows it must escape it. */
+export const answersText = (answers: Answer[] | null | undefined) => (answers ?? []).map(({ q, a }) => (/[?:.!]$/.test(q) ? `${q} ${a}` : `${q}: ${a}`)).join('\n')
+
 /** Things a booking form should not ask about (whole words only). Warns the host; never blocks. A PIN code (the postal
  *  one), "pan-India" and flash cards are fine. */
 export const asksTooMuch = (text: string) =>

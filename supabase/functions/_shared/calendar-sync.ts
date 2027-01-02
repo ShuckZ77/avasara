@@ -2,6 +2,7 @@
 // same rule again in the background when Google failed. The booking is always saved first and is the truth.
 import type { BookingRecord, Calendars, Db, HostCalendar, MeetingDetails } from './booking-api.ts'
 import { fillNote } from './core/invite.ts'
+import { answersText, plainText } from './core/questions.ts'
 import { hostCalls, IN_PERSON, usesOwnLink, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
 import { EVENT_IDS, eventIdFor, GoogleNotFound, type NewEvent } from './google.ts'
 
@@ -14,6 +15,13 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0]
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** Calendar invite title, read by both people: "Intro call: Anita Rao and Rahul Verma" (owner's choice, 30 Dec 2026). */
 export const inviteTitle = (meeting: string, host: string, guest: string) => `${meeting}: ${host.trim()} and ${guest.trim()}`
+
+/** Google documents no limit for an invite's text, so what a guest can make long is cut; the host reads all of it in Avasara. */
+const INVITE_ANSWERS_MAX = 3000
+function inviteAnswers(b: BookingRecord): string {
+  const text = answersText(b.answers)
+  return text.length > INVITE_ANSWERS_MAX ? `${plainText(text.slice(0, INVITE_ANSWERS_MAX))}… (the rest is in Avasara)` : text
+}
 
 /** `link`: the guest's private page. Only known while the guest's own request runs (the token isn't stored), so an event
  *  made again by a signed-in move (the host's, or "I'm attending") goes without that line. The guest's first link still works. */
@@ -35,7 +43,7 @@ export function inviteFor(b: BookingRecord, type: { title: string; meeting: stri
       // The guest's private link (token after the '#'), so the invite email itself lets them reschedule or cancel. First,
       // because it is what a guest looks for in the invite; then the guest's details under their own labels.
       link ? `Need to change it? <a href="${esc(link)}">Reschedule or cancel</a>` : '',
-      [notes ? esc(`${firstName(name)}'s notes: ${notes}`).replace(/\n/g, '<br>') : '', phone && !byPhone ? esc(`${firstName(name)}'s phone: ${phone}`) : ''].filter(Boolean).join('<br>'),
+      [notes ? esc(`${firstName(name)}'s notes: ${notes}`).replace(/\n/g, '<br>') : '', esc(inviteAnswers(b)).replace(/\n/g, '<br>'), phone && !byPhone ? esc(`${firstName(name)}'s phone: ${phone}`) : ''].filter(Boolean).join('<br>'),
       'Booked with Avasara, a free booking link.',
     ].filter(Boolean).join('<br><br>'),
   }

@@ -82,7 +82,7 @@ async function handle(req: Request, d: ApiDeps): Promise<{ status: number; body:
       return {
         id: r.id, status: r.status === 'failed' ? 'cancelled' : r.status, meeting: e?.slug ?? null, title: e?.title ?? null, start: new Date(r.start_utc).toISOString(), end: new Date(r.end_utc).toISOString(),
         place: e?.meeting ?? null, join_link: r.meet_url ?? (e && usesOwnLink(e.meeting) ? links.get(e.id) ?? null : null),
-        guest: { name: r.guest_name, email: r.guest_email, phone: r.guest_phone, notes: r.notes }, source: r.source, created_at: new Date(r.created_at).toISOString(),
+        guest: { name: r.guest_name, email: r.guest_email, phone: r.guest_phone, notes: r.notes, answers: (r.answers ?? []).map(({ q, a }) => ({ question: q, answer: a })) }, source: r.source, created_at: new Date(r.created_at).toISOString(),
       }
     })
   }
