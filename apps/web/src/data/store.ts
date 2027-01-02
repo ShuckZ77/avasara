@@ -24,6 +24,8 @@ export interface BookingReceipt {
   joinUrl?: string
   /** Google is emailing the guest a calendar invite. */
   invited?: boolean
+  /** Google didn't answer just now; the invite is being tried again. */
+  inviteLater?: boolean
 }
 
 export interface SetupInput {
@@ -126,6 +128,8 @@ export interface HostBooking {
   guestPhone?: string
   notes?: string
   meetUrl?: string
+  /** The host's own meeting link (Zoom, Teams...), as it is now. */
+  joinUrl?: string
   start: Date
   end: Date
   status: 'pending' | 'confirmed' | 'cancelled'

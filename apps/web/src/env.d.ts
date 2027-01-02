@@ -17,6 +17,8 @@ interface ImportMetaEnv {
   /** Absolute URL of this site for link previews, e.g. https://avasara.app (default: the GitHub Pages URL). */
   readonly VITE_SITE_URL?: string
 }
+/** The year this build was made (vite.config.ts): the footer's copyright year. */
+declare const __BUILD_YEAR__: number
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }

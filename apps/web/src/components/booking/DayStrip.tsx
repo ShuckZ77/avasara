@@ -9,7 +9,7 @@ export interface DayItem {
   /** "Monday, 14 December" for screen readers */
   long: string
   count: number
-  /** Marks today with a small dot (the word "Today" does not fit seven columns on small phones). */
+  /** Today: the word from 640 px up; a small dot on phones, where the word does not fit seven columns. */
   isToday?: boolean
 }
 
@@ -62,12 +62,12 @@ export function DayStrip({ days, active, onSelect, className }: { days: DayItem[
               off && 'cursor-not-allowed opacity-40',
             )}
           >
-            <span className="relative block truncate text-[12px] font-medium text-muted-foreground">
-              {d.label}
-              {d.isToday && <span aria-hidden="true" className="absolute -top-1 right-1 size-1.5 rounded-full bg-gold" />}
+            {d.isToday && <span aria-hidden="true" className="absolute top-1 right-1 size-1.5 rounded-full bg-gold sm:hidden" />}
+            <span className="block truncate text-[12px] font-medium text-muted-foreground">
+              {d.isToday ? <><span className="sm:hidden">{d.label}</span><span className="max-sm:hidden">Today</span></> : d.label}
             </span>
             <span className="tabular block text-[17px] leading-tight font-semibold">{d.dayNum}</span>
-            <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{off ? 'Off' : <>{d.count}<span className="max-sm:hidden"> free</span></>}</span>
+            <span className="mt-0.5 block truncate text-[12px] text-muted-foreground max-sm:hidden md:max-lg:hidden">{off ? 'Off' : `${d.count} free`}</span>
           </button>
         )
       })}

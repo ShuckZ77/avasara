@@ -57,10 +57,10 @@ export function Dashboard() {
 
       <section aria-label="Your setup" className="stagger grid gap-3" style={at(4)}>
         <SectionLabel>Your setup</SectionLabel>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <section aria-labelledby="h-types" className="rounded-2xl border border-line bg-surface p-5">
             <CardHead id="h-types" Icon={Video} title="Meeting types" to="/app/meetings" />
-            <ul className="mt-3 grid gap-2">
+            <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
               {host.eventTypes.map((e) => (
                 <li key={e.id} className={cn('flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-[14px] transition-colors hover:border-gold', !e.active && 'opacity-60')}>
                   <span className={cn('size-2 shrink-0 rounded-full', e.active ? 'bg-success' : 'bg-line-strong')} aria-hidden="true" />
@@ -104,7 +104,7 @@ function Greeting({ welcome, items, style }: { welcome: boolean; items: HostBook
   if (welcome) {
     return (
       <header className="stagger flex items-center gap-3" style={style}>
-        <span className="grid size-11 place-items-center rounded-full bg-success-tint"><Check className="size-5 text-success" aria-hidden="true" /></span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success-tint"><Check className="size-5 text-success" aria-hidden="true" /></span>
         <div>
           <h1 className="text-3xl">Your link is ready</h1>
           <p className="mt-0.5 text-[14.5px] text-muted-foreground">Share it anywhere. Guests pick a free time and it shows up here.</p>
@@ -217,6 +217,7 @@ function UpcomingPreview({ items, error, reload, className, style }: ReturnType<
   const tz = host.profile.timeZone
   const next = upcoming(items, now)
   const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })
+  const dayOf = (b: HostBooking) => toZoned(b.start, tz).date
   const today = toZoned(new Date(now), tz).date
   return (
     <section aria-labelledby="h-bookings" className={cn('rounded-2xl border border-line bg-surface p-5', className)} style={style}>
@@ -233,9 +234,10 @@ function UpcomingPreview({ items, error, reload, className, style }: ReturnType<
         <p className="mt-3 text-sm text-muted-foreground">No upcoming bookings. <span className="text-accent-ink">{emptyLine}</span></p>
       ) : (
         <div className="mt-3 grid gap-2">
-          {next.slice(0, 3).map((b, i) => (
+          {next.slice(0, 3).map((b, i, shown) => (
             <div key={b.id} className="stagger" style={{ '--d': i + 1 } as CSSProperties}>
-              <p className="mb-1 text-[12.5px] font-medium text-muted-foreground">{toZoned(b.start, tz).date === today ? 'Today' : dayFmt.format(b.start)}</p>
+              {/* Each day is named once, above its first meeting. */}
+              {(i === 0 || dayOf(shown[i - 1]) !== dayOf(b)) && <p className={cn('mb-1 text-[12.5px] font-medium text-muted-foreground', i > 0 && 'mt-2')}>{dayOf(b) === today ? 'Today' : dayFmt.format(b.start)}</p>}
               <ul><BookingItem b={b} timeZone={tz} compact /></ul>
             </div>
           ))}

@@ -65,7 +65,7 @@ export function ApiKeys() {
   return (
     <section aria-labelledby="h-keys" className="mt-6 rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <h2 id="h-keys" className="flex items-center gap-2 font-sans text-[16px] font-semibold"><KeyRound className="size-4 text-accent-ink" aria-hidden="true" />API keys</h2>
-      <p className="mt-1 text-[14px] text-muted-foreground">For developers: connect your CRM, website server or scripts. <Link to="/developers" className="font-medium">Read the developer guide</Link></p>
+      <p className="mt-1 text-[14px] text-muted-foreground">For developers: connect your CRM, website server or scripts. <Link to="/developers" className="font-medium underline underline-offset-2">Read the developer guide</Link></p>
       {!cloud ? (
         <p className="mt-3 text-[14px]">API keys need the real app. This is local mode.</p>
       ) : loadError && !keys ? (

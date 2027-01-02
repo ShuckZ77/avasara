@@ -107,7 +107,7 @@ function SetupForm({ host }: { host: HostAccount }) {
         <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Setup progress">
           {STEPS.map((s, i) => (
             <li key={s} aria-current={i === step ? 'step' : undefined}>
-              <div className={cn('h-1.5 rounded-full transition-colors duration-300', i <= step ? 'bg-accent-ink' : 'bg-muted')} />
+              <div className={cn('h-1.5 rounded-full transition-colors duration-300', i <= step ? 'bg-accent-ink' : 'bg-line-strong')} />
               <p className={cn('mt-2 text-[12.5px]', i === step ? 'font-semibold text-ink' : 'text-muted-foreground')}>
                 {i < step ? <Check className="mr-1 inline size-3.5" aria-hidden="true" /> : null}{s}
               </p>
@@ -120,7 +120,7 @@ function SetupForm({ host }: { host: HostAccount }) {
             <>
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Create your link</h1>
               <p className="mt-1 text-[14.5px] text-muted-foreground">This is what you'll share. People open it to book you.</p>
-              <p className="mt-2 text-[13.5px]">Only here to see meetings you booked? <Link to="/attending" className="font-medium">No link needed, go to I’m attending</Link></p>
+              <p className="mt-2 text-[13.5px]">Only here to see meetings you booked? <Link to="/attending" className="font-medium underline underline-offset-2">No link needed, go to I’m attending</Link></p>
               <div className="mt-6 grid gap-5">
                 <div>
                   <label htmlFor="s-name" className="mb-1.5 block text-[14px] font-medium">Your name</label>

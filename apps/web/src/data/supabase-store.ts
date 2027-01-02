@@ -32,6 +32,9 @@ type GuestView = Omit<GuestBooking, 'start' | 'end'> & { start: string; end: str
 /** The `slots` function's "page" answer (supabase/functions/_shared/booking-api.ts PageView). */
 interface PageReply { profile: Omit<ProfileRow, 'role' | 'created_at'>; eventTypes: EventTypeRow[]; free: Record<string, string[]>; paused?: true }
 const DAY = 86_400_000
+/** How long one try may take, answer included. Changes get longer: giving up on one leaves the guest unsure it happened. */
+const READ_MS = 10_000
+const CHANGE_MS = 25_000
 const FIRST_VIEW_MS = 60_000 // free times that came with the page are shown for up to a minute
 /** The first call, sent by index.html before this code had loaded (vite.config.ts earlyPage). */
 declare global { interface Window { __avasaraPage?: { handle: string; from: number; to: number; reply: Promise<Response> } } }
@@ -85,19 +88,24 @@ export class SupabaseStore implements DataStore {
    *  https://developer.mozilla.org/docs/Web/HTTP/Guides/CORS#simple_requests
    *  Runs next to the database (our region); retries let Supabase choose, in case that region has trouble.
    *  https://supabase.com/docs/guides/functions/regional-invocation
-   *  `early`: the answer to the same call, already under way. */
+   *  `early`: the answer to the same call, already under way (it has its own time limit). A try that takes too long counts
+   *  as network loss. */
   private async request<T>(path: string, body: unknown, retry: boolean, early?: Promise<Response>): Promise<T> {
     const attempts = retry ? 3 : 1
     for (let i = 0; ; i++) {
       let res: Response | null = null
+      let reply: unknown = null
+      const stop = new AbortController()
+      const timer = setTimeout(() => stop.abort(), retry ? READ_MS : CHANGE_MS)
       try {
         res = i === 0 && early ? await early : await this.fetchFn(`${this.config.url}${path}${i === 0 ? this.inRegion() : ''}`, {
-          method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' },
+          method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' }, signal: stop.signal,
         })
-      } catch { /* network loss: maybe retry below */ }
-      if (res?.ok) return (await res.json()) as T
+        reply = await (res.ok ? res.json() : res.json().catch(() => null))
+      } catch { res = null /* network loss or too slow: maybe retry below */ } finally { clearTimeout(timer) }
+      if (res?.ok) return reply as T
       if (res && res.status < 500) {
-        const body = await res.json().catch(() => null) as { error?: { code?: string; message?: string }; code?: string } | null
+        const body = reply as { error?: { code?: string; message?: string }; code?: string } | null
         // A limit: the server's words say how long to wait.
         if (body?.error?.code === 'AVA-3004' && typeof body.error.message === 'string') throw new AvasaraError('AVA-3004', body.error.message)
         throw body?.error?.code ? avaError(body.error.code) : toAvaError({ code: body?.code, status: res.status })
@@ -206,13 +214,13 @@ export class SupabaseStore implements DataStore {
   async createBooking(input: { handle: string; eventSlug: string; start: Date; guest: GuestDetails; botToken?: string; source?: string }): Promise<BookingReceipt> {
     this.firstView = null // whatever happens next, show fresh times afterwards
     const { name, email, phone, notes } = input.guest
-    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; joinUrl?: string | null; invited?: boolean }>('book', {
+    const r = await this.fn<{ id: string; start: string; end: string; token: string; meetUrl?: string | null; joinUrl?: string | null; invited?: boolean; inviteLater?: boolean }>('book', {
       handle: input.handle, eventSlug: input.eventSlug, start: input.start.toISOString(),
       guest: { name: name.trim(), email: email.trim(), ...(phone?.trim() ? { phone: phone.trim() } : {}), ...(notes?.trim() ? { notes: notes.trim() } : {}) },
       ...(input.botToken ? { botToken: input.botToken } : {}),
       ...(input.source ? { source: input.source } : {}),
     }, false)
-    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, ...(r.joinUrl ? { joinUrl: r.joinUrl } : {}), invited: r.invited ?? !!r.meetUrl }
+    return { id: r.id, start: new Date(r.start), end: new Date(r.end), cancelToken: r.token, meetUrl: r.meetUrl ?? undefined, ...(r.joinUrl ? { joinUrl: r.joinUrl } : {}), invited: r.invited ?? !!r.meetUrl, ...(r.inviteLater ? { inviteLater: true } : {}) }
   }
 
   /** Guest manage link: a malformed id or token is answered locally, like a wrong one (AVA-3006). */
@@ -451,14 +459,19 @@ export class SupabaseStore implements DataStore {
     await this.requireUser()
     const c = await this.client()
     // RLS returns only this host's bookings; the meeting details come in the same request.
-    // Private notes live in their own table; trouble there must not hide the bookings.
-    const [rows, notes] = await Promise.all([this.run(c.from('bookings')
-      .select('id,guest_name,guest_email,guest_phone,notes,meet_url,source,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)')
+    // Private notes and the host's own links live in their own tables; trouble there must not hide the bookings.
+    const [rows, notes, details] = await Promise.all([this.run(c.from('bookings')
+      .select('id,event_type_id,guest_name,guest_email,guest_phone,notes,meet_url,source,start_utc,end_utc,status,created_at,event_types(title,duration_min,meeting)')
       .neq('status', 'failed').order('start_utc', { ascending: false })),
       (this.run(c.from('booking_notes').select('booking_id,body')) as Promise<{ booking_id: string; body: string }[] | null>).catch(() => []),
+      this.details(c).catch(() => []),
     ])
     const noteOf = new Map((notes ?? []).map((n) => [n.booking_id, n.body]))
-    return (rows as unknown as BookingJoin[]).map((r) => ({ ...hostBookingFromJoin(r), hostNote: noteOf.get(r.id) }))
+    const linkOf = new Map((details ?? []).map((d) => [d.event_type_id, d.join_link]))
+    return (rows as unknown as BookingJoin[]).map((r) => {
+      const b = hostBookingFromJoin(r)
+      return { ...b, hostNote: noteOf.get(r.id), joinUrl: (b.meeting === ONLINE_LINK && linkOf.get(r.event_type_id)) || undefined }
+    })
   }
 
   async saveBookingNote(bookingId: string, note: string): Promise<void> {
@@ -500,7 +513,7 @@ export class SupabaseStore implements DataStore {
 const withDates = (v: GuestView): GuestBooking => ({ ...v, start: new Date(v.start), end: new Date(v.end) })
 
 interface BookingJoin {
-  id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; meet_url?: string | null; source?: string | null
+  id: string; event_type_id: string; guest_name: string; guest_email: string; guest_phone: string | null; notes: string | null; meet_url?: string | null; source?: string | null
   start_utc: string; end_utc: string; status: HostBooking['status']; created_at: string
   event_types: { title: string; duration_min: number; meeting: string } | null
 }

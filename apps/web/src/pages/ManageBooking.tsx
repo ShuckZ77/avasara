@@ -10,6 +10,7 @@ import { AddToCalendar } from '@/components/booking/AddToCalendar'
 import { MeetingAbout } from '@/components/booking/MeetingAbout'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
+import { StillLoading } from '@/components/booking/StillLoading'
 import { LogoMark } from '@/components/brand/Logo'
 import type { GuestBooking } from '@/data/store'
 import { track } from '@/lib/analytics'
@@ -19,6 +20,8 @@ import { messageOf } from '@/data/errors'
 import { guestPaths, useGuestStore } from '@/data/guest-store'
 
 const WEEK = 7
+/** No answer, or a broken one: nothing is known about the booking itself. */
+const noAnswer = (e: unknown) => !(e instanceof AvasaraError) || e.code === 'AVA-9003' || e.code === 'AVA-9001'
 const guestZone = () => {
   try { return localStorage.getItem('avasara-guest-tz') || detectTimeZone() } catch { return detectTimeZone() }
 }
@@ -31,7 +34,8 @@ export function ManageBooking() {
   const id = params.id ?? ''
   // Hash links carry the token in the route; clean links carry it after the '#'.
   const token = params.token ?? decodeURIComponent(hash.slice(1))
-  const [state, setState] = useState<{ booking: GuestBooking } | { error: string } | null>(null)
+  const [state, setState] = useState<{ booking: GuestBooking } | { error: string; noAnswer: boolean } | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [mode, setMode] = useState<'view' | 'reschedule'>('view')
   const [notice, setNotice] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -44,16 +48,32 @@ export function ManageBooking() {
     let alive = true
     store.getGuestBooking(id, token)
       .then((booking) => { if (alive) setState({ booking }) })
-      .catch((e) => { if (alive) setState({ error: e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.' }) })
+      .catch((e) => { if (alive) setState({ error: messageOf(e), noAnswer: noAnswer(e) }) })
     return () => { alive = false }
-  }, [id, token, store])
+  }, [id, token, store, attempt])
 
   useEffect(() => { heading.current?.focus() }, [mode])
 
   const fmt = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }), [tz])
   const time = useMemo(() => timeFormatter(tz), [tz])
 
-  if (!state) return <div className="mx-auto max-w-lg animate-pulse p-10" aria-busy="true"><div className="h-64 rounded-2xl bg-muted" /></div>
+  if (!state) {
+    return (
+      <>
+        <div className="mx-auto max-w-lg animate-pulse p-10" aria-busy="true"><div className="h-64 rounded-2xl bg-muted" /></div>
+        <StillLoading className="px-5" />
+      </>
+    )
+  }
+
+  if ('error' in state && state.noAnswer) {
+    return (
+      <Shell>
+        <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Can’t open your booking</h1>
+        <LoadError className="mt-4" message={state.error} onRetry={() => { setState(null); setAttempt((n) => n + 1) }} />
+      </Shell>
+    )
+  }
 
   if ('error' in state) {
     return (
@@ -68,6 +88,7 @@ export function ManageBooking() {
   const hostTime = timeFormatter(b.hostTimeZone)
   const differentZone = toZoned(b.start, tz).time !== toZoned(b.start, b.hostTimeZone).time
   const cancelled = b.status === 'cancelled'
+  const started = b.start.getTime() <= now
 
   async function cancel() {
     if (!await ask({ title: 'Cancel your booking?', body: `${b.eventTitle} with ${b.hostName}, ${fmt.format(b.start)}, ${time.format(b.start)}. Someone else can then take this time.`, yes: 'Cancel booking', no: 'Keep booking', danger: true })) return
@@ -79,7 +100,9 @@ export function ManageBooking() {
       setState({ booking: { ...b, status: 'cancelled' } })
       setNotice('Your booking is cancelled. The time is free for others again.')
     } catch (e) {
-      setProblem(`${e instanceof AvasaraError ? e.message : 'Something went wrong.'} Your booking has not been cancelled.`)
+      setProblem(noAnswer(e)
+        ? "We couldn't hear back, so we don't know if your booking was cancelled. Check your connection and cancel it again. That's safe to repeat."
+        : `${messageOf(e)} Your booking has not been cancelled.`)
     }
   }
 
@@ -130,6 +153,8 @@ export function ManageBooking() {
         <Button variant="action" className="mt-6" asChild>
           <Link to={guestPaths(base).host(b.hostHandle)} className="text-on-action no-underline">Book a new time with {b.hostName.split(' ')[0]}</Link>
         </Button>
+      ) : started ? (
+        <p className="mt-6 text-[14px] text-muted-foreground">This meeting has started, so it can no longer be moved or cancelled here. If something needs to change, contact {b.hostName.split(' ')[0]}.</p>
       ) : (
         <div className="mt-6 flex flex-wrap gap-2">
           <Button variant="action" onClick={() => { setNotice(null); setMode('reschedule') }}><CalendarClock className="size-4" aria-hidden="true" />Reschedule</Button>
@@ -163,6 +188,7 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
   const [refresh, setRefresh] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [unsure, setUnsure] = useState<Date | null>(null) // we asked for this time and never heard back
   const today = toZoned(now, tz).date
   const start = addDays(today, week * WEEK)
   const key = `${start}|${tz}|${refresh}`
@@ -198,11 +224,37 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
     try {
       onDone(await store.guestReschedule(id, token, pick))
     } catch (e) {
+      if (noAnswer(e)) return checkMoved(pick)
       setSaving(false)
       setPick(null)
       setError(messageOf(e))
       setRefresh((n) => n + 1) // reload free times: the one picked is probably gone
     }
+  }
+
+  /** The move may have worked although its answer got lost: look before saying anything about the time. */
+  async function checkMoved(to: Date) {
+    setSaving(true)
+    try {
+      const saved = await store.getGuestBooking(id, token)
+      if (saved.start.getTime() === to.getTime()) return onDone(saved)
+      setUnsure(null)
+      setPick(null)
+      setError("We couldn't hear back, and the booking hasn't moved. Pick a time to try again.")
+      setRefresh((n) => n + 1)
+    } catch {
+      setUnsure(to)
+    }
+    setSaving(false)
+  }
+
+  if (unsure) {
+    return (
+      <div className="mt-5 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+        <p role="alert" className="text-[14.5px]">We couldn't hear back, so we don't know if the booking moved to {fmtLong.format(unsure)}, {timeFormatter(tz).format(unsure)}. Check your connection, then look again.</p>
+        <Button variant="action" className="mt-4" disabled={saving} onClick={() => checkMoved(unsure)}>{saving ? 'Checking…' : 'Check again'}</Button>
+      </div>
+    )
   }
 
   return (
@@ -215,7 +267,10 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
       {loadError ? (
         <LoadError message={loadError} onRetry={() => setRefresh((n) => n + 1)} />
       ) : loading || !day ? (
-        <div aria-busy="true" className="h-48 animate-pulse rounded-xl bg-muted" />
+        <>
+          <div aria-busy="true" className="h-48 animate-pulse rounded-xl bg-muted" />
+          <StillLoading className="mt-4" />
+        </>
       ) : (
         <>
           <DayStrip days={days} active={active} onSelect={(i) => { setDayIdx(i); setPick(null) }} />

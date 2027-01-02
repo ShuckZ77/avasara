@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 
 /** Text with its https links clickable. Nothing else is interpreted. */
 export function WithLinks({ text }: { text: string }) {
-  return text.split(/(https:\/\/[^\s<>"]+)/).map((part, i) => (i % 2 ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="break-all">{part}</a> : part))
+  return text.split(/(https:\/\/[^\s<>"]+)/).map((part, i) => (i % 2 ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2">{part}</a> : part))
 }
 
 /** The host's private note on a booking: references, links, what to remember. Guests never see it. */
@@ -39,7 +39,7 @@ export function HostNote({ b, lastTime }: { b: HostBooking; lastTime?: { day: st
   const edit = () => { setDraft(note); setError(''); requestAnimationFrame(() => box.current?.querySelector('textarea')?.focus()) }
 
   return (
-    <div ref={box} className="mt-2 text-[13.5px]">
+    <div ref={box} className="mt-3 text-[13.5px]">
       {lastTime && !note && draft === null && (
         <p className="mb-1.5 border-l-2 border-gold pl-2.5 break-words whitespace-pre-line text-muted-foreground"><span className="font-medium text-ink">Last time, {lastTime.day}:</span> <WithLinks text={lastTime.text} /></p>
       )}

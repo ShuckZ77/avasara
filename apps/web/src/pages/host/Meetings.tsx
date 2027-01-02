@@ -59,11 +59,14 @@ export function Meetings() {
 
   return (
     <div className="enter">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl">Meetings you offer</h1>
+      {/* Phones: title, what it is, then the button. Wider: the button sits beside the words. */}
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl">Meetings you offer</h1>
+          <p className="mt-1 text-[14.5px] text-muted-foreground">The choices on your booking page. The people who booked are under <Link to="/app/bookings" className="underline underline-offset-2">Bookings</Link>.</p>
+        </div>
         {!editing && <Button variant="action" onClick={() => { setEditing(blank()); setStatus({ kind: 'idle' }) }}><Plus className="size-4" aria-hidden="true" />New meeting type</Button>}
       </div>
-      <p className="mt-1 text-[14.5px] text-muted-foreground">The choices on your booking page. The people who booked are under <Link to="/app/bookings">Bookings</Link>.</p>
 
       {editing && (
         <Editor
@@ -75,9 +78,9 @@ export function Meetings() {
         />
       )}
 
-      <SaveStatus state={status} />
+      <div className="my-3"><SaveStatus state={status} /></div>
 
-      <ul className="mt-2 grid gap-3">
+      <ul className="grid gap-3">
         {host.eventTypes.map((e) => (
           <li key={e.id} className={cn('flex flex-wrap items-center gap-3 rounded-2xl border bg-surface p-4', e.active ? 'border-line' : 'border-dashed border-line-strong opacity-75')}>
             <div className="min-w-0 flex-1">

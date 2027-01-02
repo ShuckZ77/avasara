@@ -82,3 +82,14 @@ test('after Disconnect, the card still knows the Avasara calendar mode (so Conne
   expect(await screen.findByText(/makes a calendar of its own/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Connect Google Calendar' })).toBeInTheDocument()
 })
+
+test.each([
+  ['on', { connected: true, healthy: true, calendar: true }, true],
+  ['off', { connected: false, healthy: false, calendar: false }, false],
+])('calendar %s: says to move or cancel from Avasara only when it matters', async (_name, status, shown) => {
+  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
+  calendarStatus.mockResolvedValue(status)
+  render(<CalendarCard />)
+  await screen.findByText('Bookings sheet')
+  expect(!!screen.queryByText(/Move or cancel from Avasara, not in Google Calendar/)).toBe(shown)
+})

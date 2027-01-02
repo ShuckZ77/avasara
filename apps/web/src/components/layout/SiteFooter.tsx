@@ -48,7 +48,7 @@ export function SiteFooter() {
         </div>
         <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-5 text-muted-foreground sm:col-span-2 lg:col-span-4">
           <span>
-            © 2026 Avasara · Built by{' '}
+            © {__BUILD_YEAR__} Avasara · Built by{' '}
             <a href="https://github.com/ShuckZ77" className="font-medium text-accent-ink no-underline hover:underline">Rishish S</a>
           </span>
           <span className="flex items-center gap-4">

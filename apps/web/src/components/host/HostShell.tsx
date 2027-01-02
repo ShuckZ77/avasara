@@ -42,7 +42,7 @@ export function HostShell() {
       <SiteHeader>
         <Tip text="Sign out on this device. Your booking link keeps working."><Button variant="ghost" onClick={signOut}><LogOut className="size-4 max-sm:hidden" aria-hidden="true" />Sign out</Button></Tip>
       </SiteHeader>
-      <div className="mx-auto grid max-w-5xl gap-6 px-[clamp(16px,4vw,40px)] py-6 md:grid-cols-[190px_1fr] md:py-10">
+      <div className="mx-auto grid max-w-6xl gap-6 px-[clamp(16px,4vw,40px)] py-6 md:grid-cols-[190px_1fr] md:py-10">
         <nav aria-label="Host menu" className="-mx-2 flex justify-between md:mx-0 md:flex-col md:justify-start md:gap-1">
           {NAV.map(({ to, label, Icon, end }) => (
             <NavLink
@@ -55,7 +55,7 @@ export function HostShell() {
               )}
             >
               <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <span className="max-md:text-[12px]">{label}</span>
+              <span className="max-md:text-center max-md:text-[12px]">{label}</span>
             </NavLink>
           ))}
         </nav>

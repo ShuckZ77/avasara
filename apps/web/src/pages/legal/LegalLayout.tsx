@@ -11,7 +11,7 @@ export function LegalLayout({ title, updated, children }: { title: string; updat
       <main className="mx-auto w-full max-w-2xl flex-1 px-[clamp(16px,4vw,32px)] py-10">
         <h1 className="text-4xl">{title}</h1>
         <p className="mt-2 text-[14px] text-muted-foreground">Last updated {updated}</p>
-        <div className="legal mt-8 grid gap-4 text-[15.5px] leading-relaxed [&_h2]:mt-6 [&_h2]:text-2xl [&_li]:ml-5 [&_li]:list-disc [&_ul]:grid [&_ul]:gap-1.5">
+        <div className="legal mt-8 grid gap-4 text-[15.5px] leading-relaxed [&_a]:underline [&_a]:underline-offset-2 [&_h2]:mt-6 [&_h2]:text-2xl [&_li]:ml-5 [&_li]:list-disc [&_ul]:grid [&_ul]:gap-1.5">
           {children}
         </div>
       </main>

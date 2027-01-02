@@ -22,5 +22,6 @@ describe('Login', () => {
     render(<MemoryRouter><Login /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument() // screen readers jump by headings
+    expect(screen.getByText(/Next, you can connect your calendar/)).toBeInTheDocument() // signing in alone does not connect it
   })
 })

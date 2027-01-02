@@ -105,10 +105,10 @@ export function Login() {
               <p role="alert" className="mt-4 rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{error}</p>
             )}
             <p className="mt-4 text-[13px] text-muted-foreground">
-              We only check when you are busy and add the meetings people book.
+              Next, you can connect your calendar so we hide your busy times and send invites.
             </p>
             <p className="mt-2 text-[13px] text-muted-foreground">
-              By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.
+              By continuing you agree to the <Link to="/terms" className="underline underline-offset-2">Terms</Link> and <Link to="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
             </p>
             {local && (
               <p className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-action-tint/60 p-3 text-[13px]">

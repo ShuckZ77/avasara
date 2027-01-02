@@ -45,7 +45,11 @@ Rules: ~70% paper/surface, ~20% ink, <10% action colour, gold only as thin accen
 - Times use tabular numbers (`font-variant-numeric: tabular-nums`).
 
 ## Layout
-4 px grid. 1 px borders, not shadows. Radius 10 px inputs and slots, 16 px cards; no pill buttons. Left-aligned text; centred only on the confirmation screen. Guest pages designed at 375 px first.
+4 px grid. 1 px borders, not shadows. Radius 10 px inputs and slots, 16 px cards. Pills for choices (length, place, presets, filters), rectangles for actions; Google's own buttons are the exception. Left-aligned text; centred only on the confirmation screen. Guest pages designed at 375 px first. Host pages: header and content share one width (`max-w-6xl`), so the menu lines up with the logo; cards keep the phone layout until 1024 px. Circles in a flex row need `shrink-0`.
+
+Links inside sentences are underlined (colour alone is not enough); menu, footer, card and button links are not.
+
+Booking card actions: a row of 40 px buttons. Call comes first for phone-call meetings (`tel:` with the country code), otherwise WhatsApp; then Remind (tinted, the useful next step) and Email. The address and number are plain text above.
 
 ## States
 Hover: surface 4% darker · Pressed: scale 0.98 · Focus: 2 px saffron-ink ring, 2 px offset · Selected slot: saffron fill, 2 px ink border, ink text · Disabled: 40% opacity.
@@ -67,7 +71,7 @@ Hover: surface 4% darker · Pressed: scale 0.98 · Focus: 2 px saffron-ink ring,
 | My Home sections | fade + 6 px rise, one after another (`.stagger`, `--d` = order, 55 ms apart), once | 380 ms |
 | A setting changes state | new text fades in place (`.swap`); status pill and icon tile cross-fade colour | 260-500 ms |
 | "Needs you" dot | soft ring widens 3 times, then rests (`.pulse-dot`) | 1.6 s × 3 |
-| Google "x of 3 on" bars | each bar fills left to right, 80 ms apart | 500 ms |
+| Google "x of 2 on" bars | each bar fills left to right, 80 ms apart | 500 ms |
 
 Ease-out to enter, faster ease-in to exit. Animate opacity and transform only. `prefers-reduced-motion`: no slides, fades ≤ 100 ms. No confetti, parallax, scroll-jacking or looping animation. Owner's request (15 Dec 2026): the main action button gets one soft sheen when it appears or becomes ready, and on hover (`.sheen`, CSS only, behind the words). While Google's sign-in button loads, the same sheen passes by until it is ready (`.sheen-wait`). One-time entrance and reveal are allowed (v1.2). CSS transitions first; the Motion library only for step transitions and the check mark.
 

@@ -20,6 +20,7 @@ if (cloud) setSinks([localSink, remoteSink(cloud)])
 // 'vite:preloadError'; reload once to pick up the new version (guarded so a real outage can't cause a reload loop).
 // https://vite.dev/guide/build#load-error-handling
 window.addEventListener('vite:preloadError', (event) => {
+  if (!navigator.onLine) return // a reload would only show the browser's offline page: PageBoundary says it instead
   const key = 'avasara-reloaded-at'
   const last = Number(sessionStorage.getItem(key) ?? 0)
   if (Date.now() - last < 60_000) return // reloaded a minute ago already: let the error show instead of looping

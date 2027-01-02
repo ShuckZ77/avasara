@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -120,8 +120,35 @@ describe('BookingPage', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Rahul Verma')
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
-    expect(await screen.findByText(/most likely by you a moment ago/)).toBeInTheDocument()
+    expect(await screen.findByText(/most likely by you a moment ago/)).toHaveTextContent('Check your email for the invite, or contact Tony, before booking again.')
     expect(tries).toBe(2)
+  })
+
+  it("a real page: no invite promised, and says who sends the link when there is none", async () => {
+    const store = new LocalStore({ now: () => NOW })
+    Object.defineProperty(store, 'kind', { value: 'supabase' })
+    setStore(store)
+    renderAt()
+    const morning = await openIntro()
+    fireEvent.click(morning.getAllByRole('button')[0])
+    fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('For details about this meeting.')
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rahul Verma' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rahul@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+    expect(await screen.findByText(/Tony will send you the meeting link\./)).toBeInTheDocument()
+  })
+
+  it('a slow answer: says it is still loading after 5 seconds', async () => {
+    const store = new LocalStore({ now: () => NOW })
+    store.getPublicHost = () => new Promise(() => {})
+    setStore(store)
+    vi.useFakeTimers()
+    renderAt()
+    await act(() => vi.advanceTimersByTimeAsync(4_900))
+    expect(screen.queryByText(/Still loading/)).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(200))
+    expect(screen.getByText(/Still loading/)).toBeInTheDocument()
   })
 
   it('a paused host: says so plainly and offers no times', async () => {

@@ -38,10 +38,14 @@ const WhatsAppBookingLink = lazy(() => pages.guideWhatsApp().then((m) => ({ defa
 const TutorsAndCoaches = lazy(() => pages.guideTutors().then((m) => ({ default: m.TutorsAndCoaches })))
 const DoctorsAndClinics = lazy(() => pages.guideDoctors().then((m) => ({ default: m.DoctorsAndClinics })))
 
-/** Start each new page at the top, unless the link asks to scroll to a section. */
+/** Start each new page at the top, unless the link asks to scroll to a section. Not the first one: guides and legal pages
+ *  can be read before the app has loaded, and the reader must keep their place. */
 function ScrollToTop() {
   const { pathname, state } = useLocation()
+  const shown = useRef({ pathname, state })
   useEffect(() => {
+    if (shown.current.pathname === pathname && shown.current.state === state) return
+    shown.current = { pathname, state }
     if (!(state as { scrollTo?: string } | null)?.scrollTo) window.scrollTo(0, 0)
   }, [pathname, state])
   return null

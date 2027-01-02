@@ -86,4 +86,21 @@ describe('guest manage-booking link', () => {
     await expect(s.guestReschedule(r.id, r.cancelToken, slots[8])).rejects.toMatchObject({ code: 'AVA-3007' })
     await expect(s.guestCancel(r.id, 'nope')).rejects.toMatchObject({ code: 'AVA-3006' })
   })
+
+  it('once the meeting has started, the guest can no longer move or cancel it; the host still can', async () => {
+    let at = NOW
+    const s = new LocalStore({ now: () => at })
+    const host = await s.signIn()
+    const r = await s.createBooking({ handle: 'priya', eventSlug: 'intro', start: (await s.getFreeSlots({ handle: 'priya', eventSlug: 'intro', ...day }))[0], guest })
+    at = r.start
+    const later = new Date('2027-01-05T04:30:00Z')
+    for (const change of [
+      () => s.guestCancel(r.id, r.cancelToken), () => s.guestReschedule(r.id, r.cancelToken, later),
+      () => s.cancelAttending(r.id), () => s.moveAttending(r.id, later),
+    ]) await expect(change()).rejects.toMatchObject({ code: 'AVA-3010' })
+    expect(await s.getGuestBooking(r.id, r.cancelToken)).toMatchObject({ status: 'confirmed', start: r.start })
+    expect(host.profile.id).not.toBe('demo-priya')
+    localStorage.setItem('avasara-session', 'demo-priya')
+    expect((await s.moveMyBooking(r.id, later)).start).toEqual(later)
+  })
 })

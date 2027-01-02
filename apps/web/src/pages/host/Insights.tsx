@@ -43,7 +43,7 @@ export function Insights() {
           {i.weeks.every((w) => !w.bookings) ? (
             <div className="mt-6 rounded-2xl border border-dashed border-line-strong px-6 py-10 text-center">
               <p className="font-medium">No bookings in the last 8 weeks</p>
-              <p className="mt-1 text-sm text-muted-foreground">Share your link to see what works. <Link to="/app">Get your link, QR code and texts</Link></p>
+              <p className="mt-1 text-sm text-muted-foreground">Share your link to see what works. <Link to="/app" className="underline underline-offset-2">Get your link, QR code and texts</Link></p>
             </div>
           ) : (
             <>

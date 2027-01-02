@@ -23,7 +23,7 @@ export function GuideLayout({ path, title, answer, children }: { path: string; t
         <h1 className="text-[clamp(30px,6vw,44px)] leading-tight">{title}</h1>
         <p className="mt-4 text-lede text-muted-foreground">{answer}</p>
         <Actions />
-        <div className="mt-10 grid gap-4 text-[16px] leading-relaxed [&_blockquote]:rounded-2xl [&_blockquote]:border [&_blockquote]:border-line [&_blockquote]:bg-surface [&_blockquote]:p-4 [&_h2]:mt-7 [&_h2]:text-2xl [&_li]:ml-5 [&_ol]:grid [&_ol]:list-decimal [&_ol]:gap-2 [&_ul]:grid [&_ul]:list-disc [&_ul]:gap-2">
+        <div className="mt-10 grid gap-4 text-[16px] leading-relaxed [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:rounded-2xl [&_blockquote]:border [&_blockquote]:border-line [&_blockquote]:bg-surface [&_blockquote]:p-4 [&_h2]:mt-7 [&_h2]:text-2xl [&_li]:ml-5 [&_ol]:grid [&_ol]:list-decimal [&_ol]:gap-2 [&_ul]:grid [&_ul]:list-disc [&_ul]:gap-2">
           {children}
         </div>
         <div className="mt-12 rounded-2xl border border-gold bg-surface p-6">

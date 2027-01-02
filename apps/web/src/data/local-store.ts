@@ -309,6 +309,7 @@ export class LocalStore implements DataStore {
           id: b.id, eventTitle: e?.title ?? 'Meeting', durationMin: e?.duration_min ?? 0, meeting: e?.meeting ?? '',
           guestName: b.guest_name, guestEmail: b.guest_email, guestPhone: b.guest_phone ?? undefined, notes: b.notes ?? undefined,
           start: new Date(b.start_utc), end: new Date(b.end_utc), status: b.status as HostBooking['status'], createdAt: new Date(b.created_at), source: b.source ?? undefined, hostNote: b.host_note ?? undefined,
+          joinUrl: (e?.meeting === ONLINE_LINK && e.join_link) || undefined,
         }
       })
       .sort((a, b) => b.start.getTime() - a.start.getTime())
@@ -358,20 +359,25 @@ export class LocalStore implements DataStore {
     return this.guestView(t, await this.guestRow(t, id, token))
   }
 
+  /** Guests can't move or cancel a meeting that has started; the host still can (same rule as the server). */
+  private notStarted(b: BookingRow): BookingRow {
+    return new Date(b.start_utc) <= this.now() ? fail('AVA-3010') : b
+  }
+
   async guestCancel(id: string, token: string): Promise<void> {
     await this.init()
     const hash = await sha256(token)
     await this.backend.write((t) => {
       const b = t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash)
       if (!b) return fail('AVA-3006')
-      b.status = 'cancelled'
+      this.notStarted(b).status = 'cancelled'
     })
   }
 
   async guestReschedule(id: string, token: string, start: Date): Promise<GuestBooking> {
     await this.init()
     const hash = await sha256(token)
-    return this.backend.write((t) => this.moveRow(t, t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash) ?? fail('AVA-3006'), start))
+    return this.backend.write((t) => this.moveRow(t, this.notStarted(t.bookings.find((x) => x.id === id && x.manage_token_hash === hash && !!hash) ?? fail('AVA-3006')), start))
   }
 
   /** Re-checks the new time like a new booking, ignoring this booking's own current slot. */
@@ -417,11 +423,11 @@ export class LocalStore implements DataStore {
   }
   async cancelAttending(id: string): Promise<void> {
     await this.init()
-    await this.backend.write((t) => { this.attendingRow(t, id).status = 'cancelled' })
+    await this.backend.write((t) => { this.notStarted(this.attendingRow(t, id)).status = 'cancelled' })
   }
   async moveAttending(id: string, start: Date): Promise<GuestBooking> {
     await this.init()
-    return this.backend.write((t) => this.moveRow(t, this.attendingRow(t, id), start))
+    return this.backend.write((t) => this.moveRow(t, this.notStarted(this.attendingRow(t, id)), start))
   }
 
   // ---------------- Developer tools (Database page) ----------------

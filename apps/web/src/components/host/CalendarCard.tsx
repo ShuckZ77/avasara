@@ -126,6 +126,10 @@ export function CalendarCard() {
                 <p className="mt-1.5 flex gap-1.5 text-[13px] text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
                   <span>Each booking also shows on your main calendar, as your invitation. One meeting, two views; untick "Avasara" in Google Calendar to see it once.</span></p>
               )}
+              {calendarOn && (
+                <p className="mt-1.5 flex gap-1.5 text-[13px] text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0 text-gold-ink" aria-hidden="true" />
+                  <span><span className="font-medium text-ink">Move or cancel from Avasara, not in Google Calendar.</span> Avasara does not see changes made there, so the time stays taken.</span></p>
+              )}
               {calendarOn && reminders && (
                 <fieldset className="mt-3 rounded-xl border border-line bg-paper/60 p-3">
                   <legend className="sr-only">Your reminders</legend>

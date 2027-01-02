@@ -6,14 +6,14 @@ import { timeFormatter, zoneLongName } from './format'
 
 const first = (name: string) => name.trim().split(/\s+/)[0]
 
-/** A reminder for one booking. The time is the host's, and says so: we don't know the guest's time zone. */
+/** A reminder for one booking. The time is the host's, and says so: we don't know the guest's time zone.
+ *  With no link on record (Google Calendar wasn't connected), the host fills one in before sending. */
 export function reminderText(b: HostBooking, hostName: string, timeZone: string): string {
   const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(b.start)
   const where = b.meeting === WHATSAPP_CALL ? "I'll call you on WhatsApp."
     : b.meeting === PHONE_CALL ? "I'll call you on this number."
-    : b.meeting === ONLINE_LINK ? 'The link is in your calendar invite.'
-    : b.meetUrl ? `Join here: ${b.meetUrl}`
-    : b.meeting === GOOGLE_MEET ? 'The Google Meet link is in your calendar invite.' : ''
+    : b.joinUrl ?? b.meetUrl ? `Join here: ${b.joinUrl ?? b.meetUrl}`
+    : b.meeting === GOOGLE_MEET || b.meeting === ONLINE_LINK ? 'Join here: [paste your meeting link]' : ''
   return [`Hi ${first(b.guestName)}, a reminder about our ${b.eventTitle} on ${day} at ${timeFormatter(timeZone).format(b.start)} (${zoneLongName(timeZone, b.start)}).`, where, `See you then!\n${first(hostName)}`].filter(Boolean).join('\n\n')
 }
 

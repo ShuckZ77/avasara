@@ -13,7 +13,8 @@ export function detectTimeZone(fallback = 'Asia/Kolkata'): string {
 export function zoneLongName(tz: string, at: Date = new Date()): string {
   try {
     const p = new Intl.DateTimeFormat('en-GB', { timeZone: tz, timeZoneName: 'long' }).formatToParts(at)
-    return p.find((x) => x.type === 'timeZoneName')?.value ?? tz
+    const name = p.find((x) => x.type === 'timeZoneName')?.value ?? tz
+    return /^GMT([+-]00:00)?$/.test(name) ? 'Greenwich Mean Time' : name
   } catch {
     return tz
   }

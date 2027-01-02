@@ -92,7 +92,7 @@ function BookedWithMe() {
 
   return (
     <div>
-      <p className="mt-3 text-[14.5px] text-muted-foreground">People who booked you. To change what they can choose, go to <Link to="/app/meetings">Meetings</Link>.</p>
+      <p className="mt-3 text-[14.5px] text-muted-foreground">People who booked you. To change what they can choose, go to <Link to="/app/meetings" className="underline underline-offset-2">Meetings</Link>.</p>
       {question}
       <div role="tablist" aria-label="Bookings" className="mt-4 flex flex-wrap gap-1.5">
         {(['upcoming', 'past', 'cancelled'] as Tab[]).map((t) => (
@@ -154,8 +154,10 @@ export function MoveBooking() {
   // The guest's time picker asks its store for free times and for the move; here the move is the host's.
   const value = useMemo<GuestStore>(() => {
     const s = getStore()
-    const asHost: Pick<DataStore, 'kind' | 'getFreeSlots' | 'guestReschedule'> = {
+    const asHost: Pick<DataStore, 'kind' | 'getFreeSlots' | 'getGuestBooking' | 'guestReschedule'> = {
       kind: s.kind, getFreeSlots: (q) => s.getFreeSlots(q), guestReschedule: (bid, _token, start) => s.moveMyBooking(bid, start),
+      // Read after a lost answer: we can't tell if Google emailed the guest, so the host is asked to.
+      getGuestBooking: async (bid) => ({ ...(await s.myBooking(bid)), invited: false }),
     }
     return { store: asHost as DataStore, base: '', signedIn: true }
   }, [])

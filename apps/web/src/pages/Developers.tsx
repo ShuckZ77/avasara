@@ -60,7 +60,7 @@ export function Developers() {
         <nav aria-label="On this page" className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[15px]">
           {SECTIONS.map(([id, label]) => <Jump key={id} to={id}>{label}</Jump>)}
         </nav>
-        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 text-[16px] leading-relaxed [&_h2]:mt-8 [&_h2]:scroll-mt-6 [&_h2]:text-2xl [&_h3]:mt-3 [&_h3]:font-sans [&_h3]:text-[17px] [&_h3]:font-semibold">
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 text-[16px] leading-relaxed [&_a]:underline [&_a]:underline-offset-2 [&_h2]:mt-8 [&_h2]:scroll-mt-6 [&_h2]:text-2xl [&_h3]:mt-3 [&_h3]:font-sans [&_h3]:text-[17px] [&_h3]:font-semibold">
           <h2 id="embed">On a website</h2>
           <p>Works anywhere you can paste code: WordPress, Wix, Webflow or plain HTML. Replace <C>your-name</C> with your link name. If you have an account, copy it ready-made from <Link to="/app/connect">Website and API</Link>.</p>
           <h3>Inside the page</h3>

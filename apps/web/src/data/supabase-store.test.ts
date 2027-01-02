@@ -2,7 +2,7 @@
 // (table, filters, body) and how answers and errors map back. Row-level security itself is tested on real
 // Postgres in supabase/migrations/schema.test.ts, and live from outside before each release.
 import { createClient } from '@supabase/supabase-js'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AvasaraError } from '@core/model.ts'
 import { cloudConfig } from './config'
 import { accountFromRow, SupabaseStore, toAvaError } from './supabase-store'
@@ -181,6 +181,40 @@ describe('SupabaseStore (guest side)', () => {
     expect(await code(store.getPublicHost('anita'))).toBe('AVA-9003')
     expect(attempts.n).toBe(3)
   })
+  describe('a stalled connection', () => {
+    afterEach(() => { vi.useRealTimers() })
+    /** Never answers, or (`half`) sends the start of an answer and then nothing. */
+    const stalled = (half = false) => {
+      const attempts = { n: 0 }
+      const until = (s: AbortSignal) => new Promise<never>((_, no) => s.addEventListener('abort', () => no(s.reason)))
+      const fetch = (async (_: unknown, init?: RequestInit) => {
+        attempts.n++
+        return half ? { ok: true, status: 200, json: () => until(init!.signal!) } : until(init!.signal!)
+      }) as unknown as typeof globalThis.fetch
+      return { attempts, store: new SupabaseStore({ url: URL_, key: 'k' }, { fetch, retryDelayMs: 1 }) }
+    }
+    it.each([false, true])('reads give up after 10 s a try, 3 tries, then AVA-9003 (answer half sent: %s)', async (half) => {
+      vi.useFakeTimers()
+      const { store, attempts } = stalled(half)
+      const end = code(store.getPublicHost('anita'))
+      await vi.advanceTimersByTimeAsync(9_900)
+      expect(attempts.n).toBe(1)
+      await vi.advanceTimersByTimeAsync(21_000)
+      expect(await end).toBe('AVA-9003')
+      expect(attempts.n).toBe(3)
+    })
+    it('a booking waits 25 s and is never sent twice', async () => {
+      vi.useFakeTimers()
+      const { store, attempts } = stalled()
+      let ended = ''
+      void code(store.createBooking({ handle: 'anita', eventSlug: 'intro', start: soon(5), guest: { name: 'Ravi', email: 'r@x.io' } })).then((c) => { ended = c })
+      await vi.advanceTimersByTimeAsync(24_900)
+      expect(ended).toBe('')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(ended).toBe('AVA-9003')
+      expect(attempts.n).toBe(1)
+    })
+  })
   it('free times come from the slots function, with no key or sign-in (no Supabase library for guests)', async () => {
     const { store, calls } = storeWith((c) => (c.path === 'slots' ? { body: { slots: ['2027-01-04T04:30:00.000Z'] } } : undefined))
     const from = new Date('2027-01-03T18:30:00Z')
@@ -297,6 +331,18 @@ describe('SupabaseStore (host side)', () => {
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ active: false })
   })
 
+  it("a booking on the host's own link carries that link, for reminders", async () => {
+    const row = (id: string, meeting: string) => ({ id, event_type_id: 'e1', guest_name: 'R', guest_email: 'r@x.io', guest_phone: null, notes: null, start_utc: '2027-01-04T05:00:00Z',
+      end_utc: '2027-01-04T05:30:00Z', status: 'confirmed', created_at: '2026-12-14T00:00:00Z', event_types: { title: 'T', duration_min: 30, meeting } })
+    let broken = false
+    const { store } = storeWith((c) => {
+      if (c.path === 'bookings') return { body: [row('b1', 'Online link'), row('b2', 'In person')] }
+      if (c.path === 'meeting_details') return broken ? { status: 500, body: {} } : { body: [{ event_type_id: 'e1', join_link: 'https://zoom.us/j/1', invite_note: null }] }
+    }, { signedIn: true })
+    expect((await store.listMyBookings()).map((b) => b.joinUrl)).toEqual(['https://zoom.us/j/1', undefined])
+    broken = true // trouble there must not hide the bookings
+    expect(await store.listMyBookings()).toHaveLength(2)
+  })
   it('lists bookings with meeting details in one request; cancelling a missing booking is AVA-2007', async () => {
     const { store, calls } = storeWith((c) => {
       if (c.path === 'bookings' && c.method === 'GET') return { body: [{

@@ -1,0 +1,25 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, expect, it } from 'vitest'
+import { LocalStore } from '@/data/local-store'
+import { setStore, type HostBooking } from '@/data/store'
+import { HostAreaContext } from '@/hooks/useHostArea'
+import { Dashboard } from './Dashboard'
+
+afterEach(() => { setStore(null); localStorage.clear() })
+
+it('Upcoming names each day once', async () => {
+  const at = (days: number, minutes: number): HostBooking => {
+    const start = new Date(Date.UTC(2099, 0, 5 + days, 5, minutes))
+    return { id: `${days}-${minutes}`, eventTitle: 'Intro call', durationMin: 30, meeting: 'Google Meet', guestName: 'Rahul Verma', guestEmail: 'r@example.com', start, end: new Date(start.getTime() + 18e5), status: 'confirmed', createdAt: start }
+  }
+  const store = new LocalStore()
+  store.listMyBookings = async () => [at(0, 0), at(0, 30), at(1, 0)]
+  setStore(store)
+  const host = await store.signIn()
+  render(<MemoryRouter><HostAreaContext.Provider value={{ host: { ...host, profile: { ...host.profile, timeZone: 'Asia/Kolkata' } }, setHost: () => {} }}><Dashboard /></HostAreaContext.Provider></MemoryRouter>)
+  const day = (d: string) => new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(`${d}T06:00:00Z`))
+  expect(await screen.findAllByText('Rahul Verma')).toHaveLength(3)
+  expect(screen.getAllByText(day('2099-01-05'))).toHaveLength(1)
+  expect(screen.getAllByText(day('2099-01-06'))).toHaveLength(1)
+})

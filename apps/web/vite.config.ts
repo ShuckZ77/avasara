@@ -145,8 +145,12 @@ function earlyPage(): Plugin {
         var m = /^\\/(?:u|embed)\\/([a-z0-9-]{3,30})\\/?$/i.exec(location.pathname);
         if (!m || !window.fetch) return;
         var from = Date.now(), to = from + 8 * 864e5, handle = m[1].toLowerCase();
+        // Give up after 10 seconds, so the app can ask again. Once the whole answer is in, it stays usable.
+        var stop = window.AbortController ? new AbortController() : null;
+        var timer = setTimeout(function () { if (stop) stop.abort(); }, 10000);
         var reply = fetch(${JSON.stringify(`${url}/functions/v1/slots${region}`)}, { method: "POST", headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({ action: "page", handle: handle, from: new Date(from).toISOString(), to: new Date(to).toISOString() }) });
+          body: JSON.stringify({ action: "page", handle: handle, from: new Date(from).toISOString(), to: new Date(to).toISOString() }), signal: stop ? stop.signal : undefined })
+          .then(function (r) { return r.text().then(function (t) { clearTimeout(timer); return new Response(t, { status: r.status }); }); });
         reply.catch(function () {});
         window.__avasaraPage = { handle: handle, from: from, to: to, reply: reply };
         ahead(${JSON.stringify(withImports(booking.fileName))});
@@ -176,6 +180,7 @@ export default defineConfig({
   base: siteBase(),
   plugins: [react(), tailwindcss(), earlyPage(), csp(), staticText(alias)],
   resolve: { alias },
+  define: { __BUILD_YEAR__: new Date().getFullYear() },
   build: {
     rollupOptions: {
       output: {

@@ -6,7 +6,7 @@ const REPO = 'https://github.com/ShuckZ77/avasara'
 /** Plain-language privacy policy, written from what the app actually does. Review with a lawyer before launch. */
 export function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="30 December 2026">
+    <LegalLayout title="Privacy Policy" updated="2 January 2027">
       <p>
         Avasara is a booking link: hosts share it, and guests use it to book a time. This page explains what information we
         handle, why, and your choices. In short: <b>we collect only what a booking needs, we never sell it, and we don’t track
@@ -60,7 +60,7 @@ export function Privacy() {
       <ul>
         <li><b>The host you book</b> sees the details you enter for that booking. A host can also connect their own programs (for example a customer list) with a key they create; those programs then see that host’s bookings.</li>
         <li><b>Websites that show a booking page</b>: if you book on a host’s own website, our page runs inside it. We tell that website only which meeting and time were booked, never who booked.</li>
-        <li><b>Service providers</b> that run Avasara for us, only to provide the service: Supabase (database and server), Cloudflare (website hosting and bot protection) and Google (sign-in, and Calendar, Sheets and Gmail when you connect them). Booking emails go from the host’s own Gmail; we use no other email service.</li>
+        <li><b>Service providers</b> that run Avasara for us, only to provide the service: Supabase (database and server), Cloudflare (website hosting and bot protection) and Google (sign-in, and Calendar and Sheets when you connect them). Google Calendar sends the invites; we use no other email service.</li>
         <li>We don’t sell or rent personal data, and we don’t share it for advertising.</li>
       </ul>
 

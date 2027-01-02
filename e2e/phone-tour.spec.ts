@@ -1,5 +1,5 @@
 // Phone tour: walks every key screen on an iPhone (Safari's engine) and an Android phone (Chrome), fails on sideways
-// scrolling or page errors, and saves a picture of each screen to test-results/tour. Run after major changes:
+// scrolling or page errors and squashed circles, and saves a picture of each screen to test-results/tour. Run after major changes:
 //   pnpm tour        (first time: pnpm exec playwright install webkit)
 import { expect, test } from './fixtures'
 
@@ -11,6 +11,10 @@ test('phone tour', async ({ page }, info) => {
   const shot = async (name: string) => {
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect.soft(over, `${name} scrolls sideways`).toBeLessThanOrEqual(0)
+    // Circles stay round: a squeezed one turns into an oval (it needs shrink-0).
+    const ovals = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.rounded-full')]
+      .filter((e) => /(^|\s)size-[\d.]+(\s|$)/.test(e.className) && Math.abs(e.offsetWidth - e.offsetHeight) > 1).map((e) => e.className))
+    expect.soft(ovals, `${name} has squashed circles`).toEqual([])
     await page.waitForTimeout(350) // let the entrance animation finish
     await page.screenshot({ path: `test-results/tour/${info.project.name}-${name}.png`, fullPage: true })
   }
@@ -48,5 +52,11 @@ test('phone tour', async ({ page }, info) => {
   await page.goto('#/app/bookings?show=attending'); await expect(page.getByText(/Nothing to attend yet|with Tony/).first()).toBeVisible(); await shot('14-attending')
   await page.goto('#/developers'); await shot('19-developers')
   for (const g of ['calendly-alternative', 'whatsapp-booking-link', 'tutors-and-coaches', 'doctors-and-clinics']) { await page.goto(`#/guides/${g}`); await shot(`18-${g}`) }
+
+  // Tablet width, where the host pages once got too cramped.
+  await page.setViewportSize({ width: 768, height: 1024 })
+  for (const [name, path] of [['20-tablet-home', ''], ['20-tablet-bookings', '/bookings'], ['20-tablet-meetings', '/meetings']]) {
+    await page.goto(`#/app${path}`); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await shot(name)
+  }
   expect(errors).toEqual([])
 })

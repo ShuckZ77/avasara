@@ -67,7 +67,7 @@ export function Profile() {
 
       <div className="mt-6 grid gap-5 rounded-2xl border border-line bg-surface p-4 sm:p-5">
         <div className="flex items-center gap-3">
-          <span className="grid size-14 place-items-center rounded-full bg-action-tint text-lg font-semibold" aria-hidden="true">
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-action-tint text-lg font-semibold" aria-hidden="true">
             {name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')}
           </span>
           <p className="text-[13.5px] text-muted-foreground">Your initials are used as your picture for now.</p>

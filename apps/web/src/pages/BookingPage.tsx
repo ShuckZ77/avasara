@@ -10,6 +10,7 @@ import { AddToCalendar } from '@/components/booking/AddToCalendar'
 import { MeetingAbout } from '@/components/booking/MeetingAbout'
 import { DayStrip } from '@/components/booking/DayStrip'
 import { SlotPicker } from '@/components/booking/SlotPicker'
+import { StillLoading } from '@/components/booking/StillLoading'
 // The zone search dialog loads only when a guest clicks Change (keeps the booking page light).
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
 import { LogoMark } from '@/components/brand/Logo'
@@ -271,7 +272,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       // Taken right after a lost answer for this same time: most likely their own booking went through.
       const mine = code === 'AVA-3001' && lostTry.current === pick!.getTime()
       lostTry.current = null
-      setNotice(mine ? 'That time is now booked, most likely by you a moment ago. Check your email for the invite before booking again.' : (err as AvasaraError).message)
+      setNotice(mine ? `That time is now booked, most likely by you a moment ago. Check your email for the invite, or contact ${host.name.split(' ')[0]}, before booking again.` : (err as AvasaraError).message)
       setPick(null)
       setRefresh((n) => n + 1)
       setStep('time')
@@ -468,7 +469,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 <Field id="f-name" label="Name" error={errors.name}>
                   <Input id="f-name" maxLength={80} autoComplete="name" value={details.name} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'f-name-err' : undefined} onChange={(e) => setDetails({ ...details, name: e.target.value })} placeholder={PLACEHOLDER.guestName} />
                 </Field>
-                <Field id="f-email" label="Email" hint="Your calendar invite goes here." error={errors.email}>
+                <Field id="f-email" label="Email" hint="For details about this meeting." error={errors.email}>
                   <Input id="f-email" maxLength={254} type="email" inputMode="email" autoComplete="email" value={details.email} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'f-email-err' : 'f-email-hint'} onChange={(e) => setDetails({ ...details, email: e.target.value })} placeholder={PLACEHOLDER.guestEmail} />
                 </Field>
                 <Field id="f-phone" label={onWhatsApp ? 'WhatsApp number' : byPhone ? 'Phone' : 'Phone (optional)'} hint={byPhone ? `${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp at this number. Include the country code' : 'this number'}.` : `So ${host.name.split(' ')[0]} can reach you about this meeting.`} error={errors.phone}>
@@ -506,7 +507,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 {event.title} with {host.name}, {event.durationMin} min · {event.meeting}
                 {differentZone && <><br />That's {fmtHost.format(pick)} {zoneCity(host.timeZone)} time for {host.name.split(' ')[0]}.</>}
               </p>
-              <p className="mx-auto mt-4 max-w-sm text-[13.5px] text-muted-foreground">
+              <p className="mx-auto mt-4 max-w-sm text-[13.5px] wrap-anywhere text-muted-foreground">
                 {store.kind === 'local'
                   ? <>In the real app, a calendar invite{wantsMeet(event.meeting) ? ' with a Meet link' : ''} goes to {details.email.trim()}. This demo doesn't send emails.</>
                   : receipt?.joinUrl
@@ -515,7 +516,9 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                     ? <>A Google Calendar invite with the Meet link is on its way to {details.email.trim()}. <a href={receipt.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join with Google Meet</a></>
                     : receipt?.invited
                       ? <>A Google Calendar invite is on its way to {details.email.trim()}.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
-                      : <>Add it to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
+                    : receipt?.inviteLater
+                      ? <>Your calendar invite may take a minute. If it doesn't come, contact {host.name.split(' ')[0]}. Keep your private link below.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
+                      : <>{wantsMeet(event.meeting) && `${host.name.split(' ')[0]} will send you the meeting link. `}Add the meeting to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
               <AddToCalendar event={calEvent} className="mt-6 justify-center" />
               {receipt && (
@@ -591,17 +594,21 @@ function NoSuchPage({ handle }: { handle: string }) {
 /** Placeholder blocks with a soft pulse while times load (design.md: no spinners on guest pages). */
 function SlotsSkeleton() {
   return (
+    <>
     <div aria-busy="true" aria-label="Loading times" className="animate-pulse">
       <div className="h-8 w-40 rounded-lg bg-muted" />
-      <div className="mt-4 grid grid-cols-7 gap-1.5">{Array.from({ length: 7 }, (_, i) => <div key={i} className="h-[68px] rounded-[10px] bg-muted" />)}</div>
+      <div className="mt-4 grid grid-cols-7 gap-1.5">{Array.from({ length: 7 }, (_, i) => <div key={i} className="h-[58px] rounded-[10px] bg-muted sm:h-[78px]" />)}</div>
       <div className="mt-6 grid grid-cols-3 gap-1.5">{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-8 rounded-full bg-muted" />)}</div>
       <div className="mt-4 grid grid-cols-3 gap-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-11 rounded-[10px] bg-muted" />)}</div>
     </div>
+    <StillLoading className="mt-4" />
+    </>
   )
 }
 
 function PageSkeleton() {
   return (
+    <>
     <div aria-busy="true" aria-label="Loading booking page" className="mx-auto max-w-5xl animate-pulse px-[clamp(16px,4vw,32px)] py-10">
       <div className="flex items-center gap-3">
         <div className="size-12 rounded-full bg-muted" />
@@ -609,5 +616,7 @@ function PageSkeleton() {
       </div>
       <div className="mt-8 h-64 rounded-2xl bg-muted" />
     </div>
+    <StillLoading className="px-5" />
+    </>
   )
 }
