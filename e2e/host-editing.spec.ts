@@ -142,3 +142,29 @@ test('"Add the address" leads to the address field; a reload does not open the e
   await expect(page.getByRole('button', { name: 'Edit Intro call' })).toBeVisible()
   await expect(page.getByRole('form', { name: 'Edit meeting type' })).toHaveCount(0)
 })
+
+test('the meeting editor: closed rows open at a mistake, and changes are not lost by accident', async ({ page }) => {
+  await setUpHost(page, 'anita')
+  await page.getByRole('navigation', { name: 'Host menu' }).getByRole('link', { name: 'Meetings' }).click()
+  await page.getByRole('button', { name: 'Edit Intro call' }).click()
+  await expect(page.getByRole('heading', { name: 'Edit meeting type' })).toBeFocused()
+  const rules = page.getByRole('button', { name: /^Booking rules/ })
+  const most = page.getByLabel(/^Most per day/)
+  await expect(rules).toContainText('2 hours notice, 60 days ahead')
+  await rules.click()
+  await most.fill('500')
+  await rules.click()
+  await expect(most).toBeHidden()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(most).toBeFocused() // the browser says what is wrong, right there
+  await most.fill('3')
+
+  await page.getByRole('button', { name: 'Don’t save' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep editing' }).click()
+  await expect(most).toHaveValue('3')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('Saved')).toBeVisible()
+  await page.getByRole('button', { name: 'Edit Intro call' }).click()
+  await page.getByRole('button', { name: 'Don’t save' }).click() // nothing changed: nothing asked
+  await expect(page.getByRole('form')).toHaveCount(0)
+})
