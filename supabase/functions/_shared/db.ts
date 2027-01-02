@@ -12,7 +12,7 @@ import type { ConnectDeps } from './connect-api.ts'
 import type { HostDeps } from './host-api.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
-import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, GoogleNotFound, GoogleRevoked, moveEvent, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, type GoogleDeps } from './google.ts'
+import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, appSecretOk, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, GoogleError, GoogleNotFound, GoogleRevoked, GoogleSetup, moveEvent, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, withLimit, type GoogleDeps } from './google.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import { tokenCache } from './token-cache.ts'
 import type { HostData } from './core/scheduling.ts'
@@ -140,8 +140,15 @@ export const brokenCalendars = async () => {
 
 // ---------------- Google Calendar (only when the three secrets are set) ----------------
 const googleCfg: GoogleDeps | null = Deno.env.get('GOOGLE_CLIENT_ID') && Deno.env.get('GOOGLE_CLIENT_SECRET')
-  ? { clientId: Deno.env.get('GOOGLE_CLIENT_ID')!, clientSecret: Deno.env.get('GOOGLE_CLIENT_SECRET')!, fetch: (...a) => fetch(...a) }
+  ? { clientId: Deno.env.get('GOOGLE_CLIENT_ID')!, clientSecret: Deno.env.get('GOOGLE_CLIENT_SECRET')!, fetch: withLimit((...a) => fetch(...a)) }
   : null
+let setupCheck: { at: number; ok: Promise<boolean | undefined> } | null = null
+/** For the health check: does Google accept our app secret? Remembered for 5 minutes, so the public page can't flood Google. */
+export async function googleSetup(): Promise<boolean | undefined> {
+  if (!googleCfg) return undefined
+  if (!setupCheck || Date.now() - setupCheck.at > 5 * 60_000) setupCheck = { at: Date.now(), ok: appSecretOk(googleCfg) }
+  return setupCheck.ok
+}
 const keyP: Promise<CryptoKey> | null = Deno.env.get('TOKEN_ENCRYPTION_KEY') ? importKey(Deno.env.get('TOKEN_ENCRYPTION_KEY')!) : null
 
 /** The host's calendar for this request: decrypt the stored refresh token, get a short-lived access token.
@@ -153,7 +160,8 @@ export function calendars(): Calendars {
       // The host's mode decides where events go: their main calendar, or the Avasara calendar (owner's switch, 0013).
       // Reminder columns come with migration 0014; until it is run, read the profile without them (defaults apply).
       let { data: p, error: pe } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone,remind_email_min,remind_popup_min').eq('id', hostId).maybeSingle()
-      if (pe) ({ data: p } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone').eq('id', hostId).maybeSingle())
+      if (pe) ({ data: p, error: pe } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone').eq('id', hostId).maybeSingle())
+      if (pe) throw pe // not the same as "not connected": the caller tries again later
       // A host moved to the Avasara calendar (0014) who hasn't reconnected yet still holds only the old permission: keep
       // booking on their main calendar until they do, so guests never lose the busy-time check.
       let own = p?.calendar_mode === 'avasara'
@@ -186,8 +194,15 @@ export function calendars(): Calendars {
             return createOwn(e, true) // the Avasara calendar was deleted: make a new one and book there
           }
         },
-        move: (id, start, end, calendarId) => g.use(() => moveEvent(googleCfg, at, id, start, end, calendarId ?? 'primary')),
-        cancel: (id, calendarId) => g.use(() => cancelEvent(googleCfg, at, id, calendarId ?? 'primary')),
+        move: async (id, start, end, calendarId) => {
+          try { await g.use(() => moveEvent(googleCfg, at, id, start, end, calendarId ?? 'primary')) } catch (e) {
+            // An old event on the main calendar, and a permission that only covers the Avasara one: "not found" can mean
+            // "not allowed to see it", so it is not made again (the guest would have two). Left at the old time, and logged.
+            if (own && !calendarId && e instanceof GoogleNotFound) throw new GoogleError('main calendar out of reach', 404)
+            throw e
+          }
+        },
+        cancel: (id, calendarId = calId) => g.use(() => cancelEvent(googleCfg, at, id, calendarId ?? 'primary')),
       }
     },
     // updated_at is set when the connection is marked broken (googleFor below); a reconnect makes it 'ok' again.
@@ -196,6 +211,8 @@ export function calendars(): Calendars {
       if (error) throw error
       return data?.status === 'broken' ? new Date(data.updated_at) : null
     },
+    // Google asks for growing waits between tries: https://developers.google.com/workspace/calendar/api/guides/errors
+    later: (what, work) => later(`calendar-${what}`, work, [2_000, 10_000, 30_000]),
   }
 }
 
@@ -205,7 +222,8 @@ const tokens = tokenCache()
  *  A removed grant marks the connection 'broken' (Home asks to reconnect). */
 async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string; sheetId: string | null; email: string | null; use: <T>(call: () => Promise<T>) => Promise<T> } | null> {
   if (!googleCfg || !keyP) return null
-  const { data } = await sb.from('google_tokens').select('enc_refresh,status,scopes,sheet_id,google_email').eq('host_id', hostId).maybeSingle()
+  const { data, error } = await sb.from('google_tokens').select('enc_refresh,status,scopes,sheet_id,google_email').eq('host_id', hostId).maybeSingle()
+  if (error) throw error
   if (!data || data.status !== 'ok' || !scopes.every((s) => String(data.scopes).includes(s))) return null
   try {
     const grant = String(data.enc_refresh)
@@ -218,23 +236,27 @@ async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string
       use: async (call) => { try { return await call() } catch (e) { if (e instanceof GoogleRevoked) tokens.drop(grant); throw e } },
     }
   } catch (e) {
-    if (e instanceof GoogleRevoked) {
-      // My Home shows it, the health check alerts the owner, and booking pauses after 48 hours.
-      await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId).eq('status', 'ok')
-    }
+    if (e instanceof GoogleRevoked) await markBroken(hostId)
+    // Our own fault, so the host's connection is left alone: it works again as soon as the secret is right.
+    if (e instanceof GoogleSetup) console.error(JSON.stringify({ google: 'our-app-secret-refused', error: e.message }))
     throw e
   }
 }
+/** My Home shows it, the health check alerts the owner, and booking pauses after 48 hours (counted from updated_at). */
+async function markBroken(hostId: string) {
+  await sb.from('google_tokens').update({ status: 'broken', updated_at: new Date().toISOString() }).eq('host_id', hostId).eq('status', 'ok')
+}
 
-/** Work that must not keep anyone waiting (the sheet). Up to 3 tries; the last failure is only logged.
+/** Work that must not keep anyone waiting (the sheet, or a calendar change Google missed). One try after each wait; the last
+ *  failure is only logged. Supabase stops a function after 150 seconds on the free plan, background work included.
  *  https://supabase.com/docs/guides/functions/background-tasks */
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
-function later(what: string, work: (attempt: number) => Promise<void>): void {
+function later(what: string, work: (attempt: number) => Promise<void>, waits = [0, 1_000, 3_000]): void {
   const run = async () => {
-    for (let i = 0; ; i++) {
+    for (const [i, wait] of waits.entries()) {
+      await new Promise((r) => setTimeout(r, wait))
       try { return await work(i) } catch (e) {
-        if (i === 2 || e instanceof GoogleRevoked) return console.log(JSON.stringify({ background: what, failed: e instanceof Error ? e.name : 'error', tries: i + 1 }))
-        await new Promise((r) => setTimeout(r, 1000 * 3 ** i))
+        if (i === waits.length - 1) console.log(JSON.stringify({ background: what, failed: e instanceof Error ? e.name : 'error', tries: i + 1 }))
       }
     }
   }
@@ -303,6 +325,7 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
       const { error } = await sb.from('google_tokens').delete().eq('host_id', hostId)
       if (error) throw error
     },
+    markBroken,
     decrypt: (value) => decrypt(key, value),
     async calendarSetup(hostId) {
       const { data, error } = await sb.from('profiles').select('calendar_mode,avasara_calendar_id,time_zone').eq('id', hostId).maybeSingle()
@@ -318,7 +341,7 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
       return data?.sheet_id ?? null
     },
     async saveSheetId(hostId, sheetId) {
-      const { error } = await sb.from('google_tokens').update({ sheet_id: sheetId, updated_at: new Date().toISOString() }).eq('host_id', hostId)
+      const { error } = await sb.from('google_tokens').update({ sheet_id: sheetId }).eq('host_id', hostId) // not updated_at: that is when the connection broke (brokenSince)
       if (error) throw error
     },
     async bookingsForSheet(hostId) {

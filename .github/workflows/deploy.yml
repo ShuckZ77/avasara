@@ -12,9 +12,17 @@ on:
 permissions:
   contents: read
 
+# Pushes to main go live one at a time, oldest first, and a running one is never stopped. If several wait, GitHub keeps only
+# the newest, which contains the others. Pull requests each get their own group, so their checks never wait.
+# https://docs.github.com/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('check-{0}', github.run_id) || 'deploy' }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # a stuck run would hold up every later release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # https://github.com/pnpm/action-setup — version comes from "packageManager" in package.json
@@ -50,36 +58,8 @@ jobs:
         with:
           path: forwarder
 
-      # ---- Server functions (Supabase): deployed from CI after every test passed, so live = tested.
-      # Skipped until the SUPABASE_ACCESS_TOKEN secret exists. Guest functions are public (--no-verify-jwt) and validate input.
-      # https://supabase.com/docs/guides/functions/deploy#deploy-with-ci--cd
-      - id: sb
-        name: Supabase deploys configured?
-        run: echo "enabled=${{ secrets.SUPABASE_ACCESS_TOKEN != '' && github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
-      - name: Deploy server functions
-        if: steps.sb.outputs.enabled == 'true'
-        # The token is visible to this step only.
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        # One hiccup at Supabase must not stop a whole deploy: up to 3 tries.
-        run: |
-          for try in 1 2 3; do
-            npx --yes supabase@3.6.0 functions deploy slots book manage track api health google-calendar host-actions --remote=${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }} --no-verify-jwt --use-api --yes && exit 0
-            echo "try $try failed"; sleep 20
-          done
-          exit 1
-      - name: Health check after deploy
-        if: steps.sb.outputs.enabled == 'true'
-        run: curl -sS --max-time 30 --retry 3 --retry-delay 5 https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/health | grep -q '"ok":true'
-      # The first call after a deploy is slow (several seconds). Make it ourselves, so no guest has to wait.
-      - name: Warm up the booking page
-        if: steps.sb.outputs.enabled == 'true'
-        run: |
-          body="{\"action\":\"page\",\"handle\":\"rishish\",\"from\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"to\":\"$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)\"}"
-          curl -sS -o /dev/null --max-time 30 -w 'slots: %{http_code} in %{time_total}s\n' -X POST -d "$body" "https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/slots?forceFunctionRegion=${{ vars.VITE_SUPABASE_REGION || 'ap-northeast-1' }}" || true
-
-      # ---- Cloudflare copy with clean links (trial). Runs AFTER the GitHub Pages copy is packaged, so it can never
-      # change it. Deploys only once the CLOUDFLARE_API_TOKEN secret exists; until then these steps are skipped.
+      # ---- Cloudflare copy with clean links (trial): tested, built and size-checked BEFORE anything goes live. Runs after the
+      # GitHub Pages copy is packaged, so it can never change it. Built only once the CLOUDFLARE_API_TOKEN secret exists.
       - name: End-to-end, clean links
         run: pnpm e2e
         env:
@@ -104,6 +84,36 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           # Public Cloudflare Turnstile SITE key: turns on the booking form's bot check (repository variable).
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+      # ---- Server functions (Supabase): deployed from CI after every test, build and size check passed,
+      # and right before the site, so a failure never leaves new server code with the old page.
+      # Skipped until the SUPABASE_ACCESS_TOKEN secret exists. Guest functions are public (--no-verify-jwt) and validate input.
+      # https://supabase.com/docs/guides/functions/deploy#deploy-with-ci--cd
+      - id: sb
+        name: Supabase deploys configured?
+        run: echo "enabled=${{ secrets.SUPABASE_ACCESS_TOKEN != '' && github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
+      - name: Deploy server functions
+        if: steps.sb.outputs.enabled == 'true'
+        # The token is visible to this step only.
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        # One hiccup at Supabase must not stop a whole deploy: up to 3 tries.
+        run: |
+          for try in 1 2 3; do
+            npx --yes supabase@3.6.0 functions deploy slots book manage track api health google-calendar host-actions --remote=${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }} --no-verify-jwt --use-api --yes && exit 0
+            echo "try $try failed"; sleep 20
+          done
+          exit 1
+      - name: Health check after deploy
+        if: steps.sb.outputs.enabled == 'true'
+        run: curl -sS --max-time 30 --retry 3 --retry-delay 5 "https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/health?forceFunctionRegion=${{ vars.VITE_SUPABASE_REGION || 'ap-northeast-1' }}" | grep -q '"ok":true'
+      # The first call after a deploy is slow (several seconds). Make it ourselves, so no guest has to wait.
+      - name: Warm up the booking page
+        if: steps.sb.outputs.enabled == 'true'
+        run: |
+          body="{\"action\":\"page\",\"handle\":\"rishish\",\"from\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"to\":\"$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)\"}"
+          curl -sS -o /dev/null --max-time 30 -w 'slots: %{http_code} in %{time_total}s\n' -X POST -d "$body" "https://${{ vars.SUPABASE_PROJECT_REF || 'osltydpcgirnqtygvcxa' }}.supabase.co/functions/v1/slots?forceFunctionRegion=${{ vars.VITE_SUPABASE_REGION || 'ap-northeast-1' }}" || true
+
+      # ---- The site itself, built and checked above.
       - name: Deploy to Cloudflare Pages
         if: steps.cf.outputs.enabled == 'true'
         # The token is visible to this step only. https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/
@@ -140,6 +150,7 @@ jobs:
       group: pages
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

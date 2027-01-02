@@ -37,7 +37,7 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
 | Stale availability | Host adds a meeting in Google after the guest loaded the page |
 | Time zone and DST bugs | New York changes clocks; a 9:00 slot shows at 8:00 or vanishes |
 | Guest tampering | Guest edits the request to book 03:00, outside hours, or a 5-minute slot |
-| Half-done booking | Row saved, but Google event creation fails |
+| Half-done booking | Row saved, but Google event creation fails or times out |
 | Slot spam | A bot books every slot with fake emails |
 | Day boundaries | Host in Kolkata, guest in Los Angeles: "tomorrow" means different dates |
 
@@ -45,8 +45,10 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
 
 - **Postgres exclusion constraint** on `bookings`: `EXCLUDE USING gist (host_id WITH =, tstzrange(start_utc, end_utc) WITH &&) WHERE (status IN ('confirmed','pending'))` with `btree_gist`. The second insert fails with AVA-3001, and the guest sees "That time was just taken, pick another."
 - **Server-side re-check** in `book`: never trust the slot the browser sends; rebuild it from the rules and a fresh `freeBusy`.
+- **Moving a booking**: its own time is cut out of any Google busy block that contains it, because Google can join back-to-back meetings into one block.
+- **A meeting that has started**: the guest can't move or cancel it any more (AVA-3010), on the private link and in "I'm attending". The host and their API still can, to put a past booking right.
 - **Store UTC only** (`timestamptz`); convert at the edges. Time zone math only in `tz.ts`.
-- **Half-done booking**: insert as `pending`, create the Google event, then set `confirmed` with the event id. If Google fails, set `failed`, log AVA-3002, and tell the guest. A cleanup query lists `pending` rows older than 10 minutes.
+- **Half-done booking**: the booking is saved as `confirmed` first, then the Google event is made. If Google fails, the booking stands and the event is tried again in the background (docs/modules/google.md, "When Google fails").
 - **Spam** (`_shared/guard.ts`; numbers and the words people read in `core/limits.ts`; hosts see them in the "Room to grow" card on the My Home tab):
 
   | Counted per | Limit | Why this size |

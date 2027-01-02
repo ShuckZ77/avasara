@@ -4,14 +4,14 @@ import { NOTE_MAX } from './core/limits.ts'
 import { hostActions, type HostDeps } from './host-api.ts'
 
 const ID = '11111111-2222-4333-8444-555555555555'
-function setup(b: Partial<BookingRecord> | null, opts: { calendarDown?: boolean } = {}) {
+function setup(b: Partial<BookingRecord> | null, opts: { calendarDown?: boolean } = {}, background: (() => Promise<void>)[] = []) {
   const calls: string[] = []
   const row = b ? ({ id: ID, host_id: 'host-1', status: 'confirmed', google_event_id: 'evt1', ...b } as BookingRecord) : null
   const deps: HostDeps = {
     userFromJwt: async (jwt) => (jwt === 'good' ? 'host-1' : null),
     bookingById: async () => row,
     cancelBooking: async (id) => { calls.push(`db cancel ${id}`); if (row) row.status = 'cancelled' },
-    calendars: { forHost: async () => ({ busy: async () => [], create: async () => ({ id: '', meetUrl: null }), move: async () => {},
+    calendars: { later: (_what, work) => { background.push(work) }, forHost: async () => ({ busy: async () => [], create: async () => ({ id: '', meetUrl: null }), move: async () => {},
       cancel: async (id) => { if (opts.calendarDown) throw new Error('down'); calls.push(`google cancel ${id}`) } }) },
     saveNote: async (h, id, note) => { calls.push(`note ${h} ${id} ${note}`) },
     sheets: { forHost: async () => ({ upsert: async () => {}, setStatus: async () => {}, setNote: async (_id, n) => { calls.push(`sheet note ${n}`) } }) },
@@ -46,5 +46,13 @@ describe('host cancels a booking', () => {
     const { deps, calls } = setup({}, { calendarDown: true })
     await hostActions({ action: 'cancel', id: ID }, 'Bearer good', deps)
     expect(calls).toEqual([`db cancel ${ID}`, 'log cancel'])
+  })
+  it('Google down for a moment: the event is removed in the background', async () => {
+    const opts = { calendarDown: true }, background: (() => Promise<void>)[] = []
+    const { deps, calls } = setup({}, opts, background)
+    await hostActions({ action: 'cancel', id: ID }, 'Bearer good', deps)
+    opts.calendarDown = false
+    await background[0]()
+    expect(calls.at(-1)).toBe('google cancel evt1')
   })
 })

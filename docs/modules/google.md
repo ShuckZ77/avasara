@@ -2,7 +2,7 @@
 
 > Status (30 Dec 2026, Phase 0.3): only non-sensitive permissions. Calendar = `calendar.freebusy` + `calendar.app.created` (a calendar of Avasara's own); sheet = `drive.file`; plus `openid email`. No Gmail, no `calendar.events.owned`. If a scope or what we store changes, update the privacy policy ("Google user data") in the same change: Google checks that they match.
 
-All Google calls live in `supabase/functions/_shared/google.ts`. Tests pass in a fake `fetch` or a fake calendar; they never reach Google.
+All Google calls live in `supabase/functions/_shared/google.ts`; what to tell Google about a booking, and when to try again, in `calendar-sync.ts`. Tests pass in a fake `fetch` or a fake calendar; they never reach Google.
 
 ## How it works
 
@@ -11,10 +11,22 @@ All Google calls live in `supabase/functions/_shared/google.ts`. Tests pass in a
 | Free/busy | `POST https://www.googleapis.com/calendar/v3/freeBusy` | Busy blocks on the main calendar and the Avasara calendar, for slot math |
 | Make the calendar | `POST .../calendar/v3/calendars` | The "Avasara" calendar, once per host (again if they delete it) |
 | Create event | `POST .../calendars/{avasara}/events?conferenceDataVersion=1&sendUpdates=all` | Booking with a Meet link; Google emails the guest the invite |
+| Read event | `GET .../events/{id}` | Only after a 409: is the event from an earlier try, or one the host deleted? |
 | Update / delete event | `PATCH` / `DELETE .../events/{id}?sendUpdates=all` | Reschedule and cancel; Google emails the guest |
 | Sheet + Drive file | Sheets API + Drive `files.create` (`drive.file`) | Bookings sheet in the host's Drive |
 
-Meet links: set `conferenceData.createRequest.requestId` to the booking id and `conferenceSolutionKey.type = 'hangoutsMeet'`.
+Meet links: a fresh `conferenceData.createRequest.requestId` for every try (Google ignores a repeated one, and the event would get no link) and `conferenceSolutionKey.type = 'hangoutsMeet'`.
+
+## When Google fails (2 Jan 2027)
+- **One rule** (`tellGoogle` in `calendar-sync.ts`) for booking, moving and cancelling: the booking is saved first, then Google is made to match it. If that fails, it is tried again after the answer has gone out: 2, 10 and 30 seconds after the previous try (`later()` in `db.ts`). The last failure is logged as `background: calendar-create|move|cancel`. Nothing repairs it after that until the booking is moved or cancelled.
+- **Two changes at the same moment** (a cancel during a move, say) can reach Google in the wrong order. So after every success the booking is read again, and Google is matched once more if it changed meanwhile (`settle`). An event that is gone is only made again if the booking still stands. Tested in `calendar-sync.test.ts`.
+- **Removing** also tries the following event ids when the saved event is already gone: a try that timed out may have made one we never heard about.
+- **Never an old event:** the booking is read again before each try and once after, so one that was moved or cancelled meanwhile ends up right.
+- **Never two events:** the event id is the booking id without hyphens (`eventIdFor`; Google allows a-v and 0-9). 409 "already exists" means an earlier try worked: the event is read back and used.
+- **The host deleted the event or the Avasara calendar:** a move gets 404, 410 or an event with status `cancelled`, and makes a new event (same id + `r1`, `r2`..., since a deleted event keeps its id). After a signed-in move (the host's, or "I'm attending") the new invite has no "Reschedule or cancel" line: the guest's private token isn't stored.
+- **`invited`** in the answer means Google accepted this very change. After a failed try it is false even if the background try works a few seconds later. `inviteLater` then tells the confirmation page to say the invite may take a minute.
+- **Time limits** (`withLimit`): 5 seconds for tokens, busy times and events; 20 for making a calendar (repeating that could make a second one), sheets and Drive.
+- **Our own secret wrong** (`invalid_client`, `GoogleSetup`) is not "access removed" (`invalid_grant`, `GoogleRevoked`): hosts stay connected (only `unauthorized_client`, after the client ID itself was changed, asks them to reconnect), the log says `our-app-secret-refused`, `/health` shows `googleSetup: wrong` and the health check emails the owner.
 
 ## The Avasara calendar (owner's decision, 30 Dec 2026; for everyone since 0014)
 - **Why:** Google won't verify an app whose home page is on pages.dev (it needs an owned domain), so sensitive permissions (events.owned, gmail.send) brought a warning screen and a 100-user cap. `calendar.app.created` ("Make secondary Google calendars, and see, create, change, and delete events on them") is non-sensitive (checked on the Data Access page), and so are `calendar.freebusy` and `drive.file`. Non-sensitive only: no review, no warning, no cap.
@@ -35,23 +47,25 @@ Meet links: set `conferenceData.createRequest.requestId` to the booking id and `
 | Rate limits | Calendar API free tier: 10,000 requests/min per project, 600/min per user. A busy page polling freeBusy hits the per-user limit |
 | Quota errors | 403 `rateLimitExceeded` or 429 |
 | Wrong calendar | Host has several calendars; busy time on a second one is ignored |
-| Duplicate events | Retry after a timeout creates two events |
+| Duplicate events | A try that timed out may have worked at Google. Guard: the event id comes from the booking (see above) |
 | Invite spam reputation | `sendUpdates=all` to fake guest emails |
 | Sheets limits | 300 write requests/min per project, no locking (this is why the database is the source of truth) |
-| Access removed or expired | The connection is marked `broken`; booking carries on without the calendar, so guests may book over real meetings. Home asks the host to reconnect, the 6-hourly health check fails when it first breaks and again when booking pauses (`calendarsAlert`, 7-hour windows; in between only a warning, so one email per event, not every 6 hours), and 48 hours after it broke booking pauses (`isPaused` in booking-api.ts, `PAUSE_AFTER_BROKEN_MS`): no free times, book and move refused with AVA-3009, cancel still works |
+| Access removed or expired | The connection is marked `broken`; booking carries on without the calendar, so guests may book over real meetings. Home asks the host to reconnect, the health check fails when it first breaks and again when booking pauses (`calendarsAlert`, 20-hour windows, because GitHub runs the check up to 18.6 hours apart; in between only a warning, so an email or two per event), and 48 hours after it broke booking pauses (`isPaused` in booking-api.ts, `PAUSE_AFTER_BROKEN_MS`): no free times, book and move refused with AVA-3009, cancel still works |
 | Policy change | From Feb 2027 Google requires outside AI agents to reach Workspace data through its own MCP servers or CLI; affects P6 only if agents touch Google directly (ours go through the Avasara API) |
 
 ## Guard
 
 - Busy times are asked for on every page view and again when booking (not cached, so a time the host just filled disappears at once).
-- Google trouble never blocks a booking: it is logged and the booking goes on without the calendar. (No automatic retry yet.)
+- Google trouble never blocks a booking: it is logged, the booking goes on, and the calendar follows in the background.
 - Host picks which calendars count as busy (P1); MVP uses `primary`.
-- Use the booking id as the event's idempotency key (`requestId`) and save `google_event_id` before retrying.
 - Spam guard from the booking engine doc applies before any invite is sent.
 - The sheet is written in the background after the answer is sent (`later()` in `db.ts`), with up to 3 tries. Columns A-O are rewritten on every change; P (`host_notes`) only when the note changes, and never if the host already uses P. "Update now" on Home does a full sync (`sheet-sync`).
+- "Update now" when access was removed: the connection is marked `broken` and the host is told to reconnect (AVA-1002).
+- `google_tokens.updated_at` is when the connection broke (it starts the 48 hours), so changing the sheet never touches it.
+- A Meet link that arrives in the background is not in the sheet until the booking's next change or "Update now".
 - A failed sheet write is logged and doesn't affect the booking; the row is written again on the next change.
 
 ## How to test
 
-- Unit: `google.test.ts`, `booking-api.test.ts`, `connect-api.test.ts`. End-to-end tests use local mode (no Google).
+- Unit: `google.test.ts` (a small Google calendar with 409 and deleted events), `booking-api.test.ts`, `connect-api.test.ts`. End-to-end tests use local mode (no Google).
 - Manual: book on a real test account; check the event, Meet link, and invite email arrive; cancel and check the event is removed.

@@ -110,6 +110,37 @@ describe.each([
     expect(Number(r.rows[0].new_hosts)).toBe(2)
   })
 
+  it('the owner\'s numbers: activation, first booking, week 4 and the guest steps, without the owner\'s own account', async () => {
+    const text = readFileSync(join(__dirname, '../../docs/owner-numbers.sql'), 'utf8')
+    expect(text).toContain("('put-your-link-name-here')") // no real name in a public file
+    const C = '00000000-0000-0000-0000-00000000000c', D = '00000000-0000-0000-0000-00000000000d', ME = '00000000-0000-0000-0000-00000000000e'
+    await db.exec('begin')
+    try {
+      // C and D joined 8 weeks ago: C was booked on day 3 and on day 24, D only on day 10. ME is the owner, same as C.
+      await db.exec(`
+        insert into auth.users values ('${C}'), ('${D}'), ('${ME}');
+        insert into public.profiles (id, handle, name, created_at) select v.id::uuid, v.handle, 'X', date_trunc('week', now()) - interval '8 weeks' + interval '1 hour'
+          from (values ('${C}', 'cara'), ('${D}', null), ('${ME}', 'owner-link')) v(id, handle);
+        insert into public.event_types (id, host_id, slug, title, duration_min) select gen_random_uuid(), id, 'intro', 'Intro', 30 from public.profiles where id in ('${C}', '${D}', '${ME}');
+        insert into public.google_tokens (host_id, enc_refresh, scopes) values ('${C}', 'x', 'x'), ('${ME}', 'x', 'x');
+        insert into public.bookings (host_id, event_type_id, guest_name, guest_email, start_utc, end_utc, status, manage_token_hash, created_at)
+          select e.host_id, e.id, 'Guest', 'g@x.io', p.created_at + make_interval(days => v.d + 1), p.created_at + make_interval(days => v.d + 1, mins => 30), 'confirmed', 'h', p.created_at + make_interval(days => v.d)
+          from (values ('${C}', 3), ('${C}', 24), ('${D}', 10), ('${ME}', 3), ('${ME}', 24)) v(h, d) join public.event_types e on e.host_id = v.h::uuid join public.profiles p on p.id = e.host_id;
+        insert into public.events (name, session, host_id)
+          select unnest(v.names), v.s, v.h::uuid from (values
+            ('aaaa', '${C}', array['booking_page_opened', 'booking_page_opened', 'time_picked', 'details_started', 'booking_completed']),
+            ('bbbb', '${C}', array['booking_page_opened', 'time_picked']), ('cccc', '${D}', array['booking_page_opened']), ('dddd', '${D}', array['booking_page_opened']),
+            ('eeee', '${ME}', array['booking_page_opened', 'booking_completed'])) v(s, h, names);
+      `)
+      const numbers = async (sql: string) => (await db.query<Record<string, unknown>>(sql)).rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === null || k === 'week_starting' ? v : Number(v)])))
+      const rows = await numbers(text.replace('put-your-link-name-here', 'owner-link'))
+      expect(rows).toHaveLength(12)
+      expect(rows[8]).toMatchObject({ new_hosts: 2, of_those_finished_setup: 1, google_connected_now: 1, first_booking_within_7_days: 1, active_in_week_4: 1 })
+      expect(rows[0]).toMatchObject({ booking_page_visits: 4, visits_picked_a_time: 2, visits_started_details: 1, visits_booked: 1, opened_to_booked_percent: 25, first_booking_within_7_days: null, active_in_week_4: null })
+      expect((await numbers(text))[8]).toMatchObject({ new_hosts: 3, active_in_week_4: 2 }) // with the line left as it is, everyone is counted
+    } finally { await db.exec('rollback') }
+  })
+
   it('private notes: only their host reads them, only the server writes them, gone with the booking', async () => {
     const id = (await book(A, '10000000-0000-0000-0000-000000000001', '2028-01-04T04:30:00Z', '2028-01-04T05:00:00Z'), (await db.query<{ id: string }>(`select id from public.bookings where start_utc = '2028-01-04T04:30:00Z'`)).rows[0].id)
     await as('service_role', null, 'insert into public.booking_notes (booking_id, host_id, body) values ($1, $2, $3)', [id, A, 'Bring the report'])

@@ -57,6 +57,12 @@ describe("I'm attending", () => {
     expect(await code(attending({ action: 'attending' }, null, d))).toBe('AVA-1001')
     expect(rows.map((r) => r.status)).toEqual(['confirmed', 'confirmed'])
   })
+  it('once it has started, my meeting can be seen but not moved or cancelled', async () => {
+    d.clock = { now: () => new Date('2027-01-04T04:30:00Z') }
+    for (const action of ['attending-cancel', 'attending-move']) expect(await code(attending({ action, id: MINE, start: '2027-01-11T05:00:00.000Z' }, 'Bearer ravi', d)), action).toBe('AVA-3010')
+    expect(await attending({ action: 'attending-get', id: MINE }, 'Bearer ravi', d)).toMatchObject({ status: 'confirmed' })
+    expect(calls).toEqual([])
+  })
   it('a bad time or id is refused', async () => {
     expect(await code(attending({ action: 'attending-move', id: MINE, start: 'tomorrow' }, 'Bearer ravi', d))).toBe('AVA-2005')
     expect(await code(attending({ action: 'attending-get', id: 'x' }, 'Bearer ravi', d))).toBe('AVA-2007')

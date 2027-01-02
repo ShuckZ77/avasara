@@ -54,5 +54,5 @@ export async function attending(input: Record<string, unknown>, authHeader: stri
   return changeBooking(action, b, () => {
     const start = typeof input.start === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(input.start) ? new Date(input.start) : null
     return start && !Number.isNaN(start.getTime()) ? start : fail('AVA-2005', 'Check the details and try again.')
-  }, d.db, d.clock, d.calendars, d.log, d.sheets, d.guard)
+  }, d.db, d.clock, d.calendars, d.log, d.sheets, d.guard, {})
 }

@@ -1,5 +1,5 @@
 // Public health check (no data, no auth; deployed with --no-verify-jwt). Logic: _shared/health.ts
-import { brokenCalendars, protection, sb } from '../_shared/db.ts'
+import { brokenCalendars, googleSetup, protection, sb } from '../_shared/db.ts'
 import { health } from '../_shared/health.ts'
 
 Deno.serve(async () => {
@@ -8,6 +8,7 @@ Deno.serve(async () => {
     pingDb: async () => { const { error } = await sb.from('profiles').select('id').limit(1); if (error) throw error },
     protection,
     brokenCalendars,
+    googleSetup,
     now: () => Date.now(),
   })
   console.log(JSON.stringify({ fn: 'health', status: r.status, ms: r.body.ms }))

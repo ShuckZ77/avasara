@@ -1,4 +1,5 @@
-# Every 6 hours: is the live site up, and can the server reach the database?
+# Is the live site up, and can the server reach the database? Asks for every 6 hours; GitHub delays and skips scheduled runs,
+# so in practice about twice a day (longest gap seen: 18.6 hours, Dec 2026).
 # - A failure fails this workflow, and GitHub emails the repo owner (no extra service, no cost).
 # - The database read also keeps the free Supabase project from pausing after a quiet week.
 # Uses no third-party actions and no secrets: only public URLs.
@@ -17,18 +18,28 @@ jobs:
   health:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      # Runs next to the database (Tokyo), so "ms" is our server and database, not the trip between regions.
+      # https://supabase.com/docs/guides/functions/regional-invocation
+      HEALTH: https://osltydpcgirnqtygvcxa.supabase.co/functions/v1/health?forceFunctionRegion=ap-northeast-1
     steps:
       - name: Server and database
         run: |
-          body=$(curl -sS --max-time 20 --retry 2 --retry-delay 10 -w '\n%{http_code}' https://osltydpcgirnqtygvcxa.supabase.co/functions/v1/health)
+          body=$(curl -sS --max-time 20 --retry 2 --retry-delay 10 -w '\n%{http_code}' "$HEALTH")
           echo "$body"
           test "$(echo "$body" | tail -1)" = "200"
           echo "$body" | head -1 | grep -q '"ok":true'
+      - name: Google accepts our app secret
+        run: |
+          # "wrong" = GOOGLE_CLIENT_SECRET (or the client ID) in Supabase no longer matches Google: bookings miss every calendar.
+          # Hosts stay connected; it works again as soon as the secret is right.
+          if curl -sS --max-time 20 --retry 2 "$HEALTH" | grep -q '"googleSetup":"wrong"'; then echo "::error::Google refuses Avasara's own client ID or secret. Fix GOOGLE_CLIENT_SECRET in Supabase (Edge Functions, Secrets). Hosts don't need to reconnect."; exit 1; fi
+          echo "google setup: ok"
       - name: Google Calendar connections
         run: |
           # "broken" = a host's Google access was removed or expired. Booking pauses 48 hours later, so reconnect: Home -> Reconnect.
           # Fails (so GitHub emails the owner) only when it first breaks and when booking pauses; otherwise a warning, no email.
-          body=$(curl -sS --max-time 20 --retry 2 https://osltydpcgirnqtygvcxa.supabase.co/functions/v1/health)
+          body=$(curl -sS --max-time 20 --retry 2 "$HEALTH")
           if echo "$body" | grep -q '"calendarsAlert":true'; then echo "::error::A Google Calendar connection is broken (booking pauses 48 hours after it broke). Open Avasara, Home, and press Reconnect."; exit 1; fi
           if echo "$body" | grep -q '"calendars":"broken"'; then echo "::warning::A Google Calendar connection is still broken. Open Avasara, Home, and press Reconnect."; exit 0; fi
           echo "calendars: ok"

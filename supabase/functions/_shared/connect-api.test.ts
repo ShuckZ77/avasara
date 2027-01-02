@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { googleCalendar, type ConnectDeps } from './connect-api.ts'
-import { decrypt, importKey } from './crypto.ts'
+import { decrypt, encrypt, importKey } from './crypto.ts'
 import { APP_CALENDAR_SCOPES, CALENDAR_SCOPES } from './google.ts'
 
 const idToken = (o: object) => `x.${btoa(JSON.stringify(o)).replace(/=+$/, '')}.y`
-async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boolean; tagged?: string | null } = {}) {
+async function setup(tokenReply: Record<string, unknown> & { status?: number }, drive: { trashed?: boolean; tagged?: string | null } = {}) {
   const key = await importKey(btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))))
   const store = new Map<string, string>()
   const saved: Record<string, unknown>[] = []
   const googleCalls: string[] = []
+  const broken: string[] = []
   const sheet: { id: string | null } = { id: null }
   const sheetBodies: string[] = []
   const setupMode: { mode: 'primary' | 'avasara'; calendarId: string | null } = { mode: 'primary', calendarId: null }
@@ -24,11 +25,12 @@ async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boo
       if (path.endsWith('/values:batchGet')) return ok({ valueRanges: [{ values: [['booking_id'], ['b1']] }, { values: [['host_notes']] }] })
       if (path.includes('/values')) { sheetBodies.push(String(init?.body ?? '')); return ok({}) }
       if (path.endsWith(':batchUpdate')) return ok({})
-      return new Response(JSON.stringify(tokenReply), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response(JSON.stringify(tokenReply), { status: tokenReply.status ?? 200, headers: { 'Content-Type': 'application/json' } })
     }) as typeof fetch },
     userFromJwt: async (jwt) => (jwt === 'good-session' ? 'host-1' : null),
     saveToken: async (row) => { saved.push(row); store.set(row.host_id, row.enc_refresh) },
     loadToken: async (h) => store.get(h) ?? null,
+    markBroken: async (h) => { broken.push(h) },
     deleteToken: async (h) => void store.delete(h),
     decrypt: (v) => decrypt(key, v),
     getSheetId: async () => sheet.id,
@@ -39,7 +41,7 @@ async function setup(tokenReply: Record<string, unknown>, drive: { trashed?: boo
     calendarSetup: async () => ({ mode: setupMode.mode, calendarId: setupMode.calendarId, timeZone: 'Asia/Kolkata' }),
     saveAvasaraCalendarId: async (_h, id) => { setupMode.calendarId = id },
   }
-  return { deps, store, saved, googleCalls, key, sheet, sheetBodies, setupMode }
+  return { deps, store, saved, googleCalls, key, sheet, sheetBodies, setupMode, broken }
 }
 const code = async (p: Promise<unknown>) => { try { await p } catch (e) { return (e as { code?: string }).code } return 'ok' }
 
@@ -106,6 +108,21 @@ describe('connect Google Calendar (server)', () => {
     // A found sheet that already has the booking: rewritten in place, not appended again.
     expect(kept.sheetBodies.some((b) => b.includes('"data"'))).toBe(true)
     expect(kept.googleCalls.some((c) => c.endsWith(':append'))).toBe(false)
+  })
+})
+
+describe('"Update now" on the sheet when Google says no', () => {
+  const run = async (status: number, error: string) => {
+    const env = await setup({ status, error })
+    env.sheet.id = 'Remembered_0123456789abcdef'
+    env.store.set('host-1', await encrypt(env.key, '1//rt'))
+    return { code: await code(googleCalendar({ action: 'sheet-sync' }, 'Bearer good-session', env.deps)), broken: env.broken }
+  }
+  it('access removed: the host is told to reconnect, and the connection is marked broken', async () => {
+    expect(await run(400, 'invalid_grant')).toEqual({ code: 'AVA-1002', broken: ['host-1'] })
+  })
+  it('our own secret is wrong: not the host\'s problem, so nobody is told to reconnect', async () => {
+    expect(await run(401, 'invalid_client')).toEqual({ code: undefined, broken: [] })
   })
 })
 

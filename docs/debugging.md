@@ -15,10 +15,23 @@
 | A slot is missing | Google busy, buffer, notice, cap | Debug panel → Slots → reason |
 | Times are off by hours | Time zone conversion | Compare browser tz vs host tz in Env; core tests for that zone |
 | "Reconnect Google" after a week | Google testing-mode refresh tokens can expire; or host revoked | `google_tokens.status`; OAuth consent screen publishing status |
+| A booking is missing in Google Calendar | Google failed and the background tries did too | Function log `calendar: create`, then `background: calendar-create`; `bookings.google_event_id` is empty. Moving the booking makes the event |
+| Every host loses the calendar at once | Our Google client secret is wrong or expired | `/health` shows `googleSetup: wrong`; log `our-app-secret-refused`. Fix `GOOGLE_CLIENT_SECRET` in Supabase; nobody reconnects |
+| Every host is asked to reconnect after we changed `GOOGLE_CLIENT_ID` | Google's answer is `unauthorized_client`: saved access belongs to the old client ID | Put the old ID back, or hosts reconnect once |
 | Guest got no invite | `sendUpdates` not `all`, or guest email typo | Function log step `calendar.insert` |
 | Works locally, blank page on GitHub Pages | Vite `base` not `/avasara/`, or BrowserRouter used | `vite.config.ts`, use HashRouter |
 | Sign-in loops back | Redirect URL not allowed | Supabase Auth → URL configuration; Google OAuth redirect URI = Supabase callback |
 | Functions 401 | Missing `Authorization` header or wrong anon key | Network tab |
+
+## Undo a bad release
+The site (Cloudflare) and the server functions (Supabase) go live together, minutes after a push to main. Undo both, unless you are sure only one is wrong.
+
+1. **Normal way, about 5 minutes: take the commit back.** `git revert <commit>` (several: `git revert <oldest>^..<newest>`), then push. Every test runs, then the old code goes live again, site and functions. If a deploy is already running, yours waits for it; don't stop it halfway.
+2. **Guests are stuck right now: put the old site back first.** Cloudflare dashboard, Workers & Pages, `bookavasara`, Deployments, the three dots next to a good earlier one, "Rollback to this deployment" ([docs](https://developers.cloudflare.com/pages/configuration/rollbacks/)). Takes seconds, but changes ONLY the site. Then do step 1, or the next push brings the fault back.
+3. **Only the functions are wrong and the tests can't run:** check out the last good commit and deploy them by hand with the command in AGENTS.md ("Functions"). Then do step 1.
+4. **Check:** `/functions/v1/health` says `"ok":true`, open your booking page, and run "Health check" under GitHub Actions.
+
+**Database steps are not undone by any of this.** Migrations are pasted by hand and stay. Ours mostly add things, and old code ignores what it doesn't know, so usually leave them. Never delete a column or table in a hurry: write a new migration that puts it right, and take a backup first (`backup.md`). If a migration REMOVED something (0014 did), code from before it may fail: fix forward instead of going back past it.
 
 ## Asking an agent to debug (token-light)
 Paste: the AVA code, requestId, the 5–10 log lines for that requestId, the expected vs actual result, and the file you suspect. Ask for a hypothesis list first, then the fix.

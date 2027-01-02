@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { book, manage, page, slots, slotsOrPage, type BookingRecord, type Calendars, type Db, type HostCalendar } from './booking-api.ts'
 import type { EventTypeRow } from './core/rows.ts'
 import type { HostData } from './core/scheduling.ts'
+import { GoogleNotFound } from './google.ts'
 import { noGuard } from './guard.ts'
 import { jsonEndpoint } from './http.ts'
 
@@ -29,7 +30,7 @@ function memoryDb(intro: Partial<EventTypeRow> = {}) {
   const db: Db = {
     async hostByHandle(handle, since) { return handle === 'anita' ? data(since) : null },
     async hostById(id, since) { return id === H ? data(since) : null },
-    async bookingById(id) { return rows.find((b) => b.id === id) ?? null },
+    async bookingById(id) { const b = rows.find((x) => x.id === id); return b ? { ...b } : null },
     async insertBooking(row) {
       if (rows.some((b) => active(b) && overlaps(b, row))) throw { code: '23P01' } // bookings_no_overlap
       rows.push({ ...row, created_at: NOW.toISOString() })
@@ -206,7 +207,7 @@ describe('with the host\'s Google Calendar', () => {
     const calls: string[] = []
     const cal: HostCalendar = {
       busy: async () => { calls.push('busy'); if (opts.down) throw new Error('google down'); return (opts.busy ?? []).map((b) => ({ start: new Date(b.start), end: new Date(b.end) })) },
-      create: async (e) => { calls.push(`create ${e.requestId} ${e.guestEmail}`); if (opts.down) throw new Error('google down'); return { id: 'evt1', meetUrl: 'https://meet.google.com/abc-defg-hij' } },
+      create: async (e) => { calls.push(`create ${e.bookingId} ${e.guestEmail}`); if (opts.down) throw new Error('google down'); return { id: 'evt1', meetUrl: 'https://meet.google.com/abc-defg-hij' } },
       move: async (id) => { calls.push(`move ${id}`) },
       cancel: async (id) => { calls.push(`cancel ${id}`) },
     }
@@ -321,6 +322,141 @@ describe('with the host\'s Google Calendar', () => {
     await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock, calendars)
     expect(calls.filter((c) => !c.startsWith('busy'))).toEqual(['move evt1', 'move evt1', 'cancel evt1'])
     expect((await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).meetUrl).toBe('https://meet.google.com/abc-defg-hij')
+  })
+})
+
+describe('when Google fails for a moment', () => {
+  const at = { handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }
+  const MEET = 'https://meet.google.com/abc-defg-hij'
+  /** A Google that can be switched off, remembers its events, and a background queue the test runs by hand. */
+  function google() {
+    const g = { down: true, connectDown: false, gone: false, events: new Map<string, string>(), sent: [] as Parameters<HostCalendar['create']>[0][], background: [] as (() => Promise<void>)[] }
+    const up = () => { if (g.down) throw new Error('google down') }
+    const cal: HostCalendar = {
+      busy: async () => [],
+      create: async (e) => { up(); g.sent.push(e); const id = g.gone ? 'evt2' : 'evt1'; g.events.set(id, e.start.toISOString()); return { id, meetUrl: MEET, calendarId: 'cal' } },
+      move: async (id, start) => { up(); if (g.gone) throw new GoogleNotFound('event'); g.events.set(id, start.toISOString()) },
+      cancel: async (id) => { up(); g.events.delete(id) },
+    }
+    const calendars: Calendars = { forHost: async () => { if (g.connectDown) throw new Error('timeout'); return cal }, later: (_what, work) => { g.background.push(work) } }
+    return Object.assign(g, { calendars, cal })
+  }
+  const site = { ...clock, site: 'https://example.org' }
+
+  it('a booking reaches the calendar in the background, with the guest\'s private link', async () => {
+    const { db, rows } = memoryDb(), g = google()
+    const r = await book(at, db, site, g.calendars)
+    expect(r).toMatchObject({ invited: false, inviteLater: true, meetUrl: null })
+    await expect(g.background[0]()).rejects.toThrow('google down') // the runner tries again
+    g.down = false
+    await g.background[0]()
+    expect(rows[0]).toMatchObject({ google_event_id: 'evt1', meet_url: MEET, google_calendar_id: 'cal' })
+    expect(g.sent[0]).toMatchObject({ bookingId: r.id })
+    expect(g.sent[0].description).toContain(`https://example.org/b/${r.id}#${r.token}`)
+  })
+  it('also when the connection itself timed out; but never for a host without Google', async () => {
+    const { db, rows } = memoryDb(), g = google()
+    g.down = false; g.connectDown = true
+    await book(at, db, site, g.calendars)
+    g.connectDown = false
+    await g.background[0]()
+    expect(rows[0].google_event_id).toBe('evt1')
+    const later: unknown[] = []
+    expect(await book(at, memoryDb().db, site, { forHost: async () => null, later: (w) => { later.push(w) } })).not.toHaveProperty('inviteLater')
+    expect(later).toEqual([])
+  })
+  it('moved before the retry: one event, at the new time; cancelled before the retry: no event', async () => {
+    const { db } = memoryDb(), g = google()
+    const r = await book(at, db, site, g.calendars)
+    await manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-04T05:30:00Z' }, db, site, g.calendars)
+    g.down = false
+    await g.background[0]()
+    expect([...g.events.values()]).toEqual(['2027-01-04T05:30:00.000Z'])
+
+    const m = memoryDb(), h = google()
+    const s = await book(at, m.db, site, h.calendars)
+    await manage({ action: 'cancel', id: s.id, token: s.token }, m.db, site, h.calendars)
+    h.down = false
+    for (const work of h.background) await work()
+    expect(h.sent).toEqual([])
+  })
+  it('cancelled while the retry is talking to Google: the new event is removed again', async () => {
+    const { db, rows } = memoryDb(), g = google()
+    await book(at, db, site, g.calendars)
+    g.down = false
+    const create = g.cal.create
+    g.cal.create = async (e) => { const made = await create(e); rows[0].status = 'cancelled'; return made }
+    await g.background[0]()
+    expect(g.events.size).toBe(0)
+  })
+  it('a cancel that failed is tried again', async () => {
+    const { db } = memoryDb(), g = google()
+    g.down = false
+    const r = await book(at, db, site, g.calendars)
+    g.down = true
+    await manage({ action: 'cancel', id: r.id, token: r.token }, db, site, g.calendars)
+    expect(g.events.size).toBe(1)
+    g.down = false
+    await g.background[0]()
+    expect(g.events.size).toBe(0)
+  })
+  it('a move says whether Google took THIS change, not that an event once existed', async () => {
+    const { db } = memoryDb(), g = google()
+    g.down = false
+    const r = await book(at, db, site, g.calendars)
+    const move = (start: string, c: Calendars | undefined = g.calendars) => manage({ action: 'reschedule', id: r.id, token: r.token, start }, db, site, c)
+    expect((await move('2027-01-04T05:00:00Z')).invited).toBe(true)
+    g.down = true
+    expect((await move('2027-01-04T05:30:00Z')).invited).toBe(false)
+    expect((await move('2027-01-04T06:00:00Z', { forHost: async () => null })).invited).toBe(false) // disconnected since
+    g.down = false
+    await g.background[0]()
+    expect(g.events.get('evt1')).toBe('2027-01-04T06:00:00.000Z') // the newest time, not the one that failed
+  })
+  it('the host deleted the event in Google: a move makes a new one and saves it', async () => {
+    const { db, rows } = memoryDb(), g = google()
+    g.down = false
+    const r = await book(at, db, site, g.calendars)
+    g.gone = true
+    const moved = await manage({ action: 'reschedule', id: r.id, token: r.token, start: '2027-01-04T05:30:00Z' }, db, site, g.calendars)
+    expect(moved).toMatchObject({ invited: true, meetUrl: MEET })
+    expect(rows[0].google_event_id).toBe('evt2')
+    expect(g.sent[1]).toMatchObject({ summary: 'Intro call: Anita Rao and Rahul Verma', start: new Date('2027-01-04T05:30:00Z') })
+    expect(g.sent[1].description).toContain(`/b/${r.id}#${r.token}`)
+  })
+})
+
+describe('a meeting that has started', () => {
+  const at = { handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }
+  const after = { now: () => new Date('2027-01-05T02:30:00Z') }
+  it('the guest can still open it, but not move or cancel it', async () => {
+    const { db, rows } = memoryDb()
+    const r = await book(at, db, clock)
+    const ask = (action: string, c = after) => manage({ action, id: r.id, token: r.token, start: '2027-01-05T05:00:00Z' }, db, c)
+    for (const c of [after, { now: () => new Date(at.start) }]) {
+      expect(await code(ask('reschedule', c))).toBe('AVA-3010')
+      expect(await code(ask('cancel', c))).toBe('AVA-3010')
+    }
+    expect((await ask('get')).status).toBe('confirmed')
+    expect(rows[0].start_utc).toBe('2027-01-04T04:30:00.000Z')
+  })
+  it('the host still can: they may need to put a past booking right', async () => {
+    const { hostChange } = await import('./host-api.ts')
+    const { db } = memoryDb()
+    const r = await book(at, db, clock)
+    const d = { userFromJwt: async () => H, db, clock: after, calendars: { forHost: async () => null }, sheets: { forHost: async () => null }, guard: noGuard, log: () => {} }
+    expect(await hostChange({ action: 'host-move', id: r.id, start: '2027-01-05T05:00:00Z' }, 'Bearer good', d)).toMatchObject({ start: '2027-01-05T05:00:00.000Z' })
+  })
+})
+
+describe('moving next to another meeting', () => {
+  it('a busy block that joins the booking to the meeting before it does not refuse a small shift', async () => {
+    const { db } = memoryDb({ interval_min: 15 })
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T05:00:00Z', guest }, db, clock)
+    const joined: Calendars = { forHost: async () => ({ busy: async () => [{ start: new Date('2027-01-04T04:30:00Z'), end: new Date('2027-01-04T05:30:00Z') }], create: async () => ({ id: 'e', meetUrl: null }), move: async () => {}, cancel: async () => {} }) }
+    const move = (start: string) => manage({ action: 'reschedule', id: r.id, token: r.token, start }, db, clock, joined)
+    expect(await code(move('2027-01-04T04:45:00Z'))).toBe('AVA-3001') // the other meeting still counts
+    expect((await move('2027-01-04T05:15:00Z')).start).toBe('2027-01-04T05:15:00.000Z')
   })
 })
 

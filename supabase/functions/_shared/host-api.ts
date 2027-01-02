@@ -1,5 +1,6 @@
 // Host actions that also touch Google: cancelling a booking removes its calendar event, and Google tells the guest.
 // Called with the host's own Supabase session token; the booking must belong to that host.
+import { removeEvent } from './calendar-sync.ts'
 import { NOTE_MAX } from './core/limits.ts'
 import { AvasaraError } from './core/model.ts'
 import { changeBooking, type BookingRecord, type Calendars, type Clock, type Db, type GuestView, type Sheets } from './booking-api.ts'
@@ -41,13 +42,15 @@ export async function hostActions(input: unknown, authHeader: string | null, dep
   }
   if (b.status === 'cancelled' || b.status === 'failed') return { ok: true }
   await deps.cancelBooking(b.id)
-  if (b.google_event_id) {
-    try {
-      const cal = await deps.calendars.forHost(hostId)
-      if (cal) await cal.cancel(b.google_event_id, b.google_calendar_id)
-    } catch (e) {
-      deps.log({ calendar: 'cancel', failed: e instanceof Error ? e.name : 'error' }) // the booking is cancelled either way
-    }
+  const tellGoogle = async (now: BookingRecord) => {
+    const cal = await deps.calendars.forHost(hostId)
+    if (cal) await removeEvent(now, cal)
+  }
+  try {
+    await tellGoogle(b)
+  } catch (e) {
+    deps.log({ calendar: 'cancel', failed: e instanceof Error ? e.name : 'error' }) // the booking is cancelled either way
+    deps.calendars.later?.('cancel', async () => tellGoogle((await deps.bookingById(b.id)) ?? b)) // read again: its event may have been saved meanwhile
   }
   try {
     const sheet = await deps.sheets?.forHost(hostId)

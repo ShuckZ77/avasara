@@ -3,12 +3,13 @@
 // The database sits behind the `Db` interface; _shared/db.ts implements it with the service role.
 // Rules: validate everything from the browser, re-check every time with the SAME scheduling code as the app
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
-import { AvasaraError, hostCalls, ONLINE_LINK, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
+import { inviteFor, tellGoogle } from './calendar-sync.ts'
+import { AvasaraError, hostCalls, ONLINE_LINK } from './core/model.ts'
 import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
-import { fillNote } from './core/invite.ts'
 import { PAUSE_AFTER_BROKEN_MS } from './core/limits.ts'
+import type { NewEvent } from './google.ts'
 import { noGuard, type Guard } from './guard.ts'
 import type { SheetBooking } from './sheet-row.ts'
 
@@ -19,16 +20,20 @@ export type BookingRecord = BookingRow & { meet_url: string | null }
 export interface HostCalendar {
   busy(from: Date, to: Date): Promise<TimeRange[]>
   /** `calendarId`: where the event went (the Avasara calendar), or null for the host's main calendar. */
-  create(e: { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; meet: boolean; location?: string }): Promise<{ id: string; meetUrl: string | null; calendarId?: string | null }>
-  /** `calendarId`: the calendar the event is in, as stored with the booking (null = main calendar). */
+  create(e: Omit<NewEvent, 'hostEmail' | 'reminders'>): Promise<{ id: string; meetUrl: string | null; calendarId?: string | null }>
+  /** `calendarId`: the calendar the event is in, as stored with the booking (null = main calendar). Throws GoogleNotFound
+   *  when the host deleted the event or its calendar. */
   move(eventId: string, start: Date, end: Date, calendarId?: string | null): Promise<void>
-  cancel(eventId: string, calendarId?: string | null): Promise<void>
+  /** Without `calendarId`: where new bookings go. 'gone': it wasn't there. */
+  cancel(eventId: string, calendarId?: string | null): Promise<'removed' | 'gone' | void>
 }
 /** Null when the host hasn't connected Google (or must reconnect): booking then works without the calendar. */
 export interface Calendars {
   forHost(hostId: string): Promise<HostCalendar | null>
   /** When the host's Google connection was marked broken (revoked or expired); null when healthy or never connected. */
   brokenSince?(hostId: string): Promise<Date | null>
+  /** Runs `work` after the answer has gone out, again if it fails (db.ts). Without it, a change Google missed stays missed. */
+  later?(what: string, work: () => Promise<void>): void
 }
 const noCalendars: Calendars = { forHost: async () => null }
 
@@ -92,7 +97,7 @@ export interface GuestView {
   joinUrl?: string
   /** The host's words about this meeting. */
   description?: string
-  /** Google has the event, so it also emailed the guest an invite. */
+  /** Google has the event, so it also emailed the guest an invite. After a move or cancel: Google accepted THIS change. */
   invited?: boolean
 }
 
@@ -105,6 +110,7 @@ const MESSAGES: Record<string, string> = {
   'AVA-3006': "This booking link isn't valid. Check the link in your confirmation.",
   'AVA-3007': 'This booking was cancelled.',
   'AVA-3009': "Booking is paused for now: the host's calendar needs reconnecting. Please try again later.",
+  'AVA-3010': "This meeting has already started, so it can't be moved or cancelled here. Contact the host instead.",
 }
 const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code] ?? 'Something went wrong. Try again.') }
 
@@ -210,12 +216,7 @@ export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log
   ((input as Body | null)?.action === 'page' ? page(input, ...rest) : slots(input, ...rest))
 
 /** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
-const firstName = (name: string) => name.trim().split(/\s+/)[0]
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-/** Calendar invite title, read by both people: "Intro call: Anita Rao and Rahul Verma" (owner's choice, 30 Dec 2026). */
-export const inviteTitle = (meeting: string, host: string, guest: string) => `${meeting}: ${host.trim()} and ${guest.trim()}`
-
-export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; invited: boolean }> {
+export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; invited: boolean; /** Google is being tried again in the background. */ inviteLater?: true }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
@@ -237,7 +238,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   if (byPhone && !phone) fail('AVA-2005') // the host calls the guest, so a number is needed
   if (await isPaused(calendars, ctx.profile.id, now, log)) fail('AVA-3009')
   const [cal, details] = await Promise.all([
-    soft('connect', log, () => calendars.forHost(ctx.profile.id), null),
+    soft<HostCalendar | null | undefined>('connect', log, () => calendars.forHost(ctx.profile.id), undefined), // undefined: try again later
     soft('details', log, async () => (await db.meetingDetails?.(ctx.eventType.id)) ?? null, null),
   ])
   const joinUrl = ctx.eventType.meeting === ONLINE_LINK ? details?.join_link ?? null : null
@@ -250,52 +251,32 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
 
   const token = hex(crypto.getRandomValues(new Uint8Array(16))) // 128 bits; only its hash is stored
   const id = crypto.randomUUID()
+  const row = {
+    id, host_id: ctx.profile.id, event_type_id: ctx.eventType.id, guest_name: name, guest_email: email,
+    guest_phone: phone ?? null, notes: notes || null, start_utc: start.toISOString(), end_utc: check.end.toISOString(),
+    status: 'confirmed' as const, source: source ?? null, manage_token_hash: await sha256(token),
+  }
+  const saved: BookingRecord = { ...row, created_at: now.toISOString(), google_event_id: null, meet_url: null }
   try {
-    await db.insertBooking({
-      id, host_id: ctx.profile.id, event_type_id: ctx.eventType.id, guest_name: name, guest_email: email,
-      guest_phone: phone ?? null, notes: notes || null, start_utc: start.toISOString(), end_utc: check.end.toISOString(),
-      status: 'confirmed', source: source ?? null, manage_token_hash: await sha256(token),
-    })
+    await db.insertBooking(row)
   } catch (e) {
     if (dbCode(e) === '23P01') fail('AVA-3001') // someone else took it between the check and the insert
     throw e
   }
   // The event in the host's calendar, with a Meet link; Google emails the guest the invite.
-  let meetUrl: string | null = null
-  let invited = false // Google accepted the event, so it emails the guest
-  if (cal) {
-    const created = await soft('create', log, () => cal.create({
-      requestId: id, summary: inviteTitle(ctx.eventType.title, ctx.profile.name, name), start, end: check.end, guestEmail: email, guestName: name, meet: wantsMeet(ctx.eventType.meeting),
-      ...(joinUrl ? { location: joinUrl } : {}),
-      // HTML, which Google Calendar shows in the event and its emails (https://developers.google.com/calendar/api/v3/reference/events#description).
-      // Every word a person typed is escaped; only our own links are links.
-      description: [
-        details?.invite_note ? esc(fillNote(details.invite_note, { guest: name, host: ctx.profile.name, meeting: ctx.eventType.title })).replace(/\n/g, '<br>') : '',
-        joinUrl ? `Join: <a href="${esc(joinUrl)}">${esc(joinUrl)}</a>` : '',
-        byPhone ? esc(`${ctx.profile.name} will call ${name} ${ctx.eventType.meeting === WHATSAPP_CALL ? 'on WhatsApp, ' : 'on '}${phone}.`) : '',
-        // The guest's private link (token after the '#'), so the invite email itself lets them reschedule or cancel. First,
-        // because it is what a guest looks for in the invite; then the guest's details under their own labels.
-        clock.site ? `Need to change it? <a href="${esc(`${clock.site}/b/${id}#${token}`)}">Reschedule or cancel</a>` : '',
-        [notes ? esc(`${firstName(name)}'s notes: ${notes}`).replace(/\n/g, '<br>') : '', phone && !byPhone ? esc(`${firstName(name)}'s phone: ${phone}`) : ''].filter(Boolean).join('<br>'),
-        'Booked with Avasara, a free booking link.',
-      ].filter(Boolean).join('<br><br>'),
-    }), null)
-    if (created) {
-      meetUrl = created.meetUrl
-      invited = true
-      await soft('save-event', log, () => db.updateBooking(id, { google_event_id: created.id, meet_url: created.meetUrl, ...(created.calendarId ? { google_calendar_id: created.calendarId } : {}) }), undefined)
-    }
-  }
+  const link = clock.site ? `${clock.site}/b/${id}#${token}` : undefined
+  const done = await tellGoogle('create', saved, cal, calendars, db, async (now) => inviteFor(now, ctx.eventType, ctx.profile.name, details, link), log)
+  const meetUrl = done?.meet_url ?? null
   // The host's sheet mirror (if on): one row per booking. And the email to the host (if on).
-  const row: SheetBooking = {
+  const sheetRow: SheetBooking = {
     id, status: 'confirmed', start: start.toISOString(), end: check.end.toISOString(), timeZone: ctx.profile.timeZone, meeting: ctx.eventType.title,
     guestName: name, guestEmail: email, guestPhone: phone ?? null, notes: notes || null, meetUrl: meetUrl ?? joinUrl, source: source ?? null,
     createdAt: now.toISOString(), updatedAt: now.toISOString(),
   }
   const sheet = await soft('sheet-connect', log, () => sheets.forHost(ctx.profile.id), null)
-  if (sheet) await soft('sheet', log, () => sheet.upsert(row, true), undefined)
-  if (sheets.notify) await soft('mail', log, () => sheets.notify!(ctx.profile.id, 'new', row), undefined)
-  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, joinUrl, invited }
+  if (sheet) await soft('sheet', log, () => sheet.upsert(sheetRow, true), undefined)
+  if (sheets.notify) await soft('mail', log, () => sheets.notify!(ctx.profile.id, 'new', sheetRow), undefined)
+  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, joinUrl, invited: !!done, ...(!done && cal !== null && calendars.later ? { inviteLater: true as const } : {}) }
 }
 
 /** POST manage { action: get | cancel | reschedule, id, token, start? } -> the guest's view of the booking. */
@@ -309,25 +290,29 @@ export async function manage(input: unknown, db: Db, clock: Clock, calendars: Ca
   const hash = await sha256(token)
   if (!booking || !booking.manage_token_hash || !sameHex(hash, booking.manage_token_hash)) fail('AVA-3006')
 
-  return changeBooking(action as 'get' | 'cancel' | 'reschedule', booking!, () => time(b, 'start'), db, clock, calendars, log, sheets, guard)
+  return changeBooking(action as 'get' | 'cancel' | 'reschedule', booking!, () => time(b, 'start'), db, clock, calendars, log, sheets, guard, { token })
 }
 
 /** Reads, cancels or moves a booking the caller has ALREADY proven to own (the guest by their link, the host by their
- *  API key). One path for both, so the rules, Google and the sheet always behave the same. */
-export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', booking: BookingRecord, newStart: () => Date, db: Db, clock: Clock, calendars: Calendars, log: Log, sheets: Sheets, guard: Guard): Promise<GuestView> {
+ *  API key). One path for both, so the rules, Google and the sheet always behave the same.
+ *  `guest`: set when the GUEST asks. They can't change a meeting that has started; a host may need to put one right. */
+export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', booking: BookingRecord, newStart: () => Date, db: Db, clock: Clock, calendars: Calendars, log: Log, sheets: Sheets, guard: Guard, guest?: { token?: string }): Promise<GuestView> {
   const id = booking.id
   const now = clock.now()
   const host = (await db.hostById(booking.host_id, sinceFor(now))) ?? fail('AVA-3006')
   const erow = host.eventTypes.find((e) => e.id === booking.event_type_id) ?? fail('AVA-3006')
   let row = booking
-  const eventId = row.google_event_id
-  const cal = action === 'get' ? null : await soft('connect', log, () => calendars.forHost(host.profile.id), null)
+  if (guest && action !== 'get' && row.status !== 'cancelled' && new Date(row.start_utc) <= now) fail('AVA-3010')
+  const cal = action === 'get' ? null : await soft<HostCalendar | null | undefined>('connect', log, () => calendars.forHost(host.profile.id), undefined)
+  const link = clock.site && guest?.token ? `${clock.site}/b/${id}#${guest.token}` : undefined
+  const tell = (what: string) => tellGoogle(what, row, cal, calendars, db, async (now) => inviteFor(now, erow, host.profile.name, (await db.meetingDetails?.(erow.id)) ?? null, link), log)
+  let invited = !!row.google_event_id
 
   const changed = action === 'reschedule' || (action === 'cancel' && row.status !== 'cancelled')
   if (action === 'cancel' && row.status !== 'cancelled') {
     await db.updateBooking(id, { status: 'cancelled' })
     row = { ...row, status: 'cancelled' }
-    if (cal && eventId) await soft('cancel', log, () => cal.cancel(eventId, row.google_calendar_id), undefined)
+    invited = !!(await tell('cancel')) && invited
   } else if (action === 'reschedule') {
     if (row.status === 'cancelled' || row.status === 'failed') fail('AVA-3007')
     if (await isPaused(calendars, host.profile.id, now, log)) fail('AVA-3009') // cancelling still works
@@ -336,7 +321,9 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []
     // Its own current slot doesn't count. (Its Google event is busy time too, so remove that one from busy.)
     const own = { start: new Date(row.start_utc).getTime(), end: new Date(row.end_utc).getTime() }
-    const others = busy.filter((x) => !(x.start.getTime() === own.start && x.end.getTime() === own.end))
+    // Google can join back-to-back meetings into one block, so cut our time out of it and keep the rest.
+    const others = busy.flatMap((x) => (x.start.getTime() <= own.start && x.end.getTime() >= own.end
+      ? [{ start: x.start, end: new Date(own.start) }, { start: new Date(own.end), end: x.end }].filter((r) => r.end > r.start) : [x]))
     const check = recheck(schedulingContext(host, erow.slug, id), start, now, others)
     if (!check.ok) return fail(check.code)
     await guard.move(id) // cancelling is never limited
@@ -347,7 +334,9 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
       throw e
     }
     row = { ...row, start_utc: start.toISOString(), end_utc: check.end.toISOString() }
-    if (cal && eventId) await soft('move', log, () => cal.move(eventId, start, check.end, row.google_calendar_id), undefined)
+    const done = await tell('move')
+    invited = !!done
+    row = done ?? row
   }
 
   const own = erow.meeting === ONLINE_LINK ? await soft('details', log, async () => (await db.meetingDetails?.(erow.id)) ?? null, null) : null
@@ -368,6 +357,6 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     hostPlace: host.profile.place ?? undefined, eventSlug: erow.slug, eventTitle: erow.title, durationMin: erow.duration_min,
     meeting: erow.meeting, start: row.start_utc, end: row.end_utc, status: row.status === 'failed' ? 'cancelled' : row.status,
     meetUrl: row.meet_url ?? undefined, joinUrl: row.status === 'cancelled' ? undefined : own?.join_link ?? undefined,
-    description: erow.description ?? undefined, invited: !!row.google_event_id,
+    description: erow.description ?? undefined, invited,
   }
 }

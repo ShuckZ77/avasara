@@ -19,26 +19,51 @@ export class GoogleError extends Error {
   constructor(msg: string, status: number) { super(msg); this.status = status }
 }
 
+/** Google refused OUR app (wrong, expired or deleted client secret), not the host: only the owner can fix it. */
+export class GoogleSetup extends Error { override readonly name = 'GoogleSetup' }
+
+/** Every call gets a time limit, so a slow Google can't keep a guest waiting. A call that timed out may still have worked at
+ *  Google: making an event is safe to repeat (eventIdFor). Making a calendar is not, so it gets longer, as do sheets.
+ *  https://developer.mozilla.org/docs/Web/API/AbortSignal/timeout_static */
+export const withLimit = (f: typeof fetch, quickMs = 5_000, slowMs = 20_000): typeof fetch =>
+  (url, init) => f(url, { ...init, signal: AbortSignal.timeout(/oauth2\.|\/freeBusy|\/events/.test(String(url)) ? quickMs : slowMs) })
+
 async function json(res: Response) {
+  if (res.ok) return res.json() // an answer cut off halfway is a failure
   const body = await res.json().catch(() => ({}))
-  if (res.ok) return body
   if (body?.error === 'invalid_grant' || res.status === 401) throw new GoogleRevoked(body?.error ?? 'revoked')
   throw new GoogleError(String(body?.error?.message ?? body?.error ?? res.status), res.status)
 }
 
+/** The token address. 'invalid_grant' means the host's access is gone. 'unauthorized_client': the grant was made for another
+ *  client ID (ours was changed), so only reconnecting helps. 'invalid_client' (401) is about our own secret.
+ *  https://developers.google.com/identity/protocols/oauth2/web-server#authorization-errors */
+async function token(g: GoogleDeps, body: URLSearchParams) {
+  const res = await g.fetch('https://oauth2.googleapis.com/token', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
+  const error = res.ok ? null : (await res.clone().json().catch(() => null))?.error
+  if (error === 'unauthorized_client') throw new GoogleRevoked(error)
+  if (error !== 'invalid_grant' && (res.status === 401 || String(error).endsWith('_client'))) throw new GoogleSetup(String(error))
+  return json(res)
+}
+
+/** Does Google accept our client ID and secret? Asked with a made-up refresh token: Google checks the app first (tried
+ *  2 Jan 2027 with a wrong secret: invalid_client), so 'invalid_grant' means our part is fine. undefined: couldn't tell. */
+export async function appSecretOk(g: GoogleDeps): Promise<boolean | undefined> {
+  try { await accessToken(g, 'health-check') } catch (e) { return e instanceof GoogleRevoked ? true : e instanceof GoogleSetup ? false : undefined }
+}
 
 /** Popup code from Google Identity Services -> tokens. Popup mode uses redirect_uri 'postmessage'.
  *  https://developers.google.com/identity/protocols/oauth2/web-server#exchange-authorization-code */
 export async function exchangeCode(g: GoogleDeps, code: string) {
   const body = new URLSearchParams({ code, client_id: g.clientId, client_secret: g.clientSecret, redirect_uri: 'postmessage', grant_type: 'authorization_code' })
-  const t = await json(await g.fetch('https://oauth2.googleapis.com/token', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }))
+  const t = await token(g, body)
   return { accessToken: String(t.access_token), refreshToken: t.refresh_token ? String(t.refresh_token) : null, scopes: String(t.scope ?? '').split(' ').filter(Boolean), email: emailFromIdToken(t.id_token) }
 }
 
 /** https://developers.google.com/identity/protocols/oauth2/web-server#offline */
 export async function accessToken(g: GoogleDeps, refreshToken: string): Promise<string> {
   const body = new URLSearchParams({ refresh_token: refreshToken, client_id: g.clientId, client_secret: g.clientSecret, grant_type: 'refresh_token' })
-  return String((await json(await g.fetch('https://oauth2.googleapis.com/token', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }))).access_token)
+  return String((await token(g, body)).access_token)
 }
 
 /** Disconnect: tell Google to forget the grant. https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke */
@@ -74,11 +99,17 @@ export async function createCalendar(g: GoogleDeps, token: string, timeZone: str
   return String(r.id)
 }
 
-/** Google answered "not found" (for example the host deleted the Avasara calendar). */
+/** Google answered "not found" (for example the host deleted the event or the Avasara calendar). */
 export class GoogleNotFound extends Error {}
 const cal = (calendarId: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`
 
-export interface NewEvent { requestId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; /** false: phone call or in person, so no Meet link. */ meet: boolean; /** The host's own meeting link. */ location?: string
+/** The event's own id, made from the booking's, so trying again finds the first event instead of making a second. Google
+ *  allows a-v and 0-9, 5 to 1024 long, unique per calendar; a UUID without hyphens fits. `n`: the next one, for when the
+ *  host deleted the event (its id stays taken). https://developers.google.com/workspace/calendar/api/v3/reference/events#id */
+export const EVENT_IDS = 5
+export const eventIdFor = (bookingId: string, n = 0) => bookingId.replaceAll('-', '') + (n ? `r${n}` : '')
+
+export interface NewEvent { bookingId: string; summary: string; description: string; start: Date; end: Date; guestEmail: string; guestName: string; /** false: phone call or in person, so no Meet link. */ meet: boolean; /** The host's own meeting link. */ location?: string
   /** On the Avasara calendar the host is added as a guest, so it also shows on their main calendar (no email: they created it). */
   hostEmail?: string
   /** The host's own reminders, minutes before (null = off). Left out: an email an hour before, plus a 10-minute pop-up on
@@ -86,14 +117,18 @@ export interface NewEvent { requestId: string; summary: string; description: str
   reminders?: { email: number | null; popup: number | null } }
 
 /** Event with a Google Meet link (unless `meet` is false); Google emails the guest the invite (sendUpdates=all).
- *  https://developers.google.com/calendar/api/v3/reference/events/insert  ·  https://developers.google.com/calendar/api/guides/create-events */
+ *  Safe to repeat: 409 means the id exists, so an earlier try worked (or the host deleted that event: then the next id).
+ *  https://developers.google.com/calendar/api/v3/reference/events/insert  ·  https://developers.google.com/calendar/api/guides/create-events
+ *  https://developers.google.com/workspace/calendar/api/guides/errors#409_the_requested_identifier_already_exists */
 export async function createEvent(g: GoogleDeps, token: string, e: NewEvent, calendarId = 'primary'): Promise<{ id: string; meetUrl: string | null }> {
-  const res = await g.fetch(`${cal(calendarId)}?conferenceDataVersion=1&sendUpdates=all`, {
+  const insert = (id: string) => g.fetch(`${cal(calendarId)}?conferenceDataVersion=1&sendUpdates=all`, {
     method: 'POST', headers: auth(token), body: JSON.stringify({
-      summary: e.summary, description: e.description, ...(e.location ? { location: e.location } : {}),
+      id, summary: e.summary, description: e.description, ...(e.location ? { location: e.location } : {}),
       start: { dateTime: e.start.toISOString() }, end: { dateTime: e.end.toISOString() },
       attendees: [{ email: e.guestEmail, displayName: e.guestName }, ...(e.hostEmail && e.hostEmail.toLowerCase() !== e.guestEmail.toLowerCase() ? [{ email: e.hostEmail }] : [])],
-      ...(e.meet ? { conferenceData: { createRequest: { requestId: e.requestId, conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}),
+      // A fresh requestId each time: Google ignores a repeated one, and the event would get no link.
+      // https://developers.google.com/workspace/calendar/api/v3/reference/events#conferenceData.createRequest.requestId
+      ...(e.meet ? { conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}),
       // Google never emails the person who made the event, so Avasara asks Google for a reminder email to the host an hour
       // before. On the main calendar also a phone pop-up; on the Avasara calendar the host's invitation copy on the main
       // calendar already brings their usual pop-up, so one is enough. https://developers.google.com/calendar/api/v3/reference/events#reminders
@@ -102,24 +137,37 @@ export async function createEvent(g: GoogleDeps, token: string, e: NewEvent, cal
         : calendarId === 'primary' ? [{ method: 'email', minutes: 60 }, { method: 'popup', minutes: 10 }] : [{ method: 'email', minutes: 60 }] },
     }),
   })
-  if (res.status === 404) throw new GoogleNotFound('calendar') // the calendar is gone: the caller makes a new one
-  const r = await json(res)
-  return { id: String(r.id), meetUrl: e.meet ? meetUrlOf(r) : null }
+  for (let n = 0; n < EVENT_IDS; n++) {
+    const id = eventIdFor(e.bookingId, n)
+    const res = await insert(id)
+    if (res.status === 404) throw new GoogleNotFound('calendar') // the calendar is gone: the caller makes a new one
+    if (res.status !== 409) { const r = await json(res); return { id: String(r.id), meetUrl: e.meet ? meetUrlOf(r) : null } }
+    // https://developers.google.com/workspace/calendar/api/v3/reference/events/get (deleted events come back as "cancelled")
+    const there = await json(await g.fetch(`${cal(calendarId)}/${id}`, { headers: auth(token) }))
+    if (there.status === 'cancelled') continue
+    if (Date.parse(there.start?.dateTime) !== e.start.getTime() || Date.parse(there.end?.dateTime) !== e.end.getTime()) await moveEvent(g, token, id, e.start, e.end, calendarId)
+    return { id, meetUrl: e.meet ? meetUrlOf(there) : null }
+  }
+  throw new GoogleError('every event id is taken', 409)
 }
 
-/** Move an event; Google tells the guest. https://developers.google.com/calendar/api/v3/reference/events/patch */
+/** Move an event; Google tells the guest. Throws GoogleNotFound when the host deleted it: 404, 410, or an answer whose
+ *  status is "cancelled" (how Google shows a deleted event: https://developers.google.com/workspace/calendar/api/v3/reference/events#status).
+ *  https://developers.google.com/calendar/api/v3/reference/events/patch */
 export async function moveEvent(g: GoogleDeps, token: string, eventId: string, start: Date, end: Date, calendarId = 'primary'): Promise<void> {
-  await json(await g.fetch(`${cal(calendarId)}/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+  const res = await g.fetch(`${cal(calendarId)}/${encodeURIComponent(eventId)}?sendUpdates=all`, {
     method: 'PATCH', headers: auth(token), body: JSON.stringify({ start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } }),
-  }))
+  })
+  if (res.status === 404 || res.status === 410 || (await json(res)).status === 'cancelled') throw new GoogleNotFound('event')
 }
 
-/** Cancel an event; Google tells the guest. Already gone (404/410) counts as done.
+/** Cancel an event; Google tells the guest. Nothing there (404, or 410 once deleted) is not an error, just 'gone'.
  *  https://developers.google.com/calendar/api/v3/reference/events/delete */
-export async function cancelEvent(g: GoogleDeps, token: string, eventId: string, calendarId = 'primary'): Promise<void> {
+export async function cancelEvent(g: GoogleDeps, token: string, eventId: string, calendarId = 'primary'): Promise<'removed' | 'gone'> {
   const res = await g.fetch(`${cal(calendarId)}/${encodeURIComponent(eventId)}?sendUpdates=all`, { method: 'DELETE', headers: auth(token) })
-  if (res.ok || res.status === 404 || res.status === 410) return
-  await json(res)
+  if (res.status === 404 || res.status === 410) return 'gone'
+  if (!res.ok) await json(res)
+  return 'removed'
 }
 
 function meetUrlOf(event: { hangoutLink?: string; conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] } }): string | null {

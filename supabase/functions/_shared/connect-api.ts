@@ -3,7 +3,7 @@
 // client secret (server only), check the granted scopes, encrypt the refresh token and store it (service role).
 import { AvasaraError } from './core/model.ts'
 import { encrypt } from './crypto.ts'
-import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, CALENDAR_SCOPES, createCalendar, createSheet, exchangeCode, findAvasaraSheet, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
+import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, CALENDAR_SCOPES, createCalendar, createSheet, exchangeCode, findAvasaraSheet, GoogleRevoked, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
 import { sheetRow, type SheetBooking } from './sheet-row.ts'
 
 export interface ConnectDeps {
@@ -15,6 +15,8 @@ export interface ConnectDeps {
   saveToken(row: { host_id: string; enc_refresh: string; scopes: string; google_email?: string }): Promise<void>
   loadToken(hostId: string): Promise<string | null>
   deleteToken(hostId: string): Promise<void>
+  /** Google says this access is gone: Home asks the host to reconnect. */
+  markBroken(hostId: string): Promise<void>
   decrypt(value: string): Promise<string>
   getSheetId(hostId: string): Promise<string | null>
   saveSheetId(hostId: string, sheetId: string | null): Promise<void>
@@ -69,7 +71,13 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
     // "Update now": the same full sync as turning it on, with the access we already have.
     const enc = await deps.loadToken(hostId)
     if (!enc || !(await deps.getSheetId(hostId))) return fail('AVA-1002')
-    return { connected: true, calendar: true, sheetId: await bringSheetUpToDate(await accessToken(deps.google, await deps.decrypt(enc)), hostId, deps) }
+    let at: string
+    try { at = await accessToken(deps.google, await deps.decrypt(enc)) } catch (e) {
+      if (!(e instanceof GoogleRevoked)) throw e
+      await deps.markBroken(hostId)
+      return fail('AVA-1002')
+    }
+    return { connected: true, calendar: true, sheetId: await bringSheetUpToDate(at, hostId, deps) }
   }
 
   const features = (Array.isArray(body.features) && body.features.length ? body.features : ['calendar']) as Feature[]
