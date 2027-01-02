@@ -32,3 +32,20 @@ test('key screens fit a 360 px phone', async ({ page }) => {
     await page.goto(path); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await noSidewaysScroll(page, path)
   }
 })
+
+test('the front page keeps its lines when the heading font arrives late', async ({ page }) => {
+  let arrive = () => {}
+  const late = new Promise<void>((done) => { arrive = done })
+  await page.route(/\.woff2$/, async (route) => { await late; await route.continue() })
+  await page.goto('#/', { waitUntil: 'commit' })
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toBeVisible()
+  // The stand-in is the phone's own serif (styles/fonts.css); a computer without Georgia has nothing to compare.
+  const georgia = await page.evaluate(() => new FontFace('probe', 'local("Georgia Bold"), local("Georgia-Bold")').load().then(() => true, () => false))
+  test.skip(!georgia, 'no Georgia on this computer')
+  const height = () => heading.evaluate((h) => h.getBoundingClientRect().height)
+  const before = await height()
+  arrive()
+  await expect.poll(() => page.evaluate(() => [...document.fonts].some((f) => f.family.replaceAll('"', '') === 'Fraunces' && f.status === 'loaded'))).toBe(true)
+  expect(await height()).toBe(before)
+})

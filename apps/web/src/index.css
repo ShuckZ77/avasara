@@ -8,7 +8,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-heading: "Fraunces", Georgia, serif;
+  --font-heading: "Fraunces", "Fraunces stand-in A", "Fraunces stand-in B", Georgia, serif;
   /* Plus Jakarta Sans: crisp, compact UI text. Fraunces only for big headings. Hindi later: Noto Sans Devanagari. */
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
 

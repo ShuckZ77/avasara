@@ -36,7 +36,7 @@ Visual reference: open `docs/design-board.html` in a browser. It shows every tok
 Rules: ~70% paper/surface, ~20% ink, <10% action colour, gold only as thin accents. Gradient only in the logo; destructive actions use danger. A host's accent replaces saffron on their guest pages; darken it automatically if text contrast is under 4.5:1.
 
 ## Type
-- Fraunces 600: page titles and event names only.
+- Fraunces 600: page titles and event names only. While it loads, the phone's own serif stands in at Fraunces' width (`styles/fonts.css`), so headings keep their lines.
 - Fonts are self-hosted (`apps/web/src/styles/fonts/`, OFL), never loaded from Google: no visitor data goes to third parties.
 - Plus Jakarta Sans: everything else (UI and body); body 15–16 px, labels 13 px, never below 12 px; +0.01em tracking under 14 px. Hindi: Noto Sans Devanagari (Jakarta has no Devanagari).
 - Font smoothing: platform default in light mode; grayscale (thin) only in dark mode.
