@@ -43,7 +43,8 @@
 - **Ready in a few minutes:** sign in with Google, pick a ready-made meeting, connect your calendar. You get your link, a QR code and texts to paste.
 - **Your hours, your rules:** weekly hours, days off, notice time, and how far ahead people can book.
 - **Meet anywhere:** Google Meet, phone, WhatsApp call, your own Zoom or Teams link, or in person.
-- **Bookings in one place:** one-tap WhatsApp reminders and private notes only you can see. The **I'm attending** tab lists meetings you booked with others.
+- **Bookings in one place:** today and tomorrow at a glance with one-tap WhatsApp reminders, private notes only you can see, a mark for who came, and "Book next" for the same person. The **I'm attending** tab lists meetings you booked with others.
+- **Offer times:** pick up to three free times and get a ready WhatsApp text with your link.
 - **Insights:** which meetings and which places (WhatsApp, website, QR) bring bookings. No cookies.
 
 ### For your guests

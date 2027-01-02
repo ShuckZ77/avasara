@@ -49,7 +49,7 @@ Rules: ~70% paper/surface, ~20% ink, <10% action colour, gold only as thin accen
 
 Links inside sentences are underlined (colour alone is not enough); menu, footer, card and button links are not.
 
-Booking card actions: a row of 40 px buttons. Call comes first for phone-call meetings (`tel:` with the country code), otherwise WhatsApp; then Remind (tinted, the useful next step) and Email. The address and number are plain text above.
+Booking card actions: rows of 40 px buttons. To come: Remind first (tinted, the useful next step), then Call for phone-call meetings (`tel:` with the country code), WhatsApp and Email; last Move and Cancel. Started: "Did Rahul come?" takes the first row, without Remind. Over: the last row is Book next and Say thank you. The mark sits beside the name as a word: Came (success tint), Didn't come (warning tint: a fact, not a fault). After a tap Remind reads "Opened 10:12" and "Again", never "Sent". The address and number are plain text above.
 
 ## States
 Hover: surface 4% darker · Pressed: scale 0.98 · Focus: 2 px saffron-ink ring, 2 px offset · Selected slot: saffron fill, 2 px ink border, ink text · Disabled: 40% opacity.
