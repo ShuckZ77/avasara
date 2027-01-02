@@ -4,6 +4,8 @@ export const CHANGE_NOTICE = [0, 60, 120, 240, 720, 1440, 2880] as const
 export const CHANGE_NOTICE_DEFAULT = 1440
 /** Everyone gets this long to fix a mistake, even when they book inside the cut-off. */
 export const FIX_MINUTES = 15
+/** "24 hours before", "1 hour before": every choice is in whole hours. */
+export const hoursBefore = (min: number) => `${min / 60} ${min === 60 ? 'hour' : 'hours'} before`
 
 /** No stored rule (older bookings, and ones the host moved): until the start. */
 export function changeUntil(b: { start_utc: string; created_at: string; change_notice_min?: number | null }): Date {

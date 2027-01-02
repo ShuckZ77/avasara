@@ -18,6 +18,8 @@ export interface SheetBooking {
   source: string | null; createdAt: string; updatedAt: string
   /** The host's private note; only for a full sync. */
   hostNote?: string
+  /** For the alert: the guest said "I can't come" after the time limit. */
+  late?: true
 }
 
 /** Text that Sheets must keep exactly as typed (never a formula, number or date). */

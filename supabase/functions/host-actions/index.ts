@@ -5,7 +5,7 @@
 import { deleteAccount } from '../_shared/account-api.ts'
 import { attending } from '../_shared/attending-api.ts'
 import { accountDeps, attendingDeps, calendars, hostDeps, pushDeps } from '../_shared/db.ts'
-import { hostActions, hostChange } from '../_shared/host-api.ts'
+import { hostActions, hostChange, removedInGoogle } from '../_shared/host-api.ts'
 import { jsonEndpoint } from '../_shared/http.ts'
 import { pushApi } from '../_shared/push-api.ts'
 
@@ -18,6 +18,7 @@ Deno.serve(jsonEndpoint('host-actions', (body, req) => {
   if (action === 'delete-account') return deleteAccount(body as Record<string, unknown>, auth, accountDeps(log))
   // The host opens or moves their own booking: the same parts as "I'm attending", but checked as the booking's host.
   if (action === 'host-get' || action === 'host-move') return hostChange(body, auth, { ...attendingDeps(req, log), userFromJwt: hostDeps(calendars(), log).userFromJwt })
+  if (action === 'removed-in-google') return removedInGoogle(auth, hostDeps(calendars(), log))
   return hostActions(body, auth, hostDeps(calendars(), log))
 }))
 

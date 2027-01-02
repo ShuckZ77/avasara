@@ -28,6 +28,8 @@ export interface HostCalendar {
   move(eventId: string, start: Date, end: Date, calendarId?: string | null): Promise<void>
   /** Without `calendarId`: where new bookings go. 'gone': it wasn't there. */
   cancel(eventId: string, calendarId?: string | null): Promise<'removed' | 'gone' | void>
+  /** Did the host delete this event in Google? Throws when Google can't say. */
+  deleted?(eventId: string, calendarId?: string | null): Promise<boolean>
 }
 /** Null when the host hasn't connected Google (or must reconnect): booking then works without the calendar. */
 export interface Calendars {
@@ -105,6 +107,10 @@ export interface GuestView {
   invited?: boolean
   /** Until when the guest may move or cancel (ISO). Only for the guest; missing: until the start. */
   changeUntil?: string
+  /** The host's rule for this booking, in minutes before the start: it counts again from a new time. */
+  changeNoticeMin?: number
+  /** That moment has passed. Said by the server, because a phone's clock can be wrong. */
+  late?: true
   /** The guest's answers to the host's own questions. */
   answers?: Answer[]
 }
@@ -401,7 +407,7 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     const sheetRow: SheetBooking = {
       id, status: row.status, start: row.start_utc, end: row.end_utc, timeZone: host.profile.time_zone, meeting: erow.title,
       guestName: row.guest_name, guestEmail: row.guest_email, guestPhone: row.guest_phone, notes: row.notes, meetUrl: row.meet_url ?? joinUrl ?? null,
-      source: row.source, createdAt: row.created_at, updatedAt: now.toISOString(),
+      source: row.source, createdAt: row.created_at, updatedAt: now.toISOString(), ...(late ? { late: true as const } : {}),
     }
     const sheet = await soft('sheet-connect', log, () => sheets.forHost(host.profile.id), null)
     if (sheet) await soft('sheet', log, () => sheet.upsert(sheetRow), undefined)
@@ -415,7 +421,7 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     meeting: erow.meeting, start: row.start_utc, end: row.end_utc, status: row.status === 'failed' ? 'cancelled' : row.status,
     meetUrl: row.meet_url ?? undefined, ...(row.status === 'cancelled' ? {} : { joinUrl, address }),
     description: erow.description ?? undefined, invited,
-    ...(guest && row.change_notice_min && row.status === 'confirmed' && new Date(row.start_utc) > now ? { changeUntil: changeUntil(row).toISOString() } : {}),
+    ...(guest && row.change_notice_min && row.status === 'confirmed' && new Date(row.start_utc) > now ? { changeUntil: changeUntil(row).toISOString(), changeNoticeMin: row.change_notice_min, ...(now > changeUntil(row) ? { late: true as const } : {}) } : {}),
     ...(row.answers?.length ? { answers: row.answers } : {}),
   }
 }

@@ -11,12 +11,12 @@ import type { BookingQuery } from './public-api.ts'
 import type { CleanEvent } from './track-api.ts'
 import { IN_PERSON, usesOwnLink } from './core/model.ts'
 import type { ConnectDeps } from './connect-api.ts'
-import type { HostDeps } from './host-api.ts'
+import type { HostDeps, RemovedDeps } from './host-api.ts'
 import { notifier, type PushDeps } from './push-api.ts'
 import { readVapidKey, sendPush } from './web-push.ts'
 import { decrypt, importKey } from './crypto.ts'
 import { keyedHash, makeGuard, visitorAddress, type Guard } from './guard.ts'
-import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, appSecretOk, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, GoogleError, GoogleNotFound, GoogleRevoked, GoogleSetup, moveEvent, revoke, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, withLimit, type GoogleDeps } from './google.ts'
+import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, appSecretOk, busy, CALENDAR_SCOPES, cancelEvent, createCalendar, createEvent, eventDeleted, GoogleError, GoogleNotFound, GoogleRevoked, GoogleSetup, moveEvent, revoke, setSheetNote, setSheetStatus, SHEET_SCOPE, upsertSheetRow, withLimit, type GoogleDeps } from './google.ts'
 import { localParts, sheetRow, statusLabel } from './sheet-row.ts'
 import { tokenCache } from './token-cache.ts'
 import type { HostData } from './core/scheduling.ts'
@@ -206,6 +206,7 @@ export function calendars(): Calendars {
           }
         },
         cancel: (id, calendarId = calId) => g.use(() => cancelEvent(googleCfg, at, id, calendarId ?? 'primary')),
+        deleted: (id, calendarId) => g.use(() => eventDeleted(googleCfg, at, id, calendarId ?? 'primary')),
       }
     },
     // updated_at is set when the connection is marked broken (googleFor below); a reconnect makes it 'ok' again.
@@ -392,8 +393,15 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
 }
 
 /** Dependencies of the host-actions function. */
-export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps {
+export function hostDeps(cals: Calendars, log: HostDeps['log']): HostDeps & RemovedDeps {
   return {
+    async upcomingEvents(hostId) {
+      // One call to Google each, so only the next 30; later ones are looked at when they come closer.
+      const { data, error } = await sb.from('bookings').select('id,google_event_id,google_calendar_id').eq('host_id', hostId).eq('status', 'confirmed')
+        .gt('end_utc', new Date().toISOString()).not('google_event_id', 'is', null).order('start_utc').limit(30)
+      if (error) throw error
+      return data ?? []
+    },
     async userFromJwt(jwt) {
       const { data, error } = await sb.auth.getUser(jwt)
       return error ? null : data.user?.id ?? null

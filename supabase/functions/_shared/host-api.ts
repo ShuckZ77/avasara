@@ -61,6 +61,22 @@ export async function hostActions(input: unknown, authHeader: string | null, dep
   return { ok: true }
 }
 
+export interface RemovedDeps extends Pick<HostDeps, 'userFromJwt' | 'calendars' | 'log'> {
+  /** The host's next confirmed bookings that are not over and have a Google event, soonest first. */
+  upcomingEvents(hostId: string): Promise<{ id: string; google_event_id: string; google_calendar_id?: string | null }[]>
+}
+
+/** POST host-actions { action: 'removed-in-google' } -> the upcoming bookings whose event the host deleted in Google Calendar.
+ *  Bookings asks about them; nothing is cancelled here. What Google can't answer is left out. */
+export async function removedInGoogle(authHeader: string | null, d: RemovedDeps): Promise<{ ids: string[] }> {
+  const jwt = /^Bearer (.+)$/.exec(authHeader ?? '')?.[1]
+  const hostId = (jwt && (await d.userFromJwt(jwt))) || fail('AVA-1001', 'Please sign in again.')
+  const failed = (e: unknown) => { d.log({ calendar: 'removed', failed: e instanceof Error ? e.name : 'error' }); return null }
+  const [list, cal] = await Promise.all([d.upcomingEvents(hostId), d.calendars.forHost(hostId).catch(failed)])
+  const gone = await Promise.all(list.map((b) => cal?.deleted?.(b.google_event_id, b.google_calendar_id).catch(failed)))
+  return { ids: list.filter((_, i) => gone[i]).map((b) => b.id) }
+}
+
 /** What the host's own open and move need: who is signed in, plus the same parts as the guest's private link. */
 export interface HostChangeDeps {
   userFromJwt(jwt: string): Promise<string | null>
