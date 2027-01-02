@@ -3,7 +3,7 @@
 ## Handoff (rewrite at the end of every session, 5 lines max)
 - Version **v0.10.0**, then 30 Dec: Phase 0.1-0.3 (Avasara calendar for everyone, non-sensitive permissions only); 2 Jan 2027: full audit and its bug fixes (calendar retries, lost answers, clearer errors, privacy text)
 - State: unit, e2e, clean-link e2e and phone tour green; migrations 0001-0014 applied
-- Next: owner adds two backup secrets (0.4 is built), then 0.5 status page and 0.6 first-day gaps; build order in the PM repo, `plans/avasara-plan.html`
+- Next: owner adds two backup secrets (0.4 is built), then 0.5 status page and 0.6 first-day gaps; build order in the PM repo, `docs/avasara-plan.html`
 - Owner setup done: Calendar, Sheets, Drive APIs; secrets; VITE_GOOGLE_CLIENT_ID; Search Console verified; app In production
 - Agent used: Claude Code (Opus 5.6), 2027-01-02
 
