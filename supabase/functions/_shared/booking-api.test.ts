@@ -147,6 +147,39 @@ describe('a link in the guest\'s name', () => {
   })
 })
 
+describe('"Most per day" counts only its own meeting type', () => {
+  const tue = (time: string) => new Date(`2027-01-05T${time}:00+05:30`).toISOString()
+  const at = (start: string) => ({ handle: 'anita', eventSlug: 'intro', start, guest })
+  async function twoOthers() {
+    const m = memoryDb({ daily_cap: 3 })
+    for (const [i, time] of ['09:00', '09:30'].entries()) {
+      m.rows.push({
+        id: `other-${i}`, host_id: H, event_type_id: 'e2', guest_name: 'X', guest_email: 'x@example.com', guest_phone: null, notes: null, start_utc: tue(time),
+        end_utc: new Date(Date.parse(tue(time)) + 1_800_000).toISOString(), status: 'confirmed', source: null, manage_token_hash: '', created_at: '', google_event_id: null, meet_url: null,
+      })
+    }
+    return m
+  }
+  const left = async (db: Db) => (await slots({ handle: 'anita', eventSlug: 'intro', from: tue('00:00'), to: tue('23:00') }, db, clock)).slots.map(ist)
+  it('limit 3 and 2 other meetings that day: 3 more fit, the 4th is not shown and not accepted', async () => {
+    const { db } = await twoOthers()
+    for (const time of ['10:00', '10:30', '11:00']) {
+      expect(await left(db)).toContain(time)
+      await book(at(tue(time)), db, clock)
+    }
+    expect(await left(db)).toEqual([])
+    expect(await code(book(at(tue('11:30')), db, clock))).toBe('AVA-3005')
+  })
+  it('moves follow the same rule: into a full day no, within it yes', async () => {
+    const { db } = await twoOthers()
+    const [first] = [await book(at(tue('10:00')), db, clock), await book(at(tue('10:30')), db, clock), await book(at(tue('11:00')), db, clock)]
+    const wed = await book(at('2027-01-06T04:30:00Z'), db, clock)
+    const move = (b: { id: string; token: string }) => code(manage({ action: 'reschedule', id: b.id, token: b.token, start: tue('11:30') }, db, clock))
+    expect(await move(wed)).toBe('AVA-3005')
+    expect(await move(first)).toBe('no error')
+  })
+})
+
 describe('manage (guest private link)', () => {
   async function booked() {
     const m = memoryDb()

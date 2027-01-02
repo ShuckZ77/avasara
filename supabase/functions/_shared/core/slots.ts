@@ -50,9 +50,9 @@ export function buildSlots(input: SlotInput): SlotResult {
   // Each booking with its own breaks. The gap between two meetings is the longer of the two breaks, never their sum.
   const withBreaks = input.bookings.map((b) => ({ start: new Date(b.start.getTime() - (b.bufferBeforeMin ?? 0) * MIN), end: new Date(b.end.getTime() + (b.bufferAfterMin ?? 0) * MIN) }))
 
-  // Bookings per host-local date, for the daily cap.
+  // Bookings of this meeting type per host-local date, for the daily cap.
   const perDay = new Map<string, number>()
-  for (const b of input.bookings) {
+  for (const b of input.bookings.filter((b) => !b.otherType)) {
     const d = toZoned(b.start, tz).date
     perDay.set(d, (perDay.get(d) ?? 0) + 1)
   }

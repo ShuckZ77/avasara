@@ -15,8 +15,8 @@ const data = (): HostData => ({
   weekly: [{ host_id: H, weekday: 1, start_min: 540, end_min: 720 }],
   overrides: [],
   bookings: [
-    { id: 'b1', start_utc: '2027-01-04T05:00:00Z', end_utc: '2027-01-04T05:30:00Z', status: 'confirmed' }, // 10:30 IST
-    { id: 'b2', start_utc: '2027-01-04T05:30:00Z', end_utc: '2027-01-04T06:00:00Z', status: 'cancelled' }, // 11:00 IST, frees nothing
+    { id: 'b1', event_type_id: 'e1', start_utc: '2027-01-04T05:00:00Z', end_utc: '2027-01-04T05:30:00Z', status: 'confirmed' }, // 10:30 IST
+    { id: 'b2', event_type_id: 'e1', start_utc: '2027-01-04T05:30:00Z', end_utc: '2027-01-04T06:00:00Z', status: 'cancelled' }, // 11:00 IST, frees nothing
   ],
 })
 const day = [new Date('2027-01-03T18:30:00Z'), new Date('2027-01-04T18:30:00Z')] as const

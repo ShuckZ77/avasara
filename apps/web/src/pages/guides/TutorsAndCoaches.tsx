@@ -18,7 +18,7 @@ export function TutorsAndCoaches() {
       <h2>Keep control of your day</h2>
       <ul>
         <li><b>Minimum notice</b> stops someone booking a class that starts in five minutes.</li>
-        <li><b>Most per day</b> limits how many sessions you take.</li>
+        <li><b>Most per day</b> limits how many of each meeting type you take.</li>
         <li><b>Days off</b> close your page for exams, holidays or travel.</li>
         <li><b>Pause</b> hides one meeting type, for example when your trial classes are full.</li>
         <li>Students abroad see every time in their own time zone.</li>

@@ -7,7 +7,7 @@ import { buildSlots } from './slots.ts'
 import type { BookedRange, TimeRange } from './types.ts'
 
 /** A booking as far as scheduling cares: when, and whether it still holds the time. */
-export interface BusyBooking { id: string; start_utc: string; end_utc: string; status: string; event_type_id?: string }
+export interface BusyBooking { id: string; start_utc: string; end_utc: string; status: string; event_type_id: string }
 
 export interface HostData {
   profile: ProfileRow
@@ -37,7 +37,7 @@ export function schedulingContext(d: HostData, eventSlug: string, ignoreBookingI
       .filter((b) => b.id !== ignoreBookingId && (b.status === 'confirmed' || b.status === 'pending'))
       .map((b) => {
         const own = d.eventTypes.find((e) => e.id === b.event_type_id) // paused types count too: their bookings still stand
-        return { start: new Date(b.start_utc), end: new Date(b.end_utc), bufferBeforeMin: own?.buffer_before_min, bufferAfterMin: own?.buffer_after_min }
+        return { start: new Date(b.start_utc), end: new Date(b.end_utc), bufferBeforeMin: own?.buffer_before_min, bufferAfterMin: own?.buffer_after_min, otherType: b.event_type_id !== erow.id }
       }),
   }
 }

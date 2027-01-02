@@ -18,7 +18,7 @@ Pure TypeScript with zero dependencies, in `supabase/functions/_shared/core/`. T
    - `buffer`: too close to another meeting. Each booking keeps the breaks of its own meeting type (also a paused one), so the gap is the longer of "my break" and "their break", never the sum. Google busy blocks have no break of their own
    - `google_busy`: overlaps a Google busy block
    - `booked`: overlaps an Avasara booking
-   - `daily_cap`: host already has the max bookings that day
+   - `daily_cap`: the host already has the most bookings of THIS meeting type that day (other types don't count); the same for a new booking and a move
 4. **Output**: free slots in UTC. The browser shows them in the guest's time zone.
 5. **Booking** (`book` function): re-check the slot (fresh `freeBusy` call + rules), insert the booking row, then create the Google event. The database rejects overlaps on its own (see Guard).
 

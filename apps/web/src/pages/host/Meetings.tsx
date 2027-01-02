@@ -213,7 +213,7 @@ function Editor({ value, hostName, onSave, onCancel, saving }: { value: EventTyp
               {BUFFERS.map((b) => <option key={b} value={b}>{b ? `${b} min` : 'None'}</option>)}
             </select>
           </label>
-          <label className="grid gap-1.5 text-[14px] font-medium">Most per day
+          <label className="grid gap-1.5 text-[14px] font-medium"><span>Most per day <span className="font-normal text-muted-foreground">(this meeting only)</span></span>
             <input type="number" min={1} max={100} placeholder="No limit" value={v.dailyCap ?? ''} onChange={(e) => set({ dailyCap: e.target.value ? Number(e.target.value) : undefined })} className={select} />
           </label>
         </div>

@@ -7,8 +7,9 @@ export interface TimeRange {
   end: Date
 }
 
-/** A booking already made, with the breaks of ITS OWN meeting type around it. */
-export interface BookedRange extends TimeRange { bufferBeforeMin?: number; bufferAfterMin?: number }
+/** A booking already made, with the breaks of ITS OWN meeting type around it. `otherType`: not the type being booked, so it
+ *  doesn't count towards that type's daily cap. */
+export interface BookedRange extends TimeRange { bufferBeforeMin?: number; bufferAfterMin?: number; otherType?: boolean }
 
 /** Working hours for one weekday in the host's time zone. 0 = Sunday … 6 = Saturday. `end` may be '24:00'. */
 export interface WeeklyHours {
@@ -34,7 +35,7 @@ export interface EventRules {
   minNoticeMin?: number
   /** How far ahead guests can book, in days from `now`. */
   windowDays?: number
-  /** Max bookings per host-local day; 0 or undefined = no cap. */
+  /** Max bookings of this type per host-local day; 0 or undefined = no cap. */
   dailyCap?: number
 }
 

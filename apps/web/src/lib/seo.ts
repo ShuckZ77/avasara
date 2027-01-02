@@ -28,7 +28,7 @@ export const PUBLIC_PAGES: Record<string, PageInfo> = {
   '/guides/tutors-and-coaches': {
     title: 'Booking link for tutors and coaches | Avasara',
     description: 'A free booking link for tutors, coaches and counsellors: set your hours, take trial classes and doubt sessions, and keep a list in your own Google Sheet.',
-    updated: '2026-12-15',
+    updated: '2027-01-02',
   },
   '/guides/doctors-and-clinics': {
     title: 'Appointment booking link for doctors | Avasara',
