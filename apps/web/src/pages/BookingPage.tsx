@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import { AvasaraError, hostCalls, usesOwnLink, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
 import { joinName } from '@core/place.ts'
@@ -17,6 +17,8 @@ import { NoTimes } from '@/components/booking/NoTimes'
 import { StillLoading } from '@/components/booking/StillLoading'
 // The zone search dialog loads only when a guest clicks Change (keeps the booking page light).
 const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').then((m) => ({ default: m.TimeZonePicker })))
+// The host's own confirmation after "Book next"; guests never load it.
+const BookedFor = lazy(() => import('@/components/booking/BookedFor').then((m) => ({ default: m.BookedFor })))
 import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import type { CalendarEvent } from '@/lib/ics'
@@ -24,6 +26,7 @@ import { detectTimeZone, noonOf, timeFormatter, weeksToShow, zoneCity, zoneLongN
 import type { BookingReceipt } from '@/data/store'
 import { useGuestStore } from '@/data/guest-store'
 import { track } from '@/lib/analytics'
+import type { BookFor } from '@/lib/book-next'
 import { dayPart } from '@/lib/format'
 import { detailProblems, phonePrefix, type DetailErrors, type Details } from '@/lib/guest-details'
 import { pageFailed } from '@/lib/page-failed'
@@ -31,6 +34,7 @@ import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
 import { BOOKED_LINES, useFunLine } from '@/lib/fun'
 import { tellParent } from '@/lib/embed'
+import { forgetLinkState } from '@/lib/routing'
 import { currentSource } from '@/lib/source'
 import { botCheckKey, useBotCheck } from '@/lib/turnstile'
 
@@ -67,6 +71,9 @@ export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date;
   const params = useParams()
   const handle = fixedHandle ?? params.handle ?? ''
   const { store } = useGuestStore()
+  // "Book next": the host books for someone. Said once, so their details don't stay in the browser's history.
+  const { bookFor } = (useLocation().state ?? {}) as { bookFor?: BookFor }
+  useEffect(() => { if (bookFor) forgetLinkState() }, [bookFor])
   const [state, setState] = useState<{ handle: string; host: HostView | null; error?: string } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const opened = useRef(false)
@@ -91,19 +98,19 @@ export function BookingPage({ now: nowProp, handle: fixedHandle }: { now?: Date;
   if (!state || state.handle !== handle) return <PageSkeleton />
   if (state.error) return <CantLoadPage message={state.error} onRetry={() => { setState(null); setAttempt((n) => n + 1) }} />
   if (!state.host) return <NoSuchPage handle={handle} />
-  return <Booking host={state.host} now={nowProp} />
+  return <Booking host={state.host} now={nowProp} bookFor={bookFor} />
 }
 
-function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
+function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; bookFor?: BookFor }) {
   const { store, embed } = useGuestStore()
   const newTab = embed ? '_blank' : undefined // nothing else may open inside someone's website
   const bookedLine = useFunLine(BOOKED_LINES) // demo only (see the confirmation)
   const [now] = useState(() => nowProp ?? new Date())
-  const [tz, setTz] = useState(initialTimeZone)
+  const [tz, setTz] = useState(() => (bookFor ? host.timeZone : initialTimeZone()))
   const [tzOpen, setTzOpen] = useState(false)
   const [event, setEvent] = useState<EventType | null>(() => {
     if (host.eventTypes.length === 1) return host.eventTypes[0]
-    const wanted = /[?&]meeting=([a-z0-9-]+)/.exec(window.location.href)?.[1] // a link to one meeting
+    const wanted = bookFor?.slug ?? /[?&]meeting=([a-z0-9-]+)/.exec(window.location.href)?.[1] // a link to one meeting
     return host.eventTypes.find((t) => t.slug === wanted) ?? null
   })
   const byPhone = !!event && hostCalls(event.meeting)
@@ -117,7 +124,8 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
   const [refresh, setRefresh] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null)
-  const [details, setDetails] = useState<Details>(() => ({ name: '', email: '', phone: phonePrefix(initialTimeZone()), notes: '' }))
+  const [details, setDetails] = useState<Details>(() => ({ name: bookFor?.name ?? '', email: bookFor?.email ?? '', phone: bookFor?.phone ?? phonePrefix(initialTimeZone()), notes: '' }))
+  const forName = bookFor && details.name.trim().split(/\s+/)[0]
   const [errors, setErrors] = useState<DetailErrors>({})
   const bot = useBotCheck(store.kind === 'local' ? undefined : botCheckKey()) // never in the demo
   const [formNotice, setFormNotice] = useState<string | null>(null)
@@ -213,7 +221,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
   async function confirm(e: React.FormEvent) {
     e.preventDefault()
-    const errs = detailProblems(details, { byPhone, hostName: host.name.split(' ')[0], tz })
+    const errs = detailProblems(details, { byPhone, hostName: bookFor ? 'you' : host.name.split(' ')[0], tz })
     setErrors(errs)
     if (Object.keys(errs).length) {
       track('details_invalid', { fields: Object.keys(errs) })
@@ -241,7 +249,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
             phone: details.phone.replace(/\D/g, '').length > 3 ? details.phone : undefined,
             notes: details.notes,
           },
-          botToken: human.token, source: currentSource(),
+          botToken: human.token, source: bookFor ? 'host' : currentSource(),
         }),
         wait(500),
       ])
@@ -387,6 +395,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
           ) : <>
           {step === 'type' && (
             <div className="enter">
+              {bookFor && <ForWhom name={bookFor.name} />}
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">What would you like to book?</h1>
               <ul className="mt-5 grid gap-3">
                 {host.eventTypes.map((t) => (
@@ -416,6 +425,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
 
           {step === 'time' && event && !slotsError && day && (
             <div className="enter">
+              {bookFor && <ForWhom name={bookFor.name} />}
               <div className="flex items-center justify-between gap-3">
                 <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Pick a time</h1>
                 <div className="flex items-center gap-1">
@@ -468,9 +478,9 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               <button type="button" onClick={() => setStep('time')} className="tap mb-3 inline-flex items-center gap-1 text-[13.5px] text-accent-ink hover:underline" disabled={step === 'booking'}>
                 <ArrowLeft className="size-4" aria-hidden="true" /> Change time
               </button>
-              <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Your details</h1>
+              <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">{bookFor ? `${forName || 'Guest'}'s details` : 'Your details'}</h1>
               <p className="mt-1 text-[14px] text-muted-foreground">{pickLabel} · {event.durationMin} min</p>
-              <GuestFields details={details} onChange={setDetails} errors={errors} event={event} hostName={host.name.split(' ')[0]} demo={store.kind === 'local'} />
+              <GuestFields details={details} onChange={setDetails} errors={errors} event={event} hostName={host.name.split(' ')[0]} demo={store.kind === 'local'} forGuest={bookFor && (forName || 'them')} />
               {formNotice && <p ref={problem} tabIndex={-1} role="alert" className="mt-5 outline-none rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{formNotice}</p>}
               {/* Cloudflare's bot check: takes no space unless it needs the guest to tick a box. */}
               <div ref={bot.box} className={bot.visible ? 'mt-5' : undefined} />
@@ -478,13 +488,17 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 {step === 'booking' ? 'Booking…' : 'Confirm booking'}
                 {step === 'booking' && <span aria-hidden="true" className="book-progress absolute inset-x-0 bottom-0 h-[3px] bg-on-action/70" />}
               </Button>
-              <p className="mt-3 text-[13px] text-muted-foreground">
+              {!bookFor && <p className="mt-3 text-[13px] text-muted-foreground">
                 Your details are shared with {host.name.split(' ')[0]} for this meeting. See our <Link to="/privacy" target={newTab}>Privacy Policy</Link>.
-              </p>
+              </p>}
             </form>
           )}
 
-          {step === 'done' && pick && event && calEvent && (
+          {step === 'done' && event && receipt && bookFor && (
+            <Suspense fallback={null}><BookedFor guest={details} event={event} receipt={receipt} when={pickLabel} timeZone={host.timeZone} /></Suspense>
+          )}
+
+          {step === 'done' && pick && event && calEvent && !bookFor && (
             <div className="enter py-4 text-center">
               <div className="relative mx-auto mb-4 grid size-18 place-items-center rounded-full bg-success-tint">
                 <span aria-hidden="true" className="done-ring absolute inset-0 rounded-full border-2 border-gold" />
@@ -529,6 +543,11 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
       </p>
     </div>
   )
+}
+
+/** "Book next": who the host is booking for, and the way back (an app on the Home Screen has no back button). */
+function ForWhom({ name }: { name: string }) {
+  return <p className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-action-tint px-3 py-2.5 text-[14px]"><span className="min-w-0 wrap-anywhere">Booking for <b className="font-semibold">{name}</b></span><Link to="/app/bookings" className="tap font-medium">Back to Bookings</Link></p>
 }
 
 function CantLoadPage({ message, onRetry }: { message: string; onRetry: () => void }) {

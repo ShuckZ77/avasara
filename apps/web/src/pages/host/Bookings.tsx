@@ -10,6 +10,7 @@ import { messageOf } from '@/data/errors'
 import { getStore, type DataStore, type GuestBooking, type HostBooking } from '@/data/store'
 import { GuestStoreContext, type GuestStore } from '@/data/guest-store'
 import { Button } from '@/components/ui/button'
+import { notMarked } from '@/lib/agenda'
 import { timeFormatter } from '@/lib/format'
 import { cancelledText, movedText } from '@/lib/host-messages'
 import { linkFor } from '@/lib/links'
@@ -45,7 +46,10 @@ export function Bookings() {
 /** All of the host's bookings, grouped by day in the host's time zone. */
 function BookedWithMe() {
   const { host } = useHostArea()
-  const { items, error, reload } = useMyBookings()
+  const { items: saved, error, reload } = useMyBookings()
+  const [marks, setMarks] = useState<Record<string, boolean | null>>({}) // made here, on top of the list
+  const items = useMemo(() => saved && saved.map((b) => (b.id in marks ? { ...b, attended: marks[b.id] } : b)), [saved, marks])
+  const [only, setOnly] = useState<Set<string> | null>(null) // "Show only these": kept as they were, so a marked one stays in view
   const [chosen, setTab] = useState<Tab>()
   const emptyUpcoming = useFunLine(EMPTY_UPCOMING), emptyPast = useFunLine(EMPTY_PAST), emptyCancelled = useFunLine(EMPTY_CANCELLED)
   const [cancelling, setCancelling] = useState<string | null>(null)
@@ -66,7 +70,8 @@ function BookedWithMe() {
   const found = wanted ? items?.find((b) => b.id === wanted) : undefined
   useEffect(() => { if (wanted && items) setParams({}, { replace: true }) }, [wanted, items, setParams])
   const tab = chosen ?? (found && (Object.keys(lists) as Tab[]).find((t) => lists[t].includes(found))) ?? 'upcoming'
-  const list = lists[tab]
+  const list = tab === 'past' && only ? lists.past.filter((b) => only.has(b.id)) : lists[tab]
+  const open = tab === 'past' ? notMarked(items, now) : []
   const isNew = useNewMark(host.profile.id, items)
   const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz })
   const groups = new Map<string, HostBooking[]>()
@@ -80,6 +85,16 @@ function BookedWithMe() {
   function lastTime(b: HostBooking) {
     const before = (items ?? []).filter((x) => x.hostNote && x.start < b.start && x.guestEmail.toLowerCase() === b.guestEmail.toLowerCase()).sort((x, y) => y.start.getTime() - x.start.getTime())[0]
     return before ? { day: shortFmt.format(before.start), text: before.hostNote! } : undefined
+  }
+
+  async function mark(b: HostBooking, came: boolean | null) {
+    setMarks((m) => ({ ...m, [b.id]: came }))
+    try {
+      await getStore().markAttended(b.id, came)
+    } catch (e) {
+      setMarks((m) => ({ ...m, [b.id]: b.attended! }))
+      throw e
+    }
   }
 
   async function cancel(b: HostBooking) {
@@ -106,7 +121,7 @@ function BookedWithMe() {
       {question}
       <div role="tablist" aria-label="Bookings" className="mt-4 flex flex-wrap gap-1.5">
         {(['upcoming', 'past', 'cancelled'] as Tab[]).map((t) => (
-          <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => setTab(t)}
+          <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => { setTab(t); setOnly(null) }}
             className={cn('whitespace-nowrap rounded-full border px-3.5 py-1.5 pointer-coarse:py-2.5 text-[14px] capitalize transition-colors', tab === t ? 'border-accent-ink bg-action-tint font-semibold' : 'border-line-strong text-muted-foreground hover:text-ink')}>
             {t} <span className="tabular opacity-70">{items ? lists[t].length : ''}</span>
           </button>
@@ -122,6 +137,13 @@ function BookedWithMe() {
       {wanted && items && !found && <p role="alert" className="mt-4 text-[14px] text-danger">That booking was not found.</p>}
       {/* A failed cancel, or a failed refresh of a list we already show. */}
       {(cancelError || (items !== null && error)) && <p role="alert" className="mt-4 text-[14px] text-danger">{cancelError || error}</p>}
+
+      {(open.length > 0 || (tab === 'past' && only)) && (
+        <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-muted-foreground">
+          <span role="status">{open.length ? `${open.length} ${open.length === 1 ? 'meeting' : 'meetings'} not marked yet.` : 'All marked.'}</span>
+          <button type="button" onClick={() => setOnly(only ? null : new Set(open.map((b) => b.id)))} className="tap font-medium text-accent-ink hover:underline">{only ? 'Show all' : 'Show only these'}</button>
+        </p>
+      )}
 
       {error && items === null ? (
         <LoadError className="mt-6" message={error} onRetry={reload} />
@@ -148,7 +170,9 @@ function BookedWithMe() {
                     found={b === found}
                     lastTime={lastTime(b)}
                     onCancel={tab === 'upcoming' ? cancel : undefined}
-                    remindAs={tab === 'upcoming' ? host.profile.name : undefined}
+                    remindAs={b.start.getTime() > now ? host.profile.name : undefined}
+                    onMark={b.attended !== undefined && b.status === 'confirmed' && b.start.getTime() <= now ? mark : undefined}
+                    over={tab === 'past'}
                   />
                 ))}
               </ul>

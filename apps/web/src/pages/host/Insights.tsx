@@ -9,7 +9,7 @@ import { useMyBookings } from '@/hooks/useMyBookings'
 import { insights, type Change } from '@/lib/insights'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const SOURCES: Record<string, string> = { whatsapp: 'WhatsApp', qr: 'QR code', bio: 'Instagram or LinkedIn bio', email: 'Email signature', maps: 'Google Maps', website: 'Your website', '': 'Link without a tag' }
+const SOURCES: Record<string, string> = { whatsapp: 'WhatsApp', qr: 'QR code', bio: 'Instagram or LinkedIn bio', email: 'Email signature', maps: 'Google Maps', website: 'Your website', host: 'Booked by you', '': 'Link without a tag' }
 const shortDay = (d: string) => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const hour = (h: number) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h)))
 
@@ -55,11 +55,22 @@ export function Insights() {
               </div>
             </>
           )}
+          {i.attendance && <div className="mt-6"><Attendance {...i.attendance} /></div>}
           <div className="mt-6"><RoomCard bookings={items} meetingTypes={host.eventTypes.length} /></div>
           <p className="mt-6 text-[13px] text-muted-foreground">Visits are anonymous and leave out your own. People who ask browsers not to track them aren't counted, so real visits are a little higher.</p>
         </>
       )}
     </div>
+  )
+}
+
+const ENOUGH = 10
+/** How many came, from the host's own marks. A rate of three meetings would say nothing, so it waits for ten. */
+function Attendance({ came, missed, notMarked }: NonNullable<ReturnType<typeof insights>['attendance']>) {
+  const marked = came + missed
+  return (
+    <List title="Did people come?" empty="" rows={[['Came', came], ["Didn't come", missed], ['Not marked', notMarked]]}
+      note={`Meetings of the last 8 weeks. ${marked < ENOUGH ? `Mark ${ENOUGH} meetings to see a rate.` : `Didn't come: ${missed} of ${marked} marked meetings (${Math.round((missed / marked) * 100)}%).`}`} />
   )
 }
 
@@ -100,7 +111,7 @@ function Weeks({ weeks }: { weeks: { from: string; bookings: number }[] }) {
   )
 }
 
-function List({ title, rows, empty }: { title: string; rows: [string, number][]; empty: string }) {
+function List({ title, rows, empty, note }: { title: string; rows: [string, number][]; empty: string; note?: string }) {
   return (
     <section className="rounded-2xl border border-line bg-surface p-5">
       <h2 className="font-sans text-[16px] font-semibold">{title}</h2>
@@ -109,6 +120,7 @@ function List({ title, rows, empty }: { title: string; rows: [string, number][];
           {rows.map(([label, n]) => <li key={label} className="flex justify-between gap-3"><span className="min-w-0 break-words">{label}</span><span className="tabular text-muted-foreground">{n}</span></li>)}
         </ul>
       ) : <p className="mt-3 text-[14px] text-muted-foreground">{empty}</p>}
+      {note && <p className="mt-3 text-[13px] text-muted-foreground">{note}</p>}
     </section>
   )
 }

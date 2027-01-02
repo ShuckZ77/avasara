@@ -1,4 +1,5 @@
 // Ready-written texts a host sends themselves (WhatsApp or their own email app). Nothing is sent by Avasara.
+import { toZoned } from '@core/tz.ts'
 import { GOOGLE_MEET, PHONE_CALL, usesOwnLink, WHATSAPP_CALL } from '@core/model.ts'
 import type { HostBooking } from '@/data/store'
 import { tagged } from './source'
@@ -29,6 +30,36 @@ export function movedText(b: Pick<HostBooking, 'guestName' | 'eventTitle'>, to: 
 /** After the host cancelled a booking, with their booking link so the guest can pick another time. */
 export function cancelledText(b: Pick<HostBooking, 'guestName' | 'eventTitle' | 'start'>, hostName: string, timeZone: string, link: string): string {
   return [`Hi ${first(b.guestName)}, I'm sorry, I had to cancel our ${b.eventTitle} on ${dayAt(b.start, timeZone)}.`, '[Reason, or delete this line]', `Please pick another time here: ${link}\n${first(hostName)}`].join('\n\n')
+}
+
+/** "Mon 11 Jan" */
+export const shortDay = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone }).format(d).replace(',', '')
+const sameDay = (b: Pick<HostBooking, 'start'>, now: Date, timeZone: string) => toZoned(b.start, timeZone).date === toZoned(now, timeZone).date
+
+/** The guest didn't come: no blame, and the link to pick another time. */
+export function missedText(b: Pick<HostBooking, 'guestName' | 'eventTitle' | 'start'>, timeZone: string, link: string, now = new Date()): string {
+  return `Hi ${first(b.guestName)}, we missed each other for our ${b.eventTitle} ${sameDay(b, now, timeZone) ? 'today' : `on ${shortDay(b.start, timeZone)}`}. Pick another time here: ${link}`
+}
+
+/** After a meeting. */
+export function thanksText(b: Pick<HostBooking, 'guestName' | 'eventTitle' | 'start'>, timeZone: string, link: string, now = new Date()): string {
+  return `Thank you for ${sameDay(b, now, timeZone) ? 'today' : `our ${b.eventTitle} on ${shortDay(b.start, timeZone)}`}, ${first(b.guestName)}. To book again: ${link}`
+}
+
+/** The host booked the next meeting for them ("Book next"). `link`: the guest's private one. */
+export function nextText(guestName: string, eventTitle: string, start: Date, timeZone: string, link: string): string {
+  return `Hi ${first(guestName)}, your next ${eventTitle} is on ${shortDay(start, timeZone)}, ${timeFormatter(timeZone).format(start)} (${zoneLongName(timeZone, start)}). To move or cancel: ${link}`
+}
+
+/** "Offer times": a few free times and the link. They are not held, and the text says so. */
+export function offerText(type: { title: string; durationMin: number }, times: Date[], timeZone: string, link: string): string {
+  const one = times.length === 1
+  return [
+    `Hi! I'm free for ${type.title} (${type.durationMin} min) at ${one ? 'this time' : 'these times'}:`,
+    times.map((t) => `- ${shortDay(t, timeZone)}, ${timeFormatter(timeZone).format(t)}`).join('\n') + (times.length ? `\n(${zoneLongName(timeZone, times[0])})` : ''),
+    `Book ${one ? 'it' : 'one'} here: ${link}`,
+    `I can't hold ${one ? 'this time' : 'these times'}, so please book soon. The link shows my other free times too.`,
+  ].join('\n\n')
 }
 
 /** WhatsApp click-to-chat: https://faq.whatsapp.com/5913398998672934 */

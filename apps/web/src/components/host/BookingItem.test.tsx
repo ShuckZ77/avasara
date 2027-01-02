@@ -13,14 +13,14 @@ const actions = (b: HostBooking) => {
   return screen.getAllByRole('link').map((a) => a.textContent).filter((t) => t !== 'Move')
 }
 
-test('a phone call: Call comes first and dials the number with its country code', () => {
-  expect(actions(booking())).toEqual(['Call', 'WhatsApp', 'Remind', 'Email'])
+test('Remind comes first; a phone call also has Call, which dials the number with its country code', () => {
+  expect(actions(booking())).toEqual(['Remind', 'Call', 'WhatsApp', 'Email'])
   expect(screen.getByRole('link', { name: /^Call Rahul Verma/ })).toHaveAttribute('href', 'tel:+919876543210')
   expect(screen.getByRole('link', { name: /^WhatsApp Rahul Verma/ })).toHaveAttribute('href', 'https://wa.me/919876543210')
 })
 
-test.each(['WhatsApp call', 'Google Meet'])('%s: WhatsApp comes first, and there is no Call', (meeting) => {
-  expect(actions(booking({ meeting }))).toEqual(['WhatsApp', 'Remind', 'Email'])
+test.each(['WhatsApp call', 'Google Meet'])('%s: there is no Call', (meeting) => {
+  expect(actions(booking({ meeting }))).toEqual(['Remind', 'WhatsApp', 'Email'])
 })
 
 test('no number: email only, and the reminder goes by email', () => {

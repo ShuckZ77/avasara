@@ -19,7 +19,8 @@ const PART_STYLE: Record<DayPart, { Icon: typeof Sun; key: string }> = {
 interface Props {
   slots: Date[]
   timeZone: string
-  picked: Date | null
+  /** Several, when the host offers times. */
+  picked: Date | Date[] | null
   onPick: (slot: Date) => void
   /** Direction the guest moved (for the slide-in), 1 = forward in time. */
   dir?: 1 | -1
@@ -34,7 +35,9 @@ export function SlotPicker({ slots, timeZone, picked, onPick, dir = 1, maxVisibl
     return g
   }, [slots, timeZone])
 
-  const initial = (picked && dayPart(picked, timeZone)) || DAY_PARTS.find((p) => groups[p].length > 0) || 'Morning'
+  const picks = [picked ?? []].flat()
+  const isPicked = (s: Date) => picks.some((p) => p.getTime() === s.getTime())
+  const initial = (picked instanceof Date && dayPart(picked, timeZone)) || DAY_PARTS.find((p) => groups[p].length > 0) || 'Morning'
   const [part, setPart] = useState<DayPart>(initial)
   const [open, setOpen] = useState(false)
   // Direction the times slide in from: the day change (prop) at first, then the tab the guest moved to.
@@ -45,14 +48,14 @@ export function SlotPicker({ slots, timeZone, picked, onPick, dir = 1, maxVisibl
   const shown = list.slice(0, maxVisible)
   const more = list.slice(maxVisible)
   // Keep a picked time from the hidden rows visible.
-  const expanded = open || (!!picked && more.some((s) => s.getTime() === picked.getTime()))
+  const expanded = open || more.some(isPicked)
 
   if (slots.length === 0) {
     return <p className="py-8 text-center text-sm text-muted-foreground">No times left this day. Try another day.</p>
   }
 
   const slotBtn = (s: Date, i: number) => {
-    const on = picked?.getTime() === s.getTime()
+    const on = isPicked(s)
     return (
       <button
         key={s.getTime()}

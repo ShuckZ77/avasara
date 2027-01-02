@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { CalendarDays, Check, Clock, Code, Copy, ExternalLink, Info, MessageCircle, Video } from 'lucide-react'
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { CalendarClock, Check, Clock, Code, Copy, ExternalLink, Info, MessageCircle, Video } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import type { HostAccount } from '@core/model.ts'
 import { Button } from '@/components/ui/button'
@@ -10,24 +10,23 @@ import { useGoogle } from '@/hooks/useGoogle'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
 import { useSchema } from '@/hooks/useSchema'
-import { BookingItem } from '@/components/host/BookingItem'
 import { toZoned } from '@core/tz.ts'
 import { track } from '@/lib/analytics'
+import { upcoming } from '@/lib/agenda'
 import { shareOnWhatsApp } from '@/lib/host-messages'
 import { hoursLine } from '@/lib/hours'
 import { linkFor } from '@/lib/links'
 import { isLater, nextStep, putOff } from '@/lib/next-step'
 import { forgetLinkState } from '@/lib/routing'
-import { LoadError } from '@/components/layout/LoadError'
-import { cn } from '@/lib/utils'
 import { AlertsCard } from '@/components/host/AlertsCard'
 import { AlertsStep } from '@/components/host/AlertsStep'
 import { useAlerts } from '@/hooks/useAlerts'
-import { useNewMark } from '@/lib/new-mark'
 import { CalendarCard } from '@/components/host/CalendarCard'
 import { NextStep } from '@/components/host/NextStep'
 import { ShareKit } from '@/components/host/ShareKit'
-import { EMPTY_UPCOMING, useFunLine } from '@/lib/fun'
+import { TodayTomorrow } from '@/components/host/TodayTomorrow'
+
+const OfferTimes = lazy(() => import('@/components/host/OfferTimes').then((m) => ({ default: m.OfferTimes })))
 
 /** Home, in the owner's order (2 Jan 2027): the next step, the link, the next meetings, Google, and the setup at a glance. */
 export function Dashboard() {
@@ -57,7 +56,7 @@ export function Dashboard() {
       {/* Last in line: only once nothing above is waiting, and we know how Google stands. */}
       {!step && !welcome && (!google.cloud || google.status) && !!bookings.items?.length && <AlertsStep {...alerts} />}
       <div className="stagger" style={at(2)}><LinkCard host={host} quiet={!!step} /></div>
-      <UpcomingPreview {...bookings} className="stagger" style={at(3)} />
+      <TodayTomorrow {...bookings} className="stagger" style={at(3)} />
       <div className="stagger" style={at(4)}><CalendarCard google={google} asked={step?.kind === 'connect'} /></div>
       <AlertsCard {...alerts} />
       <SetupCard host={host} style={at(5)} />
@@ -128,16 +127,12 @@ function Greeting({ welcome, connected, items, style }: { welcome: boolean; conn
   )
 }
 
-/** Bookings still to come, soonest first. */
-function upcoming(items: HostBooking[] | null, now: number) {
-  return (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() >= now).sort((a, b) => a.start.getTime() - b.start.getTime())
-}
-
 /** `quiet`: the next step above is the one gold button, so copying steps back. */
 function LinkCard({ host, quiet }: { host: HostAccount; quiet: boolean }) {
   const { copied, copy } = useCopy()
   const url = linkFor(host.profile.handle)
   const local = getStore().kind === 'local'
+  const [offering, setOffering] = useState(false)
 
   const cut = url.lastIndexOf('/') + 1
   return (
@@ -161,52 +156,15 @@ function LinkCard({ host, quiet }: { host: HostAccount; quiet: boolean }) {
             <ExternalLink className="size-4" aria-hidden="true" />See my page
           </Link>
         </Button></Tip>
+        {host.eventTypes.some((e) => e.active) && <Button variant="outline" aria-expanded={offering} onClick={() => setOffering(!offering)}><CalendarClock className="size-4" aria-hidden="true" />Offer times</Button>}
       </div>
+      {offering && <Suspense fallback={<div aria-busy="true" className="loading-in mt-4 h-48 rounded-xl bg-muted" />}><OfferTimes host={host} /></Suspense>}
       <ShareKit url={url} name={host.profile.name} handle={host.profile.handle} />
       {local && (
         <p className="mt-4 flex items-start gap-2 text-[13px] text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
           <span>Local mode: this link works in this browser only. Once accounts are connected, it works for everyone.{import.meta.env.DEV && <> <Link to="/db" className="font-medium">See the local database</Link></>}</span>
         </p>
-      )}
-    </section>
-  )
-}
-
-/** Next three bookings, with a link to the full list. */
-function UpcomingPreview({ items, error, reload, className, style }: ReturnType<typeof useMyBookings> & { className?: string; style?: CSSProperties }) {
-  const { host } = useHostArea()
-  const emptyLine = useFunLine(EMPTY_UPCOMING)
-  const [now] = useState(() => Date.now())
-  const tz = host.profile.timeZone
-  const next = upcoming(items, now)
-  const isNew = useNewMark(host.profile.id, items, next.slice(0, 3))
-  const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })
-  const dayOf = (b: HostBooking) => toZoned(b.start, tz).date
-  const today = toZoned(new Date(now), tz).date
-  return (
-    <section aria-labelledby="h-bookings" className={cn('rounded-2xl border border-line bg-surface p-5', className)} style={style}>
-      <h2 id="h-bookings" className="flex items-center gap-2.5 font-sans text-[16px] font-semibold">
-        <span className="grid size-8 place-items-center rounded-lg bg-action-tint text-accent-ink"><CalendarDays className="size-4" aria-hidden="true" /></span>Upcoming
-        {next.length > 0 && <span className="tabular swap rounded-full bg-action-tint px-2 text-[12.5px]">{next.length}</span>}
-        <Link to="/app/bookings" className="tap ml-auto rounded-full px-2.5 py-1 text-[13px] font-medium transition-colors hover:bg-action-tint">See all</Link>
-      </h2>
-      {error && items === null ? (
-        <LoadError className="mt-3" message={error} onRetry={reload} />
-      ) : items === null ? (
-        <div aria-busy="true" className="loading-in mt-3 h-14 rounded-xl bg-muted" />
-      ) : next.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">No upcoming bookings. <span className="text-accent-ink">{emptyLine}</span></p>
-      ) : (
-        <div className="mt-3 grid gap-2">
-          {next.slice(0, 3).map((b, i, shown) => (
-            <div key={b.id} className="stagger" style={{ '--d': i + 1 } as CSSProperties}>
-              {/* Each day is named once, above its first meeting. */}
-              {(i === 0 || dayOf(shown[i - 1]) !== dayOf(b)) && <p className={cn('mb-1 text-[12.5px] font-medium text-muted-foreground', i > 0 && 'mt-2')}>{dayOf(b) === today ? 'Today' : dayFmt.format(b.start)}</p>}
-              <ul><BookingItem b={b} timeZone={tz} isNew={isNew(b)} compact /></ul>
-            </div>
-          ))}
-        </div>
       )}
     </section>
   )
