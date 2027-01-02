@@ -29,6 +29,7 @@ import { track } from '@/lib/analytics'
 import type { BookFor } from '@/lib/book-next'
 import { dayPart } from '@/lib/format'
 import { detailProblems, phonePrefix, type DetailErrors, type Details } from '@/lib/guest-details'
+import { firstName } from '@/lib/first-name'
 import { pageFailed } from '@/lib/page-failed'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
@@ -125,7 +126,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
   const [notice, setNotice] = useState<string | null>(null)
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null)
   const [details, setDetails] = useState<Details>(() => ({ name: bookFor?.name ?? '', email: bookFor?.email ?? '', phone: bookFor?.phone ?? phonePrefix(initialTimeZone()), notes: '' }))
-  const forName = bookFor && details.name.trim().split(/\s+/)[0]
+  const forName = bookFor && firstName(details.name)
   const [errors, setErrors] = useState<DetailErrors>({})
   const bot = useBotCheck(store.kind === 'local' ? undefined : botCheckKey()) // never in the demo
   const [formNotice, setFormNotice] = useState<string | null>(null)
@@ -283,7 +284,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
       // Taken right after a lost answer for this same time: most likely their own booking went through.
       const mine = code === 'AVA-3001' && lostTry.current === pick!.getTime()
       lostTry.current = null
-      setNotice(mine ? `That time is now booked, most likely by you a moment ago. Check your email for the invite, or contact ${host.name.split(' ')[0]}, before booking again.` : (err as AvasaraError).message)
+      setNotice(mine ? `That time is now booked, most likely by you a moment ago. ${bookFor ? 'Look in Bookings' : `Check your email for the invite, or contact ${host.name.split(' ')[0]},`} before booking again.` : (err as AvasaraError).message)
       setPick(null)
       setRefresh((n) => n + 1)
       setStep('time')
@@ -384,6 +385,7 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
 
         {/* Steps */}
         <section className="relative self-start rounded-2xl border border-line bg-surface p-4 sm:p-6" aria-live="polite">
+          {bookFor && (step === 'type' || step === 'time') && <ForWhom name={bookFor.name} />}
           {host.paused ? (
             // The host's Google connection has been broken for 48 hours, so times can't be checked (server: isPaused).
             <div role="status" className="py-6 text-center">
@@ -395,7 +397,6 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
           ) : <>
           {step === 'type' && (
             <div className="enter">
-              {bookFor && <ForWhom name={bookFor.name} />}
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">What would you like to book?</h1>
               <ul className="mt-5 grid gap-3">
                 {host.eventTypes.map((t) => (
@@ -425,7 +426,6 @@ function Booking({ host, now: nowProp, bookFor }: { host: HostView; now?: Date; 
 
           {step === 'time' && event && !slotsError && day && (
             <div className="enter">
-              {bookFor && <ForWhom name={bookFor.name} />}
               <div className="flex items-center justify-between gap-3">
                 <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Pick a time</h1>
                 <div className="flex items-center gap-1">

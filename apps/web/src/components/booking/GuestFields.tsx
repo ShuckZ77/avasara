@@ -29,7 +29,7 @@ export function GuestFields({ details, onChange, errors, event, hostName, demo, 
       <Field id="f-phone" label={onWhatsApp ? 'WhatsApp number' : byPhone ? 'Phone' : 'Phone (optional)'} hint={forGuest ? (byPhone ? `You will call ${forGuest} on ${onWhatsApp ? 'WhatsApp at this number. Include the country code' : 'this number'}.` : `So you can reach ${forGuest}.`) : byPhone ? `${hostName} will call you on ${onWhatsApp ? 'WhatsApp at this number. Include the country code' : 'this number'}.` : `So ${hostName} can reach you about this meeting.`} error={errors.phone}>
         <Input id="f-phone" maxLength={20} type="tel" inputMode="tel" autoComplete="tel" value={details.phone} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'f-phone-err' : 'f-phone-hint'} onChange={(e) => onChange({ ...details, phone: e.target.value })} />
       </Field>
-      <Field id="f-notes" label="Anything to share before the call? (optional)">
+      <Field id="f-notes" label={forGuest ? 'Note for this meeting (optional)' : 'Anything to share before the call? (optional)'}>
         <textarea id="f-notes" maxLength={1000} rows={3} placeholder={demo ? PLACEHOLDER.guestNotes : 'For example, what you would like to talk about.'} value={details.notes} onChange={(e) => onChange({ ...details, notes: e.target.value })} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" />
       </Field>
     </div>
