@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Version **v0.10.0**, then 30 Dec: Phase 0.1-0.3 (Avasara calendar for everyone, non-sensitive permissions only); 2 Jan 2027: full audit and its bug fixes (calendar retries, lost answers, clearer errors, privacy text)
-- State: unit, e2e, clean-link e2e and phone tour green; migrations 0001-0014 applied; **0015 is built, run it after the release** (`docs/database-changes.md`). **All of P1 (a-d) is built, not released**: P1d added names in link previews, `/status`, problem counting, Google in setup, the shorter My Home, a link per meeting, next free time. Watch the first CI run of the new `release` job and its test address
-- Next: owner sets Cloudflare Functions to "Fail open" (`modules/whatsapp.md`), release P1, run 0015, share a link on WhatsApp to see the name; owner adds two backup secrets and picks an outside status check; then PF (front page). Build order in the PM repo, `docs/avasara-plan.html`
+- Version **v0.10.0**, then 2 Jan 2027: audit fixes; P1 (link previews with the name, `/status`, safety fixes, Google in setup, shorter My Home, address, Zoom/Teams); P2 alerts and the New mark; new front page; two guides; download my data and delete my account
+- State: unit, e2e, clean-link e2e and phone tour green; migrations 0001-0014 applied, **0015 waits for the owner** (`docs/database-changes.md`). Alerts stay hidden until 0015 is run and `VAPID_KEY` exists (`docs/modules/alerts.md`)
+- Next: P3 (two ranges a day, days off from-to, cut-off with "I can't come", events deleted in Google, migration 0016), then own questions. Owner: run 0015, Cloudflare Functions "Fail open", backup secrets, alert key, turn off Supabase's database audit log. Build order in the PM repo, `docs/avasara-plan.html`
 - Owner setup done: Calendar, Sheets, Drive APIs; secrets; VITE_GOOGLE_CLIENT_ID; Search Console verified; app In production
 - Agent used: Claude Code (Opus 5.6), 2027-01-02
 
