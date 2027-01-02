@@ -5,13 +5,14 @@
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
 import { inviteFor, tellGoogle } from './calendar-sync.ts'
 import { changeUntil } from './core/changes.ts'
-import { AvasaraError, hostCalls, IN_PERSON, linkInName, usesOwnLink } from './core/model.ts'
+import { AvasaraError, hostCalls, IN_PERSON, linkInName, nameFromGoogle, usesOwnLink } from './core/model.ts'
 import { checkAnswers, plainText, questionsFrom, type Answer } from './core/questions.ts'
 import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
 import { PAUSE_AFTER_BROKEN_MS } from './core/limits.ts'
 import type { NewEvent } from './google.ts'
+import type { GooglePerson } from './google-id.ts'
 import { noGuard, type Guard } from './guard.ts'
 import type { SheetBooking } from './sheet-row.ts'
 
@@ -127,6 +128,7 @@ const MESSAGES: Record<string, string> = {
   'AVA-3010': "This meeting has already started, so it can't be moved or cancelled here. Contact the host instead.",
   'AVA-3011': "It's too late to change this booking here. Contact the host.",
   'AVA-3012': 'The questions changed. Check your answers and confirm again.',
+  'AVA-3013': 'This host asks guests to sign in with Google. Sign in and confirm again.',
 }
 const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code] ?? 'Something went wrong. Try again.') }
 
@@ -210,6 +212,7 @@ const publicType = (row: EventTypeRow) => ({
   ...Object.fromEntries(PUBLIC_TYPE.map((k) => [k, row[k]])) as unknown as EventTypeRow,
   // Once migration 0016 has been run.
   ...(row.change_notice_min === undefined ? {} : { change_notice_min: row.change_notice_min }), ...(row.questions === undefined ? {} : { questions: questionsFrom(row.questions) }),
+  ...(row.guest_google === undefined ? {} : { guest_google: row.guest_google }),
 })
 
 /** POST slots { action: 'page', handle, from, to } -> profile + active meeting types + first free times.
@@ -256,22 +259,36 @@ export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log
   return action === 'page' ? page(input, ...rest) : action === 'card' ? card(input, rest[0], rest[1], rest[4]) : slots(input, ...rest)
 }
 
-/** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes?, answers? }, source?, botToken? } -> receipt with the private token.
- *  `how.api`: the host's own program books, so the host's questions are not asked. */
-export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard, how: { api?: true } = {}): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; address?: string; changeUntil?: string; invited: boolean; /** Google is being tried again in the background. */ inviteLater?: true }> {
+/** Who is asking, as the SERVER found out (an API key, a session). Never set from what the browser sent. */
+export interface BookedBy {
+  /** The host's own program: their questions are not asked, nor for a Google sign-in. */
+  api?: true
+  /** The host, for a guest ("Book next", hostBook in host-api.ts): no Google sign-in is asked. */
+  host?: true
+  /** Checks a guest's Google sign-in (google-id.ts). Null: refused. Throws when Google's keys can't be read. */
+  google?: (credential: string) => Promise<GooglePerson | null>
+}
+
+/** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes?, answers?, credential? }, source?, botToken? } -> receipt with the private token.
+ *  `credential`: the guest's Google sign-in. When the meeting asks for one, name and email come from it, not from the form. */
+export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard, how: BookedBy = {}): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; address?: string; changeUntil?: string; invited: boolean; /** Google is being tried again in the background. */ inviteLater?: true }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
   const start = time(b, 'start')
   const g = asBody(b.guest)
-  const name = plainText(str(g, 'name', ANY, { max: 80 }) ?? '')
-  const email = (str(g, 'email', ANY, { max: 254 }) ?? '').trim()
+  const credential = str(g, 'credential', ANY, { optional: true, max: 4096 })
+  let name = plainText(str(g, 'name', ANY, { optional: !!credential, max: 80 }) ?? '')
+  let email = (str(g, 'email', ANY, { optional: !!credential, max: 254 }) ?? '').trim()
   const phone = str(g, 'phone', PHONE, { optional: true, max: 20 })
   const notes = plainText(str(g, 'notes', ANY, { optional: true, max: 1000 }) ?? '')
   const source = str(b, 'source', SOURCE, { optional: true, max: 20 })
   const botToken = str(b, 'botToken', ANY, { optional: true, max: 2048 })
-  if (name.length < 2 || !EMAIL.test(email)) fail('AVA-2005')
-  if (linkInName(name)) throw new AvasaraError('AVA-2005', 'Enter your name without a link.')
+  const checkPerson = () => {
+    if (name.length < 2 || !EMAIL.test(email)) fail('AVA-2005')
+    if (linkInName(name)) throw new AvasaraError('AVA-2005', 'Enter your name without a link.')
+  }
+  if (!credential) checkPerson()
 
   const now = clock.now()
   const [found] = await Promise.all([db.hostByHandle(handle, sinceFor(now)), guard.visitor('book', botToken)])
@@ -281,6 +298,9 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   if (byPhone && !phone) fail('AVA-2005') // the host calls the guest, so a number is needed
   if (await isPaused(calendars, ctx.profile.id, now, log)) fail('AVA-3009')
   const erow = host.eventTypes.find((e) => e.id === ctx.eventType.id)!
+  const person = erow.guest_google && !how.api && !how.host ? (credential && await how.google?.(credential)) || fail('AVA-3013') : null
+  if (person) { name = nameFromGoogle(person.name, person.email); email = person.email }
+  if (credential) checkPerson()
   const given = how.api ? null : checkAnswers(questionsFrom(erow.questions), g.answers)
   if (given && !given.ok) return fail('AVA-3012')
   const [cal, details] = await Promise.all([
@@ -304,6 +324,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
     status: 'confirmed' as const, source: source ?? null, manage_token_hash: await sha256(token),
     // Migration 0016 has been run: the meeting's rule is kept with the booking, so changing the meeting never changes it.
     ...(erow.change_notice_min === undefined ? {} : { change_notice_min: erow.change_notice_min, answers: given?.answers.length ? given.answers : null }),
+    ...(erow.guest_google === undefined ? {} : { guest_verified: !!person }),
   }
   const saved: BookingRecord = { ...row, created_at: now.toISOString(), google_event_id: null, meet_url: null }
   try {

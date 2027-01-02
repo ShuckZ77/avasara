@@ -679,6 +679,97 @@ describe('the host\'s own questions', () => {
   })
 })
 
+describe('guests sign in with Google (guest_google)', () => {
+  const START = '2027-01-04T04:30:00Z'
+  const on = { change_notice_min: 1440, questions: [], guest_google: true }
+  const rahul = async (credential: string) => (credential === 'good' ? { name: 'Rahul G', email: 'rahul.google@example.com' } : credential === 'short' ? { name: 'R', email: 'ravi@example.com' } : credential === 'link' ? { name: 'www.win.example', email: 'w@example.com' } : null)
+  const ask = (db: Db, g: object, how: object = { google: rahul }, guard = noGuard) => book({ handle: 'anita', eventSlug: 'intro', start: START, guest: g }, db, clock, undefined, undefined, undefined, guard, how)
+  const host = (who: string | null, db: Db, more: object = {}) => ({ userFromJwt: async (jwt: string) => (jwt === 'good' ? who : null), db, clock, calendars: { forHost: async () => null }, sheets: { forHost: async () => null }, guard: noGuard, log: () => {}, ...more })
+  const next = { action: 'host-book', handle: 'anita', eventSlug: 'intro', start: START, guest }
+
+  it('the page says so, and only once the database knows', async () => {
+    const q = { action: 'page', handle: 'anita', from: week.from, to: week.to }
+    expect((await page(q, memoryDb(on).db, clock)).eventTypes[0].guest_google).toBe(true)
+    expect((await page(q, memoryDb().db, clock)).eventTypes[0]).not.toHaveProperty('guest_google')
+  })
+  it('no sign-in, a refused one, or a server that can\'t check: AVA-3013, before anything is counted or saved', async () => {
+    const { db, rows } = memoryDb(on)
+    let counted = 0
+    const guard = { ...noGuard, booking: async () => { counted++ } }
+    expect(await code(ask(db, guest, undefined, guard))).toBe('AVA-3013')
+    expect(await code(ask(db, { ...guest, credential: 'old' }, undefined, guard))).toBe('AVA-3013')
+    expect(await code(ask(db, { ...guest, credential: 'good' }, {}, guard))).toBe('AVA-3013')
+    expect(await code(ask(db, { ...guest, credential: 'x'.repeat(4097) }, undefined, guard))).toBe('AVA-2005')
+    expect([rows.length, counted]).toEqual([0, 0])
+  })
+  it('what the browser sends can\'t switch it off', async () => {
+    const { db, rows } = memoryDb(on)
+    const extra = { asHost: true, host: true, api: true, source: 'host', guest_google: false }
+    expect(await code(book({ handle: 'anita', eventSlug: 'intro', start: START, ...extra, guest: { ...guest, ...extra, guest_verified: true } }, db, clock, undefined, undefined, undefined, undefined, { google: rahul }))).toBe('AVA-3013')
+    expect(rows).toEqual([])
+  })
+  it('name and email come from Google, whatever was typed, and the limits count that email', async () => {
+    const { db, rows } = memoryDb(on)
+    const counted: string[] = []
+    await ask(db, { ...guest, credential: 'good' }, undefined, { ...noGuard, booking: async (_h: string, email: string) => { counted.push(email) } })
+    expect(rows[0]).toMatchObject({ guest_name: 'Rahul G', guest_email: 'rahul.google@example.com', guest_verified: true })
+    expect(counted).toEqual(['rahul.google@example.com'])
+  })
+  it('without a typed name and email too; a name Google has too short becomes the start of the address; one with a link is refused', async () => {
+    const { db, rows } = memoryDb(on)
+    expect(await code(ask(db, { credential: 'link' }))).toBe('AVA-2005')
+    await ask(db, { credential: 'short' })
+    expect(rows[0]).toMatchObject({ guest_name: 'ravi', guest_verified: true })
+  })
+  it('Google\'s keys can\'t be read: an error to try again, never a booking', async () => {
+    const { db, rows } = memoryDb(on)
+    await expect(ask(db, { ...guest, credential: 'good' }, { google: async () => { throw new Error('google keys') } })).rejects.toThrow('google keys')
+    expect(rows).toEqual([])
+  })
+  it('switch off, or before 0016: a sign-in is ignored and proves nothing', async () => {
+    for (const o of [{ ...on, guest_google: false }, {}]) {
+      const { db, rows } = memoryDb(o)
+      await ask(db, { ...guest, credential: 'good' })
+      expect(rows[0]).toMatchObject({ guest_name: 'Rahul Verma', guest_email: 'rahul@example.com' })
+      expect(rows[0].guest_verified ?? false).toBe(false)
+      expect('guest_verified' in rows[0]).toBe('guest_google' in o)
+    }
+  })
+  it('the host\'s own program (API key) may still book', async () => {
+    const { db, rows } = memoryDb(on)
+    await ask(db, guest, { api: true })
+    expect(rows[0]).toMatchObject({ guest_email: 'rahul@example.com', guest_verified: false })
+  })
+
+  it('Book next: the host\'s own session books for the guest; no session, another host or another page does not', async () => {
+    const { hostBook } = await import('./host-api.ts')
+    const { db, rows } = memoryDb(on)
+    expect(await code(hostBook(next, null, host(H, db)))).toBe('AVA-1001')
+    expect(await code(hostBook(next, 'Bearer bad', host(H, db)))).toBe('AVA-1001')
+    expect(await code(hostBook(next, 'Bearer good', host('22222222-2222-4222-8222-222222222222', db)))).toBe('AVA-2001')
+    expect(await code(hostBook({ ...next, handle: 'someone-else' }, 'Bearer good', host(H, db)))).toBe('AVA-2001')
+    expect(rows).toEqual([])
+    const r = await hostBook({ ...next, source: 'whatsapp' }, 'Bearer good', host(H, db))
+    expect(r.token).toMatch(/^[0-9a-f]{32}$/)
+    expect(rows[0]).toMatchObject({ host_id: H, guest_email: 'rahul@example.com', guest_verified: false, source: 'host' })
+  })
+  it('Book next: same free times, questions and limits as any booking; no bot check, and no alert to the host who did it', async () => {
+    const { hostBook } = await import('./host-api.ts')
+    const { db } = memoryDb({ ...on, questions: [{ id: 'aaaa', type: 'short', label: 'Topic', required: true }] })
+    const seen: string[] = []
+    const deps = host(H, db, {
+      guard: { ...noGuard, visitor: async () => { seen.push('visitor') }, booking: async () => { seen.push('booking') } },
+      sheets: { forHost: async () => null, notify: async () => { seen.push('alert') } },
+    })
+    expect(await code(hostBook(next, 'Bearer good', deps))).toBe('AVA-3012')
+    const full = { ...next, guest: { ...guest, answers: { aaaa: 'Algebra' } } }
+    expect(await code(hostBook({ ...full, start: '2027-01-04T20:30:00Z' }, 'Bearer good', deps))).toBe('AVA-3005')
+    await hostBook(full, 'Bearer good', deps)
+    expect(await code(hostBook(full, 'Bearer good', deps))).toBe('AVA-3001')
+    expect(seen).toEqual(['booking'])
+  })
+})
+
 describe('moving next to another meeting', () => {
   it('a busy block that joins the booking to the meeting before it does not refuse a small shift', async () => {
     const { db } = memoryDb({ interval_min: 15 })

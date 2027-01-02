@@ -3,7 +3,7 @@
 import { removeEvent } from './calendar-sync.ts'
 import { NOTE_MAX } from './core/limits.ts'
 import { AvasaraError } from './core/model.ts'
-import { changeBooking, type BookingRecord, type Calendars, type Clock, type Db, type GuestView, type Sheets } from './booking-api.ts'
+import { book, changeBooking, type BookingRecord, type Calendars, type Clock, type Db, type GuestView, type Sheets } from './booking-api.ts'
 import type { Guard } from './guard.ts'
 
 export interface HostDeps {
@@ -88,6 +88,18 @@ export interface HostChangeDeps {
   sheets: Sheets
   guard: Guard
   log: (line: Record<string, unknown>) => void
+}
+
+/** POST host-actions { action: 'host-book', ...what `book` takes } -> the same receipt ("Book next").
+ *  The host books for a guest on their OWN page, so the guest need not sign in with Google. That it is the host comes only
+ *  from the session. Free times, questions and the limits per host and email stay; the session replaces the bot check. */
+export async function hostBook(input: unknown, authHeader: string | null, d: HostChangeDeps): ReturnType<typeof book> {
+  const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const jwt = /^Bearer (.+)$/.exec(authHeader ?? '')?.[1]
+  const hostId = (jwt && (await d.userFromJwt(jwt))) || fail('AVA-1001', 'Please sign in again.')
+  const own = (await d.db.hostById(hostId, d.clock.now()))?.profile.handle
+  if (!own || body.handle !== own) return fail('AVA-2001', "This booking link doesn't exist.")
+  return book({ ...body, source: 'host' }, d.db, d.clock, d.calendars, d.log, { forHost: (h) => d.sheets.forHost(h) }, { ...d.guard, visitor: async () => {} }, { host: true })
 }
 
 /** POST host-actions { action: 'host-get', id } | { action: 'host-move', id, start }

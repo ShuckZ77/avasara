@@ -35,6 +35,8 @@ export const wantsMeet = (meeting: string) => !hostCalls(meeting) && meeting !==
 
 /** A guest's name becomes the title of an invite sent from the host's account, so no link may hide in it. */
 export const linkInName = (name: string) => /https?:|www\.|:\/\//i.test(name)
+/** From a Google account. Its name can be empty or one letter: then the start of the address, or all of it. */
+export const nameFromGoogle = (name: string, email: string) => ([name, email.split('@')[0]].find((n) => n.trim().length >= 2) ?? email).slice(0, 80)
 
 /** `event_types`: one bookable meeting. */
 export interface EventType extends EventRules {
@@ -57,6 +59,8 @@ export interface EventType extends EventRules {
   changeNoticeMin?: number
   /** The host's own questions to guests, part of the public page. Missing: not available yet (before 0016). */
   questions?: Question[]
+  /** Guests must sign in with Google, which proves their email. Missing: not available yet (before 0016). */
+  guestGoogle?: boolean
   /** The host's private details (link, words, address) couldn't be read: missing here doesn't mean empty. */
   detailsUnknown?: true
 }
