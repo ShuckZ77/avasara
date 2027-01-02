@@ -532,6 +532,8 @@ describe.each([
     await expect(rename(D, 'cara')).rejects.toMatchObject({ code: '23505' }) // the app says "That link name is taken"
     await expect(as('authenticated', E, `insert into public.profiles (id, handle, name) values ('${E}', 'cara', 'E')`)).rejects.toMatchObject({ code: '23505' })
     expect([await taken(D, 'cara'), await taken(C, 'cara')]).toEqual([true, false])
+    await as('authenticated', C, 'update public.profiles set handle = null where id = $1', [C]) // given up, no new one: kept too
+    expect([await taken(D, 'cara-new'), await taken(C, 'cara-new')]).toEqual([true, false])
     await rename(C, 'cara') // its owner takes it back
     expect(await kept(`host_id = '${C}'`)).toEqual(['cara-new'])
 

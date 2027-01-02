@@ -33,7 +33,7 @@ begin
     end if;
     return old;
   end if;
-  if new.handle is null or (tg_op = 'UPDATE' and new.handle is not distinct from old.handle) then return new; end if;
+  if new.handle is not distinct from (case when tg_op = 'UPDATE' then old.handle end) then return new; end if;
   -- One at a time per name, in a fixed order. Otherwise someone could take a name in the moment its owner gives it up.
   perform pg_advisory_xact_lock(hashtext('handle' || x.n)) from (
     select u.n from unnest(array[new.handle, case when tg_op = 'UPDATE' then old.handle end]) as u(n) where u.n is not null order by 1) x;

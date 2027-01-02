@@ -34,7 +34,7 @@ The site (Cloudflare) and the server functions (Supabase) go live together, minu
 3. **Only the functions are wrong and the tests can't run:** check out the last good commit and deploy them by hand with the command in AGENTS.md ("Functions"). Then do step 1.
 4. **Check:** `/functions/v1/health` says `"ok":true`, open your booking page, and run "Health check" under GitHub Actions.
 
-**Database steps are not undone by any of this.** Migrations are pasted by hand and stay. Ours mostly add things, and old code ignores what it doesn't know, so usually leave them. Never delete a column or table in a hurry: write a new migration that puts it right, and take a backup first (`backup.md`). If a migration REMOVED something (0014 and 0015 did), code from before it may fail: fix forward instead of going back past it.
+**Database steps are not undone by any of this.** Migrations are pasted by hand and stay. Ours mostly add things, and old code ignores what it doesn't know, so usually leave them. Never delete a column or table in a hurry: write a new migration that puts it right, and take a backup first (`backup.md`). If a migration REMOVED something (0014 and 0015 did), code from before it may fail: fix forward instead of going back past it. After 0015, a site from before Jan 2027 can't check link names: new hosts get stuck on the first step of setup.
 
 **Functions from before "Zoom" and "Microsoft Teams" were place names** (Jan 2027) would add a Google Meet link to those meetings and leave out the host's own. Fix forward there too.
 
