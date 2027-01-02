@@ -16,7 +16,7 @@ function setup(notice?: number) {
   const host = (): HostData => ({
     profile: { id: H, handle: 'anita', name: 'Anita Rao', headline: null, time_zone: 'Asia/Kolkata', place: null, role: 'host', created_at: '' },
     eventTypes: [{ id: 'e1', host_id: H, slug: 'intro', title: 'Intro call', description: null, meeting: 'Google Meet', duration_min: 30, interval_min: null, buffer_before_min: 0, buffer_after_min: 0, min_notice_min: 0, window_days: 60, daily_cap: null, active: true, created_at: '', ...(notice === undefined ? {} : { change_notice_min: notice }) }],
-    weekly: [1, 2, 3, 4, 5].map((weekday) => ({ host_id: H, weekday, start_min: 540, end_min: 720 })), overrides: [], bookings: [],
+    weekly: [1, 2, 3, 4, 5].map((weekday) => ({ host_id: H, weekday, start_min: 540, end_min: 720 })), overrides: [], bookings: rows.filter((r) => r.status === 'confirmed'),
   })
   const db: Db = {
     hostByHandle: async () => host(), hostById: async () => host(), bookingById: async (id) => rows.find((r) => r.id === id) ?? null,
@@ -56,6 +56,15 @@ describe("the guest's page", () => {
   })
 })
 
+it('a late cancel frees the time: someone else can book it', async () => {
+  const { db, rows, booked } = setup(1440)
+  const r = await booked()
+  await expect(booked()).rejects.toMatchObject({ code: 'AVA-3001' })
+  await manage({ action: 'cancel', id: r.id, token: r.token, cantCome: true }, db, at('2027-01-06T03:00:00Z'))
+  expect(rows[0]).toMatchObject({ status: 'cancelled', late_cancel: true })
+  expect((await booked()).start).toBe(START)
+})
+
 it('the host\'s alert tells a late cancel from an ordinary one', async () => {
   const { db, booked } = setup(1440)
   const titles: string[] = []
@@ -73,12 +82,15 @@ describe('removed in Google', () => {
     const calls: string[] = []
     return { calls, g: { clientId: '', clientSecret: '', fetch: (async (u: string) => { calls.push(String(u)); return new Response(JSON.stringify(body), { status }) }) as unknown as typeof fetch } as GoogleDeps }
   }
-  it('only an event Google itself calls cancelled counts; it is asked for nothing but the status', async () => {
-    const gone = g(200, { status: 'cancelled' })
+  it('only an event Google itself calls cancelled counts; it is asked for nothing else', async () => {
+    const gone = g(200, { status: 'cancelled', organizer: { self: true } })
     expect(await eventDeleted(gone.g, 'at', 'evt1', 'cal@group')).toBe(true)
-    expect(gone.calls).toEqual(['https://www.googleapis.com/calendar/v3/calendars/cal%40group/events/evt1?fields=status'])
+    expect(gone.calls).toEqual(['https://www.googleapis.com/calendar/v3/calendars/cal%40group/events/evt1?fields=status,organizer/self'])
     expect(await eventDeleted(g(200, { status: 'confirmed' }).g, 'at', 'evt1')).toBe(false)
     expect(await eventDeleted(g(200, {}).g, 'at', 'evt1')).toBe(false)
+    // Moved to another calendar: Google leaves this behind, and the meeting still happens.
+    expect(await eventDeleted(g(200, { status: 'cancelled' }).g, 'at', 'evt1')).toBe(false)
+    expect(await eventDeleted(g(200, { status: 'cancelled', organizer: {} }).g, 'at', 'evt1')).toBe(false)
     // "Not found" can also mean "this account may not see it" (another calendar, another Google account).
     await expect(eventDeleted(g(404, {}).g, 'at', 'evt1')).rejects.toThrow()
   })
@@ -97,6 +109,11 @@ describe('removed in Google', () => {
     const { d, log } = deps(async (id) => { if (id === 'evt-c') throw new Error('down'); return id === 'evt-b' })
     expect(await removedInGoogle('Bearer good', d)).toEqual({ ids: ['b'] })
     expect(log).toHaveLength(1)
+  })
+  it('the whole calendar out of reach: one line in the log, not one per event', async () => {
+    const { d, log } = deps(async () => { throw new Error('not found') })
+    expect(await removedInGoogle('Bearer good', d)).toEqual({ ids: [] })
+    expect(log).toEqual([{ calendar: 'removed', failed: 'Error', times: 3 }])
   })
   it('Google not connected, or broken: nothing, and no error', async () => {
     const yes = async () => true

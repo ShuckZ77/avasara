@@ -71,9 +71,11 @@ export interface RemovedDeps extends Pick<HostDeps, 'userFromJwt' | 'calendars' 
 export async function removedInGoogle(authHeader: string | null, d: RemovedDeps): Promise<{ ids: string[] }> {
   const jwt = /^Bearer (.+)$/.exec(authHeader ?? '')?.[1]
   const hostId = (jwt && (await d.userFromJwt(jwt))) || fail('AVA-1001', 'Please sign in again.')
-  const failed = (e: unknown) => { d.log({ calendar: 'removed', failed: e instanceof Error ? e.name : 'error' }); return null }
+  const failures: string[] = []
+  const failed = (e: unknown) => { failures.push(e instanceof Error ? e.name : 'error'); return null }
   const [list, cal] = await Promise.all([d.upcomingEvents(hostId), d.calendars.forHost(hostId).catch(failed)])
   const gone = await Promise.all(list.map((b) => cal?.deleted?.(b.google_event_id, b.google_calendar_id).catch(failed)))
+  if (failures.length) d.log({ calendar: 'removed', failed: failures[0], times: failures.length }) // one line, however many events
   return { ids: list.filter((_, i) => gone[i]).map((b) => b.id) }
 }
 

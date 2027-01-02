@@ -172,12 +172,15 @@ export async function cancelEvent(g: GoogleDeps, token: string, eventId: string,
   return 'removed'
 }
 
-/** Was this event deleted in Google Calendar? Only its status is asked for (`fields`), and only "cancelled" is a yes: "get"
- *  always returns deleted events that way. Not found can also mean "not this account's", so that throws.
+/** Was this event deleted in Google Calendar? "get" returns deleted events as "cancelled", but an event moved to another
+ *  calendar leaves a "cancelled" one behind too. Only on the organizer's calendar does a deleted one keep its details, so
+ *  `organizer.self` tells them apart. Not found can also mean "not this account's", so that throws.
+ *  https://developers.google.com/workspace/calendar/api/v3/reference/events#status
  *  https://developers.google.com/workspace/calendar/api/v3/reference/events/get
  *  https://developers.google.com/workspace/calendar/api/guides/performance#partial-response */
 export async function eventDeleted(g: GoogleDeps, token: string, eventId: string, calendarId = 'primary'): Promise<boolean> {
-  return (await json(await g.fetch(`${cal(calendarId)}/${encodeURIComponent(eventId)}?fields=status`, { headers: auth(token) }))).status === 'cancelled'
+  const e = await json(await g.fetch(`${cal(calendarId)}/${encodeURIComponent(eventId)}?fields=status,organizer/self`, { headers: auth(token) }))
+  return e.status === 'cancelled' && e.organizer?.self === true
 }
 
 function meetUrlOf(event: { hangoutLink?: string; conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] } }): string | null {
