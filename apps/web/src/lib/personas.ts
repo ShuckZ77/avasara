@@ -1,4 +1,4 @@
-// Demo cast: who the sample host and guest are on the demo page, the landing demo card and the chat mockup.
+// Demo cast: who the sample host and guest are on the demo page, the landing demo card and the landing scenes.
 // A new pair on every page load (owner's request, 14 Dec 2026). Automated tests always get the first pair.
 //
 // ⚠️ DEMO ONLY. These are trademarked character names (Marvel: Disney; The Boys: Amazon/Sony). Swap them for original

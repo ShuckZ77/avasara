@@ -3,6 +3,7 @@
 import { buildSlots } from '@core/slots.ts'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
 import type { EventRules, TimeRange, WeeklyHours } from '@core/types.ts'
+import { noonOf } from '@/lib/format'
 import { DEMO_HOST, initialsOf } from '@/lib/personas'
 
 export interface SampleEventType {
@@ -92,3 +93,14 @@ export function availability(opts: {
     return { date, slots: free.filter((s) => toZoned(s.start, tz).date === date).map((s) => s.start) }
   })
 }
+
+/** The front page's three pictures (components/landing/Scenes.tsx): 10:30 on the next Tuesday with an odd date. On odd
+ *  days this host is busy from 11 to 12 (sampleBusy): the calendar picture shows it, and the slot engine leaves it out. */
+export function sceneDay(now: Date) {
+  const tz = PRIYA.timeZone
+  let date = addDays(toZoned(now, tz).date, 1)
+  while (noonOf(date, tz).getUTCDay() !== 2 || Number(date.slice(8)) % 2 === 0) date = addDays(date, 1)
+  const days = availability({ host: PRIYA, durationMin: 30, guestTimeZone: tz, now, startDate: addDays(date, -1), count: 5, bookings: [] })
+  return { date, start: zonedToUtc(date, '10:30', tz), days }
+}
+export type SceneDay = ReturnType<typeof sceneDay>

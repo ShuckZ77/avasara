@@ -116,7 +116,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-action-tint font-semibold">{HOST.initials}</span>
         <div className="min-w-0">
           <p className="truncate font-semibold">{HOST.name}</p>
-          <p className="truncate text-[13.5px] text-muted-foreground pointer-coarse:min-h-11">{EVENT.durationMin}-min {EVENT.title.toLowerCase()} · {EVENT.meeting}</p>
+          <p className="truncate text-[13.5px] text-muted-foreground">{EVENT.durationMin}-min {EVENT.title.toLowerCase()} · {EVENT.meeting}</p>
         </div>
       </div>
 
@@ -188,7 +188,7 @@ export function DemoCard({ className, now: nowProp, timeZone: tzProp }: Props) {
             <p className="mt-0.5 text-[14px] text-accent-ink">{bookedLine}</p>
             <p className="mt-1.5 text-ink">{day.long} · {fmtTime.format(pick)}</p>
             <p className="mt-1 mb-5 text-sm text-muted-foreground">
-              with {DEMO_HOST.name}{!sameZone && <> ({fmtHostTime.format(pick)} their time)</>}. This was a rehearsal: nothing was booked, and no calendar was harmed.
+              with {DEMO_HOST.name}{!sameZone && <> ({fmtHostTime.format(pick)} their time)</>}. This was a rehearsal: nothing was booked.
             </p>
             <Button variant="outline" onClick={again}>
               Book another time
