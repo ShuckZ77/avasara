@@ -45,11 +45,13 @@ export function WhatsAppBookingLink() {
       <blockquote>Thanks for your message. I’m with clients until evening. Please book a short call here: [your link]</blockquote>
       <p>Need a confirmation, a reminder or a polite way to cancel? See our <Link to="/guides/appointment-messages">appointment messages</Link>.</p>
 
+      <p>Want to suggest a few times yourself? <b>Offer times</b> on your dashboard writes a message with up to three of your free times and the link. The times stay open to everyone until someone books, and the message says so.</p>
+
       <h2>What happens after someone books</h2>
       <ul>
         <li>With Google Calendar connected, the meeting is added to your calendar and Google emails them the invite.</li>
         <li>They get a private link to move or cancel the meeting themselves, until the time you set.</li>
-        <li>If they left a phone number, you can open a WhatsApp chat with them in one tap from your bookings. <b>Remind</b> opens it with the reminder already written.</li>
+        <li>If they left a phone number, you can open a WhatsApp chat with them in one tap from your bookings. <b>Remind</b> opens it with the reminder already written. Your dashboard lists everyone who comes today and tomorrow.</li>
       </ul>
 
       <h2>What it doesn’t do yet</h2>

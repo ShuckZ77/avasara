@@ -44,7 +44,8 @@
 - **Your hours, your rules:** weekly hours, days off, notice time, how far ahead people can book, and until when they can change a booking.
 - **Your own questions:** up to five for each meeting type, from ready-made sets or your own words. You read the answers on the booking, in the invite and in your sheet.
 - **Meet anywhere:** Google Meet, phone, WhatsApp call, your own Zoom or Teams link, or in person.
-- **Bookings in one place:** one-tap WhatsApp reminders and private notes only you can see. The **I'm attending** tab lists meetings you booked with others.
+- **Bookings in one place:** today and tomorrow at a glance with one-tap WhatsApp reminders, private notes only you can see, a mark for who came, and "Book next" for the same person. The **I'm attending** tab lists meetings you booked with others.
+- **Offer times:** pick up to three free times and get a ready WhatsApp text with your link.
 - **Insights:** which meetings and which places (WhatsApp, website, QR) bring bookings. No cookies.
 
 ### For your guests

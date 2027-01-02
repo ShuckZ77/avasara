@@ -28,7 +28,7 @@ export function RoomCard({ bookings, meetingTypes }: { bookings: HostBooking[] |
           <li>One guest can book {PER_HOUR} times an hour and {PER_DAY} a day. That stops pranks, not regulars.</li>
           <li>A booking can be moved {MOVES} times a day. You can always cancel; a guest can until the meeting starts.</li>
           <li>A private note on a booking holds {NOTE_MAX.toLocaleString('en')} characters, about 150 words.</li>
-          <li>Reminders don’t send themselves yet. Use Remind on any upcoming booking.</li>
+          <li>Reminders need your tap. My Home lists today and tomorrow.</li>
           <li>Google sends the invites, so guests get an email only while Google Calendar is connected.</li>
         </ul>
       )}

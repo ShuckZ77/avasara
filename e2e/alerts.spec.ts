@@ -10,7 +10,7 @@ async function setUp(page: Page) {
   await page.getByRole('button', { name: 'Every day 10–6' }).click()
   await page.getByRole('button', { name: /^Next/ }).click()
   await page.getByRole('button', { name: 'Create my link' }).click()
-  await expect(page.getByText('No upcoming bookings')).toBeVisible()
+  await expect(page.getByText(/No bookings yet/)).toBeVisible()
 }
 async function book(page: Page, name: string) {
   await page.goto('#/u/anita')

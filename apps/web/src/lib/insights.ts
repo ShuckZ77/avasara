@@ -16,6 +16,8 @@ export interface Insights {
   sources: { src: string; count: number }[]
   /** First day with a counted visit, if we have fewer than 4 weeks of them. */
   viewsSince: string | null
+  /** Meetings of the last 8 weeks that are over. Null until one is marked (or the database can't keep marks yet). */
+  attendance: { came: number; missed: number; notMarked: number } | null
 }
 
 export function insights(bookings: HostBooking[], views: PageViews[], now: Date, tz: string): Insights {
@@ -32,11 +34,16 @@ export function insights(bookings: HostBooking[], views: PageViews[], now: Date,
   const viewsChange = change(sumViews)
   const firstView = views.map((v) => v.day).sort()[0]
 
+  const over = bookings.filter((b) => b.status === 'confirmed' && b.attended !== undefined && b.end <= now && toZoned(b.start, tz).date >= day(55))
+  const marked = (v: boolean | null) => over.filter((b) => b.attended === v).length
+  // Booked by the host ("Book next"): nobody visited the page for it.
+  const byGuests = made.filter((x) => x.b.source !== 'host' && between(x.on, day(27), today)).length
+
   return {
     bookings: bookingsChange,
     cancelled: change((f, t) => made.filter((x) => x.b.status === 'cancelled' && between(x.on, f, t)).length),
     views: viewsChange,
-    conversion: viewsChange.now >= 5 && firstView && firstView <= day(6) ? Math.min(100, Math.round((bookingsChange.now / viewsChange.now) * 100)) : null,
+    conversion: viewsChange.now >= 5 && firstView && firstView <= day(6) ? Math.min(100, Math.round((byGuests / viewsChange.now) * 100)) : null,
     weeks: Array.from({ length: 8 }, (_, i) => {
       const from = day(55 - i * 7)
       return { from, bookings: recent.filter((x) => between(x.on, from, addDays(from, 6))).length }
@@ -46,6 +53,7 @@ export function insights(bookings: HostBooking[], views: PageViews[], now: Date,
       return `${new Date(`${z.date}T00:00:00Z`).getUTCDay()}|${Number(z.time.slice(0, 2))}`
     })).slice(0, 3).map(([k, count]) => ({ weekday: Number(k.split('|')[0]), hour: Number(k.split('|')[1]), count })),
     sources: tally(recent.map(({ b }) => b.source ?? '')).slice(0, 5).map(([src, count]) => ({ src, count })),
+    attendance: marked(true) + marked(false) ? { came: marked(true), missed: marked(false), notMarked: marked(null) } : null,
     viewsSince: firstView && firstView > day(27) ? firstView : null,
   }
 }

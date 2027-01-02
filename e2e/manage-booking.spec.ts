@@ -18,7 +18,7 @@ test('guest reschedules and cancels via the private link; a tampered link is ref
   await expect(page.getByText('Intro call with Tony Stark')).toBeVisible()
   await expect(page.getByText('A free first chat to see if we are a good fit.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Add to Google Calendar' })).toHaveAttribute('href', /Intro\+call\+with\+Tony\+Stark/)
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download invite/ }).click()])
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Other calendars' }).click()])
   expect(file.suggestedFilename()).toBe('avasara-booking.ics')
   const manageUrl = page.url()
   expect(manageUrl).toMatch(/#\/b\/[0-9a-f-]{36}\/[0-9a-f]{32}$/)

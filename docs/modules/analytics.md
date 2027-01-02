@@ -43,6 +43,8 @@ Every event also carries: `ts` (ISO time), `session` (random id), `width` (`phon
 ## Where events go
 - **This browser:** the last 500 events in `localStorage` (`avasara-events`); `/stats` reads them. In development they are also printed to the console.
 - **Our server (cloud builds):** `lib/analytics-remote.ts` sends one batch when the page is left (`sendBeacon`) to the `track` function (`_shared/track-api.ts`), which checks names and properties again (`core/events.ts`, shared list; a list of values only for `fields`), applies a per-address limit (120 in 10 minutes, 300 a day) and saves through `add_events()`. Server time, host from the link name. Deleted after 13 months. A signed-in host's own visits to booking pages are not sent.
+- **Bookings made by the host** ("Book next") have the source `host`, shown as "Booked by you". They don't count in "Visits that book": nobody visited for them.
+- **Did people come?** on the Insights page: the host's own Came and Didn't come marks of the last 8 weeks, from their bookings (0016). No event is recorded. A rate only from 10 marks.
 - **Host's Insights page** (`/app/insights`, `lib/insights.ts`): visits from `my_page_views()` (counts only), everything else from the host's own bookings. Shows "Counting since" and no conversion rate until a full week is counted.
 
 ## What can go wrong

@@ -9,9 +9,9 @@ import { Dashboard } from '@/pages/Dashboard'
 import { Bookings } from '@/pages/host/Bookings'
 
 let host: HostAccount, list: HostBooking[], n = 0, clock = Date.UTC(2099, 0, 1)
-/** `made`: minutes after the others. Meetings are in 2099, so they are all upcoming. */
+/** `made`: minutes after the others. Meetings start a few hours from now, one an hour, so My Home lists them under today or tomorrow. */
 const booking = (id: string, made: number, o: Partial<HostBooking> = {}): HostBooking => {
-  const start = new Date(Date.UTC(2099, 0, 5 + n++, 5))
+  const start = new Date(clock + (2 + n++) * 36e5)
   return { id, eventTitle: 'Intro call', durationMin: 30, meeting: 'Google Meet', guestName: id, guestEmail: 'r@example.com', start, end: new Date(start.getTime() + 18e5), status: 'confirmed', createdAt: new Date(Date.UTC(2027, 0, 1, 0, made)), ...o }
 }
 const Address = () => <output>{useLocation().search}</output>
@@ -63,6 +63,14 @@ describe('the "New" mark', () => {
     await marked(Bookings); nextVisit()
     list.push(booking('Asha Nair', 5))
     expect(await marked(Dashboard)).toEqual([]); nextVisit()
+    expect(await marked(Bookings)).toEqual(['Asha Nair'])
+  })
+  it('a new one for a later day: My Home says so, and Bookings marks it', async () => {
+    await marked(Dashboard); nextVisit()
+    list.push(booking('Asha Nair', 5, { start: new Date(clock + 9 * 864e5), end: new Date(clock + 9 * 864e5 + 18e5) }))
+    const { unmount } = await open(Dashboard)
+    expect(screen.getByRole('link', { name: '1 new booking for a later day' })).toHaveAttribute('href', '/app/bookings')
+    unmount(); nextVisit()
     expect(await marked(Bookings)).toEqual(['Asha Nair'])
   })
   it('a cancelled booking is not new', async () => {

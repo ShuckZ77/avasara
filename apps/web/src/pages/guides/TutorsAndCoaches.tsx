@@ -29,6 +29,9 @@ export function TutorsAndCoaches() {
       <h2>Share it with parents</h2>
       <p>Send the link in reply to “Can we try one class first?”, or add it to your Instagram bio. On a poster, use the QR code from your dashboard. We have <Link to="/guides/appointment-messages">messages for parents and students</Link> you can copy, from the first confirmation to a missed class.</p>
 
+      <h2>After the class</h2>
+      <p>Mark who came, and see how many don’t. <b>Book next</b> books the following class for the same student with their details filled in, and a thank-you with your link is ready to send.</p>
+
       <h2>A list you can use</h2>
       <p>Turn on the bookings sheet and each class becomes a row in a Google Sheet in your own Drive: date, time, name, email, phone, notes, answers and status. It updates when someone moves or cancels.</p>
 

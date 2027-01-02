@@ -79,7 +79,7 @@ it('"Later" hides a card on this device for 7 days', async () => {
   cleanup()
   const in7 = Date.now() + 7 * 86_400_000
   await home()
-  await screen.findByText(/No upcoming bookings/)
+  await screen.findByText(/No bookings yet/)
   expect(card()).toBeNull()
   cleanup()
   const clock = vi.spyOn(Date, 'now').mockReturnValue(in7 + 1000)
