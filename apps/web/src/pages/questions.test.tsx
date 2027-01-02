@@ -61,6 +61,7 @@ it('asks, points at the first missing one without telling analytics more than "q
   expect(container.querySelector('form img')).toBeNull()
 
   fireEvent.click(screen.getByRole('radio', { name: '10' }))
+  expect(screen.queryByText('Choose one.')).toBeNull() // put right
   const box = within(screen.getByRole('group', { name: 'Which days? (optional)' }))
   fireEvent.click(box.getByRole('checkbox', { name: 'Tuesday' }))
   fireEvent.click(box.getByRole('checkbox', { name: 'Maths, Physics' }))

@@ -1,18 +1,20 @@
 import { ANSWER_MAX, type GivenAnswers, type Question } from '@core/questions.ts'
 import { Field } from '@/components/booking/Field'
 import { Input } from '@/components/ui/input'
+import { answerProblem } from '@/lib/guest-details'
 
-const AREA = 'w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink aria-invalid:border-danger'
+const AREA = 'block w-full rounded-lg border border-input bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink aria-invalid:border-danger'
 const CHOICE = 'flex min-h-11 cursor-pointer items-center gap-2.5 border border-line-strong text-[15px] transition-colors hover:border-gold has-checked:border-accent-ink has-checked:bg-action-tint has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-ink'
 const MARK = 'size-4 shrink-0 accent-accent-ink outline-none'
 /** More than this many choices become a list to open. */
 const PILLS = 5
 
 /** The host's own questions, looking like the rest of the form. Each one's first field has the id "q-" and the question's
- *  id, so a mistake can be focused. */
+ *  id, so a mistake can be focused. `errors`: what was wrong at the last try. */
 export function QuestionFields({ questions, answers, errors = {}, onChange }: { questions: Question[]; answers: GivenAnswers; errors?: Record<string, string>; onChange: (a: GivenAnswers) => void }) {
   return questions.map((q) => {
-    const id = `q-${q.id}`, error = errors[q.id], given = answers[q.id]
+    const id = `q-${q.id}`, given = answers[q.id]
+    const error = errors[q.id] ? answerProblem(q, answers) ?? undefined : undefined // gone once it is put right
     const label = q.required ? q.label : `${q.label} (optional)`
     const set = (v: string | string[]) => onChange({ ...answers, [q.id]: v })
     const marks = { 'aria-invalid': !!error, 'aria-describedby': error ? `${id}-err` : undefined }

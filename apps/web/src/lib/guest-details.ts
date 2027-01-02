@@ -20,11 +20,16 @@ export function detailProblems(d: Details, { byPhone, hostName, tz, questions = 
   else if (typed && (digits.length < 7 || digits.length > 15)) e.phone = 'Enter a phone number with 7 to 15 digits' + (byPhone ? '.' : ', or leave it empty.')
   const answers: Record<string, string> = {}
   for (const q of questions) {
-    const r = checkAnswers([q], answersTo([q], d.answers))
-    if (!r.ok) answers[q.id] = r.message
+    const wrong = answerProblem(q, d.answers)
+    if (wrong) answers[q.id] = wrong
   }
   if (Object.keys(answers).length) e.answers = answers
   return e
+}
+
+export function answerProblem(q: Question, given: GivenAnswers): string | null {
+  const r = checkAnswers([q], answersTo([q], given))
+  return r.ok ? null : r.message
 }
 
 /** Only what answers these questions: the guest may have answered others before choosing this meeting, or before the host

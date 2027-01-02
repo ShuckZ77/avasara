@@ -54,7 +54,7 @@ export function QuestionsRow({ v, set, open, onToggle, hostName, ref }: RowProps
 function Preview({ v, hostName }: { v: EventTypeInput; hostName: string }) {
   const questions = (v.questions ?? []).map((q) => ({ ...q, label: q.label.trim() || 'Your question', choices: [...new Set((q.choices ?? []).map((c) => c.trim()).filter(Boolean))] }))
   return (
-    <fieldset disabled aria-label="Preview" className="rounded-xl border border-line bg-paper p-4 [&_:disabled]:opacity-100! [&_input]:bg-surface!">
+    <fieldset disabled aria-label="Preview" className="rounded-xl border border-line-strong p-4 [&_:disabled]:opacity-100! [&_input]:bg-surface!">
       <p className="text-[13px] font-semibold text-muted-foreground">Preview</p>
       <GuestFields details={{ name: '', email: '', phone: '', notes: '', answers: {} }} onChange={() => {}} errors={{}} event={{ ...v, id: '', hostId: '', slug: '', questions } satisfies EventType} hostName={hostName.split(' ')[0]} demo={false} />
       <Button type="button" variant="action" className="mt-5 w-full">Confirm booking</Button>
