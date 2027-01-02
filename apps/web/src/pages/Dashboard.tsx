@@ -15,6 +15,10 @@ import { linkFor } from '@/lib/links'
 import { tagged } from '@/lib/source'
 import { LoadError } from '@/components/layout/LoadError'
 import { cn } from '@/lib/utils'
+import { AlertsCard } from '@/components/host/AlertsCard'
+import { AlertsStep } from '@/components/host/AlertsStep'
+import { useAlerts } from '@/hooks/useAlerts'
+import { useNewMark } from '@/lib/new-mark'
 import { CalendarCard } from '@/components/host/CalendarCard'
 import { RoomCard } from '@/components/host/RoomCard'
 import { ShareKit } from '@/components/host/ShareKit'
@@ -32,6 +36,7 @@ export function Dashboard() {
   const { host } = useHostArea()
   const location = useLocation()
   const bookings = useMyBookings()
+  const alerts = useAlerts()
   const { welcome, noAddress } = (location.state ?? {}) as { welcome?: boolean; noAddress?: boolean }
   // Order of arrival: with welcome the bookings move to the end, so everything else moves up one.
   const at = (n: number) => ({ '--d': welcome && n > 1 ? n - 1 : n }) as CSSProperties
@@ -40,12 +45,14 @@ export function Dashboard() {
     <div className="grid gap-6">
       <Greeting welcome={!!welcome} items={bookings.items} style={at(0)} />
       {noAddress && <p role="alert" className="rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5 text-[14px] text-warning">We couldn't save your address. Add it in <Link to="/app/meetings">Meetings</Link>.</p>}
+      {!welcome && !!bookings.items?.length && <AlertsStep {...alerts} />}
       {!welcome && <UpcomingPreview {...bookings} className="stagger" style={at(1)} />}
       <div className="stagger" style={at(2)}><LinkCard host={host} /></div>
 
       <section aria-label="Connected" className="stagger grid gap-3" style={at(3)}>
         <SectionLabel>Connected</SectionLabel>
         <CalendarCard />
+        <AlertsCard {...alerts} />
         <Link to="/app/connect" className="group flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-ink no-underline transition-[border-color,transform] duration-200 hover:border-gold active:scale-[0.99] sm:p-5">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-action-tint text-accent-ink"><Code className="size-5" aria-hidden="true" /></span>
           <span className="min-w-0 flex-1">
@@ -217,6 +224,7 @@ function UpcomingPreview({ items, error, reload, className, style }: ReturnType<
   const [now] = useState(() => Date.now())
   const tz = host.profile.timeZone
   const next = upcoming(items, now)
+  const isNew = useNewMark(host.profile.id, items, next.slice(0, 3))
   const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })
   const dayOf = (b: HostBooking) => toZoned(b.start, tz).date
   const today = toZoned(new Date(now), tz).date
@@ -239,7 +247,7 @@ function UpcomingPreview({ items, error, reload, className, style }: ReturnType<
             <div key={b.id} className="stagger" style={{ '--d': i + 1 } as CSSProperties}>
               {/* Each day is named once, above its first meeting. */}
               {(i === 0 || dayOf(shown[i - 1]) !== dayOf(b)) && <p className={cn('mb-1 text-[12.5px] font-medium text-muted-foreground', i > 0 && 'mt-2')}>{dayOf(b) === today ? 'Today' : dayFmt.format(b.start)}</p>}
-              <ul><BookingItem b={b} timeZone={tz} compact /></ul>
+              <ul><BookingItem b={b} timeZone={tz} isNew={isNew(b)} compact /></ul>
             </div>
           ))}
         </div>

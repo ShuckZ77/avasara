@@ -26,6 +26,7 @@ export function Privacy() {
         <li><b>Guest details</b>: name, email, and optionally phone number and notes you choose to share. Used to create the booking, send the invite and let the host contact you about the meeting.</li>
         <li><b>Meetings you attend</b>: if you sign in, you can see, move and cancel bookings made with the email address Google confirmed for your account.</li>
         <li><b>Hosts’ private notes</b>: a host can write a note on a booking, for example what to prepare. Only that host sees it, here and in their own Google Sheet if they turned it on.</li>
+        <li><b>Booking alerts (only if a host turns them on)</b>: the address and keys of that browser, which its maker gives us to deliver alerts. An alert shows the guest’s name, the meeting and the time on the host’s device, never an email, phone number or note. Deleted when the host turns alerts off or signs out on that device.</li>
         <li><b>Booking records</b>: who booked which time, so we can prevent double bookings and show the host their schedule.</li>
         <li><b>Abuse protection</b>: to stop spam bookings we count how often the same internet address, email or booking is used. The counters hold a scrambled code, not the address or email itself, and stop counting within a day. When you fill in the booking form, Cloudflare Turnstile may check that you are a person (see “Cookies and storage”).</li>
         <li><b>Product analytics</b>: anonymous events such as “a time was picked” or “a booking was completed”, with a random visit id that is not linked to you. They never include names, emails, phone numbers, notes or exact times. They are sent to our own server, never to an analytics company, and hosts see only totals for their own page. If your browser sends Do Not Track or Global Privacy Control, we record nothing.</li>
@@ -62,6 +63,7 @@ export function Privacy() {
         <li><b>The host you book</b> sees the details you enter for that booking. A host can also connect their own programs (for example a customer list) with a key they create; those programs then see that host’s bookings.</li>
         <li><b>Websites that show a booking page</b>: if you book on a host’s own website, our page runs inside it. We tell that website only which meeting and time were booked, never who booked.</li>
         <li><b>Service providers</b> that run Avasara for us, only to provide the service: Supabase (database and server), Cloudflare (website hosting and bot protection), GitHub (the encrypted nightly copy) and Google (sign-in, and Calendar and Sheets when you connect them). Google Calendar sends the invites; we use no other email service.</li>
+        <li><b>The maker of the host’s browser</b> (Google, Apple, Mozilla or Microsoft) delivers booking alerts, if the host turned them on. They are encrypted for the host’s device, so the maker can’t read them.</li>
         <li>We don’t sell or rent personal data, and we don’t share it for advertising.</li>
       </ul>
 
@@ -72,7 +74,7 @@ export function Privacy() {
         privacy policy applies to it). Cloudflare Turnstile, our bot check, loads only when you reach the details step of a
         booking; it receives technical details such as your internet address and browser type to tell people from bots, under
         its <a href="https://www.cloudflare.com/turnstile-privacy-policy/" target="_blank" rel="noopener noreferrer">privacy terms</a>. We store a few small
-        settings in your browser: your theme (light or dark), your chosen time zone, and, if you sign in, your session. We also
+        settings in your browser: your theme (light or dark), your chosen time zone, and, if you sign in, your session, the time of the newest booking you have seen here, and whether alerts are on. We also
         keep the last 500 actions we counted on this device (the same anonymous events as above), and, for this tab only, a
         random visit id and the label of the link you came from, such as “whatsapp”.
       </p>

@@ -16,7 +16,7 @@ import {
   type EventTypeRow, type OverrideRow, type ProfileRow, type WeeklyRow,
 } from './rows'
 import { badDaysOff, badEventType, badHours, badProfile, badSetup, slugFor } from './rules'
-import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, PageViews, ProfileInput, SetupInput } from './store'
+import type { BookingReceipt, DataStore, EventTypeInput, GuestBooking, GuestDetails, HostBooking, PageViews, ProfileInput, PushStatus, SetupInput } from './store'
 
 /** One request for the whole host account (embedded via the foreign keys to profiles). */
 const ACCOUNT_QUERY = 'id,handle,name,headline,time_zone,place,role,created_at,event_types(*),availability_weekly(host_id,weekday,start_min,end_min),availability_overrides(host_id,day,start_min,end_min)'
@@ -513,6 +513,14 @@ export class SupabaseStore implements DataStore {
     await this.requireUser()
     this.firstView = null
     return withDates(await this.hostFn<GuestView>('host-actions', { action, id, ...(start ? { start: start.toISOString() } : {}) }))
+  }
+
+  private pushAction(action: string, more: object) { return this.hostFn<PushStatus>('host-actions', { action, ...more }) }
+  readonly push = {
+    status: (endpoint?: string) => this.pushAction('push-status', { endpoint }),
+    add: (s: PushSubscriptionJSON) => this.pushAction('push-add', { endpoint: s.endpoint, p256dh: s.keys?.p256dh, auth: s.keys?.auth }),
+    remove: (endpoint: string) => this.pushAction('push-remove', { endpoint }),
+    test: async (endpoint: string) => (await this.hostFn<{ sent: boolean }>('host-actions', { action: 'push-test', endpoint })).sent,
   }
 
   async myPageViews(): Promise<PageViews[]> {

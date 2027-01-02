@@ -6,6 +6,7 @@ import { SiteHeader } from '@/components/layout/SiteHeader'
 import { getStore } from '@/data/store'
 import { useHost } from '@/hooks/useHost'
 import { HostAreaContext } from '@/hooks/useHostArea'
+import { forgetDevice } from '@/lib/push'
 import { cn } from '@/lib/utils'
 import { LoadError } from '@/components/layout/LoadError'
 import { Tip } from '@/components/ui/tip'
@@ -31,6 +32,7 @@ export function HostShell() {
 
   async function signOut() {
     try {
+      await forgetDevice(getStore().push) // a shared phone must not go on showing guests' names
       await getStore().signOut()
     } finally {
       navigate('/', { replace: true }) // the store always clears this browser's session, even offline

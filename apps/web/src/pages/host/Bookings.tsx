@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { timeFormatter } from '@/lib/format'
 import { cancelledText, emailTo, movedText, whatsAppTo } from '@/lib/host-messages'
 import { linkFor } from '@/lib/links'
+import { useNewMark } from '@/lib/new-mark'
 import { Reschedule } from '@/pages/ManageBooking'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useHostArea } from '@/hooks/useHostArea'
@@ -44,7 +45,7 @@ export function Bookings() {
 function BookedWithMe() {
   const { host } = useHostArea()
   const { items, error, reload } = useMyBookings()
-  const [tab, setTab] = useState<Tab>('upcoming')
+  const [chosen, setTab] = useState<Tab>()
   const emptyUpcoming = useFunLine(EMPTY_UPCOMING), emptyPast = useFunLine(EMPTY_PAST), emptyCancelled = useFunLine(EMPTY_CANCELLED)
   const [cancelling, setCancelling] = useState<string | null>(null)
   const [ask, question] = useConfirm()
@@ -58,7 +59,14 @@ function BookedWithMe() {
     past: (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() < now),
     cancelled: (items ?? []).filter((b) => b.status === 'cancelled'),
   }
+  // A tapped alert opens ?b=<booking>: its tab, outlined. Then the address is plain again, so a reload starts fresh.
+  const [params, setParams] = useSearchParams()
+  const [wanted] = useState(() => params.get('b'))
+  const found = wanted ? items?.find((b) => b.id === wanted) : undefined
+  useEffect(() => { if (wanted && items) setParams({}, { replace: true }) }, [wanted, items, setParams])
+  const tab = chosen ?? (found && (Object.keys(lists) as Tab[]).find((t) => lists[t].includes(found))) ?? 'upcoming'
   const list = lists[tab]
+  const isNew = useNewMark(host.profile.id, items)
   const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz })
   const groups = new Map<string, HostBooking[]>()
   for (const b of list) {
@@ -81,6 +89,7 @@ function BookedWithMe() {
     setCancelError('')
     try {
       await getStore().cancelBooking(b.id)
+      setTab(tab) // stay here, also when this booking came from an alert
       setJustCancelled(b)
     } catch (e) {
       setCancelError(messageOf(e))
@@ -109,6 +118,7 @@ function BookedWithMe() {
           <TellGuest b={justCancelled} text={cancelledText(justCancelled, host.profile.name, tz, linkFor(host.profile.handle))} subject={`Cancelled: ${justCancelled.eventTitle}`} />
         </div>
       )}
+      {wanted && items && !found && <p role="alert" className="mt-4 text-[14px] text-danger">That booking was not found.</p>}
       {/* A failed cancel, or a failed refresh of a list we already show. */}
       {(cancelError || (items !== null && error)) && <p role="alert" className="mt-4 text-[14px] text-danger">{cancelError || error}</p>}
 
@@ -127,7 +137,7 @@ function BookedWithMe() {
           {[...groups].map(([date, bs]) => (
             <section key={date} aria-label={dayFmt.format(bs[0].start)}>
               <h2 className="mb-2 font-sans text-[14px] font-semibold text-muted-foreground">{dayFmt.format(bs[0].start)}</h2>
-              <ul className="grid gap-2">{bs.map((b) => <BookingItem key={b.id} b={b} timeZone={tz} lastTime={lastTime(b)} onCancel={tab === 'upcoming' ? cancel : undefined} remindAs={tab === 'upcoming' ? host.profile.name : undefined} />)}</ul>
+              <ul className="grid gap-2">{bs.map((b) => <BookingItem key={b.id} b={b} timeZone={tz} isNew={isNew(b)} found={b === found} lastTime={lastTime(b)} onCancel={tab === 'upcoming' ? cancel : undefined} remindAs={tab === 'upcoming' ? host.profile.name : undefined} />)}</ul>
             </section>
           ))}
         </div>

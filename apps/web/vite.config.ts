@@ -88,6 +88,8 @@ function csp(): Plugin {
         // Personal and signed-in pages stay out of search results.
         // https://developers.google.com/search/docs/crawling-indexing/block-indexing
         ...['/u/*', '/b/*', '/demo/b/*', '/app', '/app/*', '/setup', '/attending', '/attending/*', '/login', '/stats'].flatMap((p) => [p, '  X-Robots-Tag: noindex']),
+        '/sw.js', // a new version must reach every device: never kept
+        '  Cache-Control: no-cache',
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
         '',
