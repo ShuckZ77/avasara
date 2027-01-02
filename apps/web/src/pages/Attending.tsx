@@ -43,7 +43,7 @@ export function AttendingOne() {
       kind: s.kind,
       getFreeSlots: (q) => s.getFreeSlots(q),
       getGuestBooking: (id) => s.attendingBooking(id),
-      guestCancel: (id) => s.cancelAttending(id),
+      guestCancel: (id, _token, cantCome) => s.cancelAttending(id, cantCome),
       guestReschedule: (id, _token, start) => s.moveAttending(id, start),
     }
     return { store: asMe as DataStore, base: '', signedIn: true }

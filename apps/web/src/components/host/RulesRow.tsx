@@ -1,5 +1,6 @@
 import { ChangeLimit } from '@/components/host/ChangeLimit'
 import { SummaryRow } from '@/components/host/SummaryRow'
+import { limitSummary } from '@/lib/change-limit'
 import { NOTICE, selectStyle, type RowProps } from '@/lib/meeting-form'
 
 const WINDOW = [7, 14, 30, 60, 90]
@@ -11,6 +12,7 @@ export function RulesRow({ v, set, open, onToggle, limit }: RowProps & { limit: 
   const summary = [
     notice ? `${NOTICE.find(([m]) => m === notice)?.[1] ?? `${notice} min`} notice` : 'No notice',
     `${v.windowDays ?? 60} days ahead`,
+    ...(limit ? [limitSummary(v.changeNoticeMin)] : []),
   ].join(', ')
   return (
     <SummaryRow id="rules" title="Booking rules" summary={summary} open={open} onToggle={onToggle}>

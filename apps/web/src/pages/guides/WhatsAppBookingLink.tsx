@@ -48,7 +48,7 @@ export function WhatsAppBookingLink() {
       <h2>What happens after someone books</h2>
       <ul>
         <li>With Google Calendar connected, the meeting is added to your calendar and Google emails them the invite.</li>
-        <li>They get a private link to move or cancel the meeting themselves.</li>
+        <li>They get a private link to move or cancel the meeting themselves, until the time you set.</li>
         <li>If they left a phone number, you can open a WhatsApp chat with them in one tap from your bookings. <b>Remind</b> opens it with the reminder already written.</li>
       </ul>
 

@@ -16,6 +16,7 @@ import { StillLoading } from '@/components/booking/StillLoading'
 import { LogoMark } from '@/components/brand/Logo'
 import type { GuestBooking } from '@/data/store'
 import { track } from '@/lib/analytics'
+import { leftLine, moveLine, shortWhen } from '@/lib/change-limit'
 import { detectTimeZone, noonOf, timeFormatter, weeksToShow, zoneLongName } from '@/lib/format'
 import { LoadError } from '@/components/layout/LoadError'
 import { messageOf } from '@/data/errors'
@@ -43,7 +44,7 @@ export function ManageBooking() {
   const [problem, setProblem] = useState<string | null>(null)
   const [ask, question] = useConfirm()
   const [tz] = useState(guestZone)
-  const [now] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -55,6 +56,8 @@ export function ManageBooking() {
   }, [id, token, store, attempt])
 
   useEffect(() => { heading.current?.focus() }, [mode])
+  // "40 more minutes" stays true while the page is open.
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t) }, [])
 
   const fmt = useMemo(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }), [tz])
   const time = useMemo(() => timeFormatter(tz), [tz])
@@ -91,17 +94,29 @@ export function ManageBooking() {
   const differentZone = toZoned(b.start, tz).time !== toZoned(b.start, b.hostTimeZone).time
   const cancelled = b.status === 'cancelled'
   const started = b.start.getTime() <= now
+  const first = b.hostName.split(' ')[0]
+
+  /** The limit passed while this page was open (AVA-3011): show the booking as the server sees it now. */
+  async function tooLate() {
+    const fresh = await store.getGuestBooking(id, token).catch((): GuestBooking => ({ ...b, late: true }))
+    setState({ booking: fresh })
+    setNotice(null)
+    setProblem('That was too late, so nothing has changed.')
+    setMode('view')
+  }
 
   async function cancel() {
-    if (!await ask({ title: 'Cancel your booking?', body: `${b.eventTitle} with ${b.hostName}, ${fmt.format(b.start)}, ${time.format(b.start)}. Someone else can then take this time.`, yes: 'Cancel booking', no: 'Keep booking', danger: true })) return
+    const words = b.late ? { title: `Tell ${first} you can’t come?`, yes: 'I can’t come' } : { title: 'Cancel your booking?', yes: 'Cancel booking' }
+    if (!await ask({ ...words, body: `${b.eventTitle} with ${b.hostName}, ${fmt.format(b.start)}, ${time.format(b.start)}. ${b.late ? 'This cancels your booking, and someone' : 'Someone'} else can then take this time.`, no: 'Keep booking', danger: true })) return
     setNotice(null)
     setProblem(null)
     try {
-      await store.guestCancel(id, token)
+      await store.guestCancel(id, token, b.late)
       track('guest_cancelled')
       setState({ booking: { ...b, status: 'cancelled' } })
-      setNotice('Your booking is cancelled. The time is free for others again.')
+      setNotice(b.late ? `Your booking is cancelled. ${first} can see this in Avasara.` : 'Your booking is cancelled. The time is free for others again.')
     } catch (e) {
+      if (e instanceof AvasaraError && e.code === 'AVA-3011') return tooLate()
       setProblem(noAnswer(e)
         ? "We couldn't hear back, so we don't know if your booking was cancelled. Check your connection and cancel it again. That's safe to repeat."
         : `${messageOf(e)} Your booking has not been cancelled.`)
@@ -127,6 +142,7 @@ export function ManageBooking() {
           }}
           id={id}
           token={token}
+          onLate={tooLate}
         />
       </Shell>
     )
@@ -158,8 +174,15 @@ export function ManageBooking() {
         </Button>
       ) : started ? (
         <p className="mt-6 text-[14px] text-muted-foreground">This meeting has started, so it can no longer be moved or cancelled here. If something needs to change, contact {b.hostName.split(' ')[0]}.</p>
+      ) : b.late && b.changeUntil ? (
+        <div className="mt-6 grid justify-items-start gap-3 text-[14px]">
+          <p>It’s too late to move this here. Changes closed on {shortWhen(b.changeUntil, tz)}. To ask for another time, contact {first} {signedIn ? 'directly' : 'the way you got this link'}.</p>
+          <p className="text-muted-foreground">Can’t make it? Say so here, and the time is free for someone else.</p>
+          <Button variant="outline" onClick={cancel} className="text-danger"><X className="size-4" aria-hidden="true" />I can’t come</Button>
+        </div>
       ) : (
         <div className="mt-6 flex flex-wrap gap-2">
+          {b.changeUntil && <p className="w-full text-[14px] text-muted-foreground">{leftLine(b.changeUntil, now, tz)}</p>}
           <Button variant="action" onClick={() => { setNotice(null); setMode('reschedule') }}><CalendarClock className="size-4" aria-hidden="true" />Reschedule</Button>
           <Button variant="outline" onClick={cancel} className="text-danger"><X className="size-4" aria-hidden="true" />Cancel booking</Button>
         </div>
@@ -181,7 +204,7 @@ export function ManageBooking() {
   )
 }
 
-export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestBooking; tz: string; id: string; token: string; onDone: (b: GuestBooking) => void }) {
+export function Reschedule({ booking, tz, id, token, onDone, onLate }: { booking: GuestBooking; tz: string; id: string; token: string; onDone: (b: GuestBooking) => void; /** The host's time limit has passed. */ onLate?: () => void }) {
   const { store } = useGuestStore()
   const [now] = useState(() => new Date())
   const [week, setWeek] = useState(0)
@@ -235,6 +258,7 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
       onDone(await store.guestReschedule(id, token, pick))
     } catch (e) {
       if (noAnswer(e)) return checkMoved(pick)
+      if (onLate && e instanceof AvasaraError && e.code === 'AVA-3011') return onLate()
       setSaving(false)
       setPick(null)
       setError(messageOf(e))
@@ -257,6 +281,8 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
     }
     setSaving(false)
   }
+
+  const limitLine = pick && moveLine(booking.changeNoticeMin, pick, now, tz)
 
   if (unsure) {
     return (
@@ -291,6 +317,7 @@ export function Reschedule({ booking, tz, id, token, onDone }: { booking: GuestB
           <Button variant="action" size="lg" className="mt-5 w-full" disabled={!pick || saving} onClick={confirm}>
             {saving ? 'Moving…' : pick ? `Move to ${fmtDow.format(pick)} ${timeFormatter(tz).format(pick)}` : 'Pick a new time'}
           </Button>
+          {limitLine && <p className="mt-2 text-[13.5px] text-muted-foreground">{limitLine}</p>}
         </>
       )}
     </div>
