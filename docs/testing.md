@@ -16,6 +16,8 @@
 - **Database schema** (`supabase/migrations/schema.test.ts`): the real migration SQL in PGlite (Postgres in WebAssembly, dev-only): tables + RLS on, link-name rules, no-overlap constraint, guest/host access.
 - **StrictMode in component tests**: booking page tests render inside `<StrictMode>` like the app, which catches mount/unmount bugs.
 - **Phone tour** (`pnpm tour`, run by hand after major changes): every key screen on iPhone and Android, plus My Home, Bookings and Meetings at tablet width (768 px). Fails on sideways scrolling, page errors and squashed circles.
+- **Cloud-only screens** (connecting Google, the Next step card's Google states) have unit tests with a fake server (`Setup.test.tsx`, `NextStep.test.tsx`); the browser tests run without a server and can't show them.
+- **Cloudflare function:** unit tests in `lib/link-preview.test.ts`; each release also tries the real thing on https://check.bookavasara.pages.dev before going live (`deploy.yml`).
 - **Privacy and terms dates** (`pages/legal/Privacy.test.tsx`): the "Last updated" date on the page must equal `updated` in `lib/seo.ts` (the sitemap). Change both together.
 - **Bundle budget** (`pnpm check:bundle`, in CI): gzip size of the shared entry chunk ≤ 100 KB and each page chunk ≤ 40 KB. Every page is its own lazy chunk.
 

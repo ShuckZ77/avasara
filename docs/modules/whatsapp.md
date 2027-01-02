@@ -9,18 +9,18 @@ Everything here works **without Meta approval**. The WhatsApp Cloud API (automat
 | Share my link | `https://wa.me/?text=<encoded message + booking link>` opens WhatsApp with the text ready | MVP day 6 |
 | Guest one-tap message | Confirmation page has "Message host on WhatsApp" → `https://wa.me/<host number>?text=...` (host opts in with their number) | P1 |
 | One-tap reminders | Host dashboard shows a "Send reminder" button per booking that opens WhatsApp with the reminder text; host taps Send | P3 |
-| Rich previews | Booking pages serve Open Graph tags (title, host name, image) so the link shows a card in WhatsApp | P3 |
+| Rich previews | A small Cloudflare Pages Function (`apps/web/functions/u/[[path]].ts`) writes the host's name into the title and preview tags that WhatsApp and others read, so a shared link shows "Book a time with Anita" | Built 2 Jan 2027 |
 | QR code | Generate a QR of the booking link in the browser (no server) for posters, cards, Instagram | P3 |
 
 Limits to know: WhatsApp's own business QR/short links allow up to 2,000 per number and a pre-filled message up to 140 characters, with no analytics. Our `wa.me` links and our own QR codes do not depend on those.
 
-**Live (15 Dec 2026):** "WhatsApp call" as a meeting place (the host calls; the guest must leave a number), "Remind" per upcoming booking (WhatsApp when the guest left a number, otherwise email) (`lib/host-messages.ts`; the host presses Send), QR code and paste-ready texts on Home (`ShareKit.tsx`).
+**Live (15 Dec 2026):** "WhatsApp call" as a meeting place (the host calls; the guest must leave a number), "Remind" per upcoming booking (WhatsApp when the guest left a number, otherwise email) (`lib/host-messages.ts`; the host presses Send), QR code and paste-ready texts on Home (`ShareKit.tsx`). Since 2 Jan 2027 also a text for a Google Maps listing (`?src=maps`) and "Copy link" for each meeting under Meetings (`?meeting=<slug>`).
 
 ## What can go wrong
 
 | Risk | Example |
 |---|---|
-| Previews missing | GitHub Pages serves a single-page app; WhatsApp's crawler sees no per-host tags |
+| Previews without a name | The function couldn't ask our server within its time limit, or the daily limit of Cloudflare's free plan is used up: the normal page is sent, with the general preview |
 | Bad phone format | Host enters `098...` instead of `9198...`; the link opens nothing |
 | Long text cut | Message too long or badly encoded breaks the link |
 | Expecting auto messages | Hosts think reminders send by themselves; they don't without the Cloud API |
@@ -28,7 +28,7 @@ Limits to know: WhatsApp's own business QR/short links allow up to 2,000 per num
 
 ## Guard
 
-- P3 serves Open Graph tags from an Edge Function (or a Cloudflare Worker in P10) at `/u/<handle>`; the SPA stays on Pages.
+- Link previews: `public/_routes.json` sends only `/u/*` through the function; every other address stays a plain file. Free plan: 100,000 function requests a day. **Owner setting, once:** Cloudflare, `bookavasara`, Settings, Runtime, "Fail open", so booking pages keep opening after that ([docs](https://developers.cloudflare.com/pages/functions/pricing/)). Only known preview readers wait for the name; people get the page at once. The function asks `slots` for `action: card` (name and headline only, own limit in `core/limits.ts`), escapes both (`lib/link-preview.ts`) and never blocks the page. It sends the same safety headers as the static files (`lib/site-headers.ts`) plus `X-Avasara-Page: function`, which tells you it ran. The GitHub Pages copy has no functions, so its previews stay general.
 - Store phone numbers in E.164 (`+91...`) using a validated input.
 - `encodeURIComponent` all message text; keep templates short.
 - UI says "opens WhatsApp, you tap Send" wherever a WhatsApp button appears.
@@ -37,4 +37,4 @@ Limits to know: WhatsApp's own business QR/short links allow up to 2,000 per num
 ## How to test
 
 - Unit: link builder encodes emoji, Hindi text and `&`.
-- Manual: tap Share on a phone, confirm text and link; paste the link into a WhatsApp chat and check the preview card (P3); scan the QR with a phone camera.
+- Manual: tap Share on a phone, confirm text and link; paste the link into a WhatsApp chat and check the preview card (WhatsApp keeps an old card for a while: add `?x=1` to see a new one); scan the QR with a phone camera.
