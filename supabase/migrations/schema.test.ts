@@ -10,9 +10,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { RESERVED_HANDLES } from '../functions/_shared/core/model.ts'
 
 /** Every migration, in order, exactly as Supabase runs them. */
-const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql', '0013_avasara_calendar.sql', '0014_avasara_calendar_for_all.sql', '0015_safety_address_alerts.sql', '0016_questions_changes_marks.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
+const SQL = ['0001_init.sql', '0002_explicit_grants.sql', '0003_host_actions.sql', '0004_limits_and_hardening.sql', '0005_server_grants.sql', '0006_google_calendar.sql', '0007_google_sheet.sql', '0008_rate_limits.sql', '0009_meeting_details_and_insights.sql', '0010_api_keys.sql', '0011_booking_notes.sql', '0012_booking_emails.sql', '0013_avasara_calendar.sql', '0014_avasara_calendar_for_all.sql', '0015_safety_address_alerts.sql', '0016_questions_changes_marks.sql', '0017_busy_calendars.sql'].map((f) => readFileSync(join(__dirname, f), 'utf8')).join('\n')
 const SQL15 = readFileSync(join(__dirname, '0015_safety_address_alerts.sql'), 'utf8')
 const SQL16 = readFileSync(join(__dirname, '0016_questions_changes_marks.sql'), 'utf8')
+const SQL17 = readFileSync(join(__dirname, '0017_busy_calendars.sql'), 'utf8')
 const A = '00000000-0000-0000-0000-00000000000a'
 const B = '00000000-0000-0000-0000-00000000000b'
 let db: PGlite
@@ -510,13 +511,35 @@ describe.each([
     await db.query(`update public.profiles set calendar_mode = 'avasara', avasara_calendar_id = null where id = $1`, [A])
   })
 
-  it('0015 and 0016 can be run twice: the app sees version 16, and 0015 never turns it back', async () => {
+  it('busy calendars: the server saves up to 10, the host sees only how many, another Google account clears them', async () => {
+    const status = async () => (await as<Record<string, unknown>>('authenticated', A, 'select * from public.my_google_status()')).rows[0]
+    expect(await status()).toMatchObject({ connected: false, busy_calendars: 0 })
+    await as('service_role', null, `insert into public.google_tokens (host_id, enc_refresh, scopes, google_email) values ($1, 'ENC', 'calendar.freebusy calendar.app.created', 'a@gmail.com')`, [A])
+    const save = (ids: string[]) => as('service_role', null, 'update public.google_tokens set busy_calendars = $2 where host_id = $1', [A, ids])
+    await save(['family@group.calendar.google.com', 'mum@gmail.com'])
+    expect(await status()).toMatchObject({ connected: true, calendar: true, busy_calendars: 2 })
+    expect(JSON.stringify(await status())).not.toContain('mum@gmail.com')
+    await expect(as('authenticated', A, 'select busy_calendars from public.google_tokens')).rejects.toThrow(/permission denied/)
+    await expect(save(Array.from({ length: 11 }, (_, i) => `c${i}@x.io`))).rejects.toThrow(/check/)
+    const reconnect = (email: string) => as('service_role', null, `insert into public.google_tokens (host_id, enc_refresh, scopes, google_email) values ($1, 'ENC2', 'calendar.freebusy calendar.app.created', $2)
+      on conflict (host_id) do update set enc_refresh = excluded.enc_refresh, google_email = excluded.google_email`, [A, email])
+    await reconnect('A@gmail.com')
+    expect(await status()).toMatchObject({ busy_calendars: 2 }) // the same account
+    await db.exec(SQL17) // run twice: nothing is lost
+    expect(await status()).toMatchObject({ busy_calendars: 2 })
+    await reconnect('other@gmail.com')
+    expect(await status()).toMatchObject({ busy_calendars: 0 })
+    await db.query('delete from public.google_tokens')
+  })
+
+  it('0015 to 0017 can be run twice, and 0015 never turns the version back', async () => {
     const version = async () => (await as<{ v: number }>('authenticated', A, 'select public.schema_version() as v')).rows[0].v
     await db.exec(SQL16)
-    expect(await version()).toBe(16)
+    await db.exec(SQL17)
+    expect(await version()).toBe(17)
     await db.exec(SQL15)
-    expect(await version()).toBe(16)
-    expect((await as('service_role', null, 'select public.schema_version() as v')).rows).toEqual([{ v: 16 }])
+    expect(await version()).toBe(17)
+    expect((await as('service_role', null, 'select public.schema_version() as v')).rows).toEqual([{ v: 17 }])
     await expect(as('anon', null, 'select public.schema_version()')).rejects.toThrow(/permission denied/)
     await db.exec('begin; drop function public.schema_version()')
     await db.exec(SQL15)

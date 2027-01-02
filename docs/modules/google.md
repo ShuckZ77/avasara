@@ -8,7 +8,8 @@ All Google calls live in `supabase/functions/_shared/google.ts`; what to tell Go
 
 | Call | Endpoint | Used for |
 |---|---|---|
-| Free/busy | `POST https://www.googleapis.com/calendar/v3/freeBusy` | Busy blocks on the main calendar and the Avasara calendar, for slot math |
+| Free/busy | `POST https://www.googleapis.com/calendar/v3/freeBusy` | Busy blocks on the main calendar and the Avasara calendar, for slot math. Also on up to 10 calendars the host chose |
+| List calendars | `GET .../users/me/calendarList` | Once, when the host chooses which calendars block time |
 | Make the calendar | `POST .../calendar/v3/calendars` | The "Avasara" calendar, once per host (again if they delete it) |
 | Create event | `POST .../calendars/{avasara}/events?conferenceDataVersion=1&sendUpdates=all` | Booking with a Meet link; Google emails the guest the invite |
 | Read event | `GET .../events/{id}` | After a 409: is the event from an earlier try, or one the host deleted? |
@@ -40,6 +41,13 @@ Meet links: a fresh `conferenceData.createRequest.requestId` for every try (Goog
 - **Asking for permissions:** each connect asks for exactly the scopes of the features that will be on (`scopesFor` in google-identity.ts) with `include_granted_scopes: false`. With `true`, Google bundles old grants (events.owned, gmail.send) into the request and shows its unverified-app screen (found in the 0.2 test). Every connect also asks for `openid email`, so the card can name the account and the host can be added to bookings; a connect with no address keeps the saved one.
 - **Hosts from before 0014:** their mode becomes 'avasara'; My Home asks them to reconnect once. Until they do, bookings use their old main-calendar permission (busy times still checked). Old events on the main calendar keep `google_calendar_id = null`; once that permission is gone, Avasara can't move or delete them (logged; the booking itself still changes).
 
+## More calendars that block time (code 2 Jan 2027; on after migration 0017)
+- **The permission isn't kept.** Checking a calendar needs only `calendar.freebusy`, which hosts already gave. Only the list of names needs `calendar.calendarlist.readonly`. So My Home (`BusyCalendars.tsx`) asks for it on its own, the server reads the list once (`listCalendars` in `connect-api.ts`) and drops that access. The saved connection never changes, and Google's window opens again for the next change.
+- **Google's page does not rate this permission** (read 2 Jan 2027). The owner checks it under Data Access before running 0017; the setting is hidden until then (`my_google_status` has no `busy_calendars`).
+- **Stored:** ids only, in `google_tokens.busy_calendars` (server only). A calendar id can be a person's email address, so the browser gets only the number. Disconnecting deletes them; connecting another account clears them (trigger).
+- **Offered:** calendars the saved connection can really check, so not those of another Google account (AVA-1010). Left out: the main one (always checked), the Avasara one (always checked) and Google's own (holidays, birthdays).
+- **A chosen calendar that is deleted or no longer shared** is skipped; the main one must answer. The screen says so.
+
 ## Removed: booking emails from the host's Gmail (21-30 Dec 2026)
 - Built 21 Dec (gmail.send, separate key in `google_mail`, migration 0012); removed in 0.3 (migration 0014 drops the table) because gmail.send is sensitive. Replacements: Google reminder emails (above) and, planned, phone/browser notifications at the moment of booking (`Sheets.notify` in booking-api.ts is kept as the hook; PM plans/host-notifications-plan.md). Code is in git history before commit "Phase 0.3".
 
@@ -49,7 +57,7 @@ Meet links: a fresh `conferenceData.createRequest.requestId` for every try (Goog
 |---|---|
 | Rate limits | Calendar API free tier: 10,000 requests/min per project, 600/min per user. A busy page polling freeBusy hits the per-user limit |
 | Quota errors | 403 `rateLimitExceeded` or 429 |
-| Wrong calendar | Host has several calendars; busy time on a second one is ignored |
+| Wrong calendar | Host has several calendars; busy time on one they did not choose is ignored |
 | Duplicate events | A try that timed out may have worked at Google. Guard: the event id comes from the booking (see above) |
 | Invite spam reputation | `sendUpdates=all` to fake guest emails |
 | Sheets limits | 300 write requests/min per project, no locking (this is why the database is the source of truth) |
@@ -60,7 +68,6 @@ Meet links: a fresh `conferenceData.createRequest.requestId` for every try (Goog
 
 - Busy times are asked for on every page view and again when booking (not cached, so a time the host just filled disappears at once).
 - Google trouble never blocks a booking: it is logged, the booking goes on, and the calendar follows in the background.
-- Host picks which calendars count as busy (P1); MVP uses `primary`.
 - Spam guard from the booking engine doc applies before any invite is sent.
 - The sheet is written in the background after the answer is sent (`later()` in `db.ts`), with up to 3 tries. Columns A-O are rewritten on every change; P (`host_notes`) only when the note changes, and never if the host already uses P. Q (`answers`, "Question: answer" on lines of its own) is written once with the row, because answers never change, and again by a full sync; its title is added to older sheets the first time there is an answer, and never if the host already uses Q (or deleted it: the booking is still written, without answers). "Update now" on Home does a full sync (`sheet-sync`).
 - "Update now" when access was removed: the connection is marked `broken` and the host is told to reconnect (AVA-1002).

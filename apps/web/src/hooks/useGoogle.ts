@@ -43,7 +43,9 @@ export function useGoogle(who?: string) {
   async function connect(feature: 'calendar' | 'sheet'): Promise<string> {
     setBusy(feature); setFailed('')
     try {
-      setStatus(await connectGoogle(feature, { calendar: feature === 'calendar' || !!status?.calendar || needsReconnect, sheet: feature === 'sheet' || !!status?.sheetId }))
+      const s = await connectGoogle(feature, { calendar: feature === 'calendar' || !!status?.calendar || needsReconnect, sheet: feature === 'sheet' || !!status?.sheetId })
+      // The database forgets the chosen calendars when the account changes (0017).
+      setStatus({ ...s, busyCalendars: status?.busyCalendars && s.email !== status.email ? 0 : status?.busyCalendars })
       return ''
     } catch (e) { return connectProblem(e) } finally { setBusy('') }
   }

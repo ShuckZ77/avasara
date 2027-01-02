@@ -19,7 +19,7 @@ const MAX_BODY = 16 * 1024 // five long answers in any script fit
 
 export const STATUS: Record<string, number> = {
   'AVA-2005': 400,
-  'AVA-1001': 401, 'AVA-1002': 409, 'AVA-1004': 409, 'AVA-1007': 409, 'AVA-1008': 409,
+  'AVA-1001': 401, 'AVA-1002': 409, 'AVA-1004': 409, 'AVA-1007': 409, 'AVA-1008': 409, 'AVA-1009': 409, 'AVA-1010': 409,
   'AVA-2001': 404, 'AVA-2002': 404, 'AVA-2007': 404, 'AVA-2008': 409, 'AVA-2009': 503, 'AVA-4002': 503, 'AVA-3006': 404,
   'AVA-6001': 401, 'AVA-6002': 403, 'AVA-6003': 404,
   'AVA-3004': 429, 'AVA-3008': 403,

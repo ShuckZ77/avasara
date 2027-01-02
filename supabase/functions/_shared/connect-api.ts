@@ -3,7 +3,7 @@
 // client secret (server only), check the granted scopes, encrypt the refresh token and store it (service role).
 import { AvasaraError } from './core/model.ts'
 import { encrypt } from './crypto.ts'
-import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, CALENDAR_SCOPES, createCalendar, createSheet, exchangeCode, findAvasaraSheet, GoogleRevoked, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps } from './google.ts'
+import { accessToken, APP_CALENDAR_SCOPES, appendSheetRows, CALENDAR_LIST_SCOPE, CALENDAR_SCOPES, checkable, createCalendar, createSheet, exchangeCode, findAvasaraSheet, GoogleRevoked, otherCalendars, revoke, SHEET_SCOPE, sheetUsable, syncSheetRows, type GoogleDeps, type OtherCalendar } from './google.ts'
 import { sheetRow, type SheetBooking } from './sheet-row.ts'
 
 export interface ConnectDeps {
@@ -25,7 +25,15 @@ export interface ConnectDeps {
   /** The host's calendar mode (owner's switch, migration 0013), their Avasara calendar if made, and time zone. */
   calendarSetup(hostId: string): Promise<{ mode: 'primary' | 'avasara'; calendarId: string | null; timeZone: string }>
   saveAvasaraCalendarId(hostId: string, calendarId: string): Promise<void>
+  /** The connected Google account and the calendars it checks beside the main one. `ids` is undefined before migration 0017;
+   *  null: nothing is connected. */
+  busyCalendars(hostId: string): Promise<{ email: string | null; ids?: string[] } | null>
+  saveBusyCalendars(hostId: string, ids: string[]): Promise<void>
 }
+/** The list a host picks from (names are shown, never stored), and what was picked before. */
+export interface CalendarListReply { calendars: OtherCalendar[]; chosen: string[] }
+export const MAX_BUSY_CALENDARS = 10 // as in migration 0017
+const CALENDAR_ID = /^[^\s,"\\]{3,254}$/
 
 export interface GoogleStatusReply { connected: boolean; email?: string | null; calendar: boolean; sheetId: string | null; /** Disconnect: did Google confirm? */ revoked?: boolean }
 const FEATURES = { calendar: CALENDAR_SCOPES, sheet: [SHEET_SCOPE] } as const
@@ -37,6 +45,7 @@ const MESSAGES: Record<string, string> = {
   'AVA-1001': 'Please sign in again.',
   'AVA-1002': 'Reconnect Google to continue.',
   'AVA-1004': 'Avasara needs calendar access. Reconnect Google and tick both boxes.',
+  'AVA-1009': 'Google did not share the list of your calendars. Try again and allow it.',
   'AVA-2005': 'Check the details and try again.',
 }
 const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code]) }
@@ -46,9 +55,10 @@ async function hostFrom(authHeader: string | null, deps: ConnectDeps): Promise<s
   return (jwt && (await deps.userFromJwt(jwt))) || fail('AVA-1001')
 }
 
-/** POST google-calendar { action: 'connect', code, features?: ['calendar' | 'sheet'] } | { action: 'sheet-off' } | { action: 'sheet-sync' } | { action: 'disconnect' }
+/** POST google-calendar { action: 'list-calendars', code } | { action: 'busy-calendars', ids }: see below.
+ *  POST google-calendar { action: 'connect', code, features?: ['calendar' | 'sheet'] } | { action: 'sheet-off' } | { action: 'sheet-sync' } | { action: 'disconnect' }
  *  (with the host's session token). One connection covers calendar and sheet. */
-export async function googleCalendar(input: unknown, authHeader: string | null, deps: ConnectDeps): Promise<GoogleStatusReply> {
+export async function googleCalendar(input: unknown, authHeader: string | null, deps: ConnectDeps): Promise<GoogleStatusReply | CalendarListReply | { busyCalendars: number }> {
   const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   const hostId = await hostFrom(authHeader, deps)
 
@@ -81,6 +91,15 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
     return { connected: true, calendar: true, sheetId: await bringSheetUpToDate(at, hostId, deps) }
   }
 
+  if (body.action === 'list-calendars') return listCalendars(body.code, hostId, deps)
+  if (body.action === 'busy-calendars') {
+    const ids = Array.isArray(body.ids) ? [...new Set(body.ids as unknown[])] : fail('AVA-2005')
+    if (ids.length > MAX_BUSY_CALENDARS || !ids.every((id): id is string => typeof id === 'string' && CALENDAR_ID.test(id))) return fail('AVA-2005')
+    if (!(await deps.busyCalendars(hostId))?.ids) return fail('AVA-1002')
+    await deps.saveBusyCalendars(hostId, ids)
+    return { busyCalendars: ids.length }
+  }
+
   const features = (Array.isArray(body.features) && body.features.length ? body.features : ['calendar']) as Feature[]
   if (!features.every((f) => f in FEATURES)) return fail('AVA-2005')
   if (body.action !== 'connect' || typeof body.code !== 'string' || body.code.length < 10 || body.code.length > 512) return fail('AVA-2005')
@@ -105,6 +124,32 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
     await deps.saveAvasaraCalendarId(hostId, await createCalendar(deps.google, t.accessToken, setup.timeZone))
   }
   return { connected: true, email: t.email, calendar: calendarOn, sheetId }
+}
+
+/** The names of the host's calendars, with a permission asked for this one look and not stored. Only calendars the saved
+ *  connection can check are offered, so a tick always works. */
+async function listCalendars(code: unknown, hostId: string, deps: ConnectDeps): Promise<CalendarListReply> {
+  if (typeof code !== 'string' || code.length < 10 || code.length > 512) return fail('AVA-2005')
+  const now = await deps.busyCalendars(hostId)
+  const enc = await deps.loadToken(hostId)
+  if (!now?.ids || !enc) return fail('AVA-1002')
+  const once = await exchangeCode(deps.google, code)
+  if (!once.scopes.includes(CALENDAR_LIST_SCOPE)) return fail('AVA-1009')
+  // Another account's calendars would look right here and never be checked.
+  if (now.email && once.email && now.email.toLowerCase() !== once.email.toLowerCase()) {
+    throw new AvasaraError('AVA-1010', `That was another Google account. Choose ${now.email}, the one you connected.`)
+  }
+  let at: string
+  try { at = await accessToken(deps.google, await deps.decrypt(enc)) } catch (e) {
+    if (!(e instanceof GoogleRevoked)) throw e
+    await deps.markBroken(hostId)
+    return fail('AVA-1002')
+  }
+  const avasara = (await deps.calendarSetup(hostId)).calendarId
+  const all = (await otherCalendars(deps.google, once.accessToken)).filter((c) => c.id !== avasara && CALENDAR_ID.test(c.id))
+  const ok = await checkable(deps.google, at, all.map((c) => c.id))
+  const calendars = all.filter((c) => ok.has(c.id))
+  return { calendars, chosen: now.ids.filter((id) => ok.has(id)) }
 }
 
 /** Always the same sheet: the one we remember if it still exists, else Avasara's tagged sheet in this Drive (even renamed

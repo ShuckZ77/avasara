@@ -49,6 +49,7 @@ The code works before and after each new file (from 0015):
 - **Server:** selects whole rows, so a new column is simply there or not. Guests get a fixed list of fields, never the row. A missing function (`PGRST202`) falls back to the old way.
 - **Web:** signed-in pages ask `store.schema()` once per visit (`hooks/useSchema.ts`): 14 when `schema_version()` is missing. Below 15, or no answer: the address field is hidden and nothing about it is sent. Guests never ask.
 - **0016** (questions, time limit, came or not, "Still coming?", guests' Google sign-in): below 16, or no answer, those settings are hidden. The server looks at the rows it has read: `change_notice_min` in the meeting type, `coming_start` in the booking. Only when they are there does it write the new columns (`booking-api.ts`), so before 0016 every insert and update is the same as it always was.
+- **0017** (more busy calendars): `my_google_status` has a new column, `busy_calendars` (how many). Missing: the setting is hidden. The server reads the whole `google_tokens` row.
 
 ## What can go wrong
 

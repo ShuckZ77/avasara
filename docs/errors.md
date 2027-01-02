@@ -11,6 +11,8 @@ Format `AVA-<area><nn>`. Every error returned by an edge function is JSON: `{ "e
 | AVA-1005 | Auth | Sign-in failed or cancelled | "Sign-in didn't finish. Try again." | Google returned `?error=`, the code exchange failed, or the provider is not enabled in Supabase |
 | AVA-1007 | Auth | Retired 30 Dec 2026 (booking emails removed in Phase 0.3) | - | Don't reuse |
 | AVA-1008 | Auth | Retired 30 Dec 2026 (booking emails removed in Phase 0.3) | - | Don't reuse |
+| AVA-1009 | Auth | The list of calendars was not allowed | "Google did not share the list of your calendars. Try again and allow it." | Host unticked `calendar.calendarlist.readonly` when choosing busy calendars |
+| AVA-1010 | Auth | Another Google account was chosen for the list of calendars | "That was another Google account. Choose (address), the one you connected." | Its calendars would never be checked by the saved connection |
 | AVA-2001 | Host | Username not found | "This booking link doesn't exist." | Typo or deleted host |
 | AVA-2002 | Host | Event type not found or inactive | "This meeting type isn't available." | Paused or deleted |
 | AVA-2003 | Host | Host has no availability set | "No times are open yet." | Host must set hours |

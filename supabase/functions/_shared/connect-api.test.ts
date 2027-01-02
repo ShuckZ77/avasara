@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { googleCalendar, type ConnectDeps } from './connect-api.ts'
 import { decrypt, encrypt, importKey } from './crypto.ts'
-import { APP_CALENDAR_SCOPES, CALENDAR_SCOPES } from './google.ts'
+import { APP_CALENDAR_SCOPES, CALENDAR_LIST_SCOPE, CALENDAR_SCOPES } from './google.ts'
 import { SHEET_HEADER } from './sheet-row.ts'
 
 const idToken = (o: object) => `x.${btoa(JSON.stringify(o)).replace(/=+$/, '')}.y`
@@ -14,6 +14,7 @@ async function setup(tokenReply: Record<string, unknown> & { status?: number }, 
   const sheet: { id: string | null } = { id: null }
   const sheetBodies: string[] = []
   const setupMode: { mode: 'primary' | 'avasara'; calendarId: string | null } = { mode: 'primary', calendarId: null }
+  const chosen: { now: { email: string | null; ids?: string[] } | null } = { now: { email: 'anita@gmail.com', ids: [] } }
   const deps: ConnectDeps = {
     key,
     google: { clientId: 'cid', clientSecret: 'sec', fetch: (async (u: RequestInfo | URL, init?: RequestInit) => {
@@ -41,8 +42,10 @@ async function setup(tokenReply: Record<string, unknown> & { status?: number }, 
       createdAt: '2027-01-01T00:00:00Z', updatedAt: '2027-01-01T00:00:00Z' }],
     calendarSetup: async () => ({ mode: setupMode.mode, calendarId: setupMode.calendarId, timeZone: 'Asia/Kolkata' }),
     saveAvasaraCalendarId: async (_h, id) => { setupMode.calendarId = id },
+    busyCalendars: async () => chosen.now,
+    saveBusyCalendars: async (_h, ids) => { chosen.now = { ...chosen.now!, ids } },
   }
-  return { deps, store, saved, googleCalls, key, sheet, sheetBodies, setupMode, broken }
+  return { deps, store, saved, googleCalls, key, sheet, sheetBodies, setupMode, broken, chosen }
 }
 const code = async (p: Promise<unknown>) => { try { await p } catch (e) { return (e as { code?: string }).code } return 'ok' }
 
@@ -164,5 +167,54 @@ describe('Avasara calendar mode', () => {
     const { deps, setupMode } = await setup({ access_token: 'at', refresh_token: 'rt', scope: CALENDAR_SCOPES.join(' '), id_token: idToken({ email: 'a@gmail.com' }) })
     setupMode.mode = 'avasara'
     expect(await code(googleCalendar({ action: 'connect', code: 'code-0123456789', features: ['calendar'] }, 'Bearer good-session', deps))).toBe('AVA-1004')
+  })
+})
+
+describe('choosing which calendars block time', () => {
+  const list = [{ id: 'fam@group.calendar.google.com', summary: 'Family', accessRole: 'owner' }, { id: 'ava1@group.calendar.google.com', summary: 'Avasara', accessRole: 'owner' },
+    { id: 'hidden@x.io', summary: 'Not for this access', accessRole: 'reader' }]
+  const env = async (reply: Record<string, unknown> = {}) => {
+    const e = await setup({ access_token: 'once', refresh_token: 'never-kept', scope: CALENDAR_LIST_SCOPE, id_token: idToken({ email: 'Anita@gmail.com' }), ...reply })
+    e.store.set('host-1', await encrypt(e.key, '1//rt'))
+    Object.assign(e.setupMode, { mode: 'avasara', calendarId: 'ava1@group.calendar.google.com' })
+    const rest = e.deps.google.fetch
+    e.deps.google.fetch = (async (u: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(u)).pathname
+      const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 })
+      if (path.endsWith('/calendarList')) return ok({ items: list })
+      if (path.endsWith('/freeBusy')) return ok({ calendars: { 'hidden@x.io': { errors: [{ reason: 'notFound' }] } } })
+      return rest(u, init)
+    }) as typeof fetch
+    return e
+  }
+  const ask = (e: Awaited<ReturnType<typeof env>>, body: object, session = 'Bearer good-session') => googleCalendar(body, session, e.deps)
+  const CODE = { action: 'list-calendars', code: '4/abcdefghij' }
+
+  it('shows the ones the connection can check, without the Avasara one; the new permission is not stored', async () => {
+    const e = await env()
+    e.chosen.now!.ids = ['fam@group.calendar.google.com', 'deleted@x.io']
+    const before = e.store.get('host-1')
+    expect(await ask(e, CODE)).toEqual({ calendars: [{ id: 'fam@group.calendar.google.com', name: 'Family', own: true }], chosen: ['fam@group.calendar.google.com'] })
+    expect(e.saved).toEqual([])
+    expect(e.store.get('host-1')).toBe(before)
+  })
+  it('refuses: signed out, permission not given, another Google account, nothing connected, before migration 0017', async () => {
+    expect(await code(ask(await env(), CODE, 'Bearer stolen'))).toBe('AVA-1001')
+    expect(await code(ask(await env({ scope: 'openid email' }), CODE))).toBe('AVA-1009')
+    expect(await code(ask(await env({ id_token: idToken({ email: 'work@x.io' }) }), CODE))).toBe('AVA-1010')
+    for (const now of [null, { email: 'anita@gmail.com' }]) {
+      const e = await env(); e.chosen.now = now
+      expect(await code(ask(e, CODE))).toBe('AVA-1002')
+      expect(await code(ask(e, { action: 'busy-calendars', ids: [] }))).toBe('AVA-1002')
+    }
+  })
+  it('saves the choice, each once; an empty choice means only the main calendar; bad lists are refused', async () => {
+    const e = await env()
+    const save = (ids: unknown) => ask(e, { action: 'busy-calendars', ids })
+    expect(await save(['a@x.io', 'b@x.io', 'a@x.io'])).toEqual({ busyCalendars: 2 })
+    expect(e.chosen.now!.ids).toEqual(['a@x.io', 'b@x.io'])
+    for (const bad of [undefined, 'a@x.io', [1], ['a b'], ['x'.repeat(255)], Array.from({ length: 11 }, (_, i) => `c${i}@x.io`)]) expect(await code(save(bad))).toBe('AVA-2005')
+    expect(e.chosen.now!.ids).toHaveLength(2)
+    expect(await save([])).toEqual({ busyCalendars: 0 })
   })
 })

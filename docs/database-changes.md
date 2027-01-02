@@ -37,6 +37,7 @@ Running a file twice gives an error such as "already exists". That is harmless: 
 | `0014_avasara_calendar_for_all` | Everyone's bookings go into their own "Avasara" calendar (new hosts start that way; existing hosts are asked to reconnect once). Adds your reminder choices (an email and a pop-up before each meeting, which you set on My Home). Removes the booking-emails table and its Gmail keys | 30 Dec 2026 |
 | `0015_safety_address_alerts` | Old link names stay yours for 12 months, nobody can download the list of hosts, a daily cap on counted visits, the address of in-person meetings, and a table for alert devices. Explained below | 2 Jan 2027 |
 | `0016_questions_changes_marks` | Your own questions to guests, until when a guest may move or cancel, and who came. Explained below | 2 Jan 2027 |
+| `0017_busy_calendars` | More than one calendar can block a host's time. Explained below | Not yet: first the check in Google Cloud |
 
 ## 0015, step by step (run on 2 Jan 2027)
 
@@ -91,3 +92,23 @@ Running a file twice gives an error such as "already exists". That is harmless: 
 | Run before the code is live | Nothing breaks. New bookings keep the old rule | Nothing |
 | Run twice, or 0015 again after it | Nothing changes | Nothing |
 | A red message | Nothing was changed | Send the message |
+
+## 0017, step by step (not run yet)
+
+**First, one check in Google Cloud.** Showing a host the names of their calendars needs one more permission. Google Cloud, Google Auth Platform, Data Access, "Add or remove scopes": find `.../auth/calendar.calendarlist.readonly`, tick it, press Update and look which list it lands in.
+- "Your non-sensitive scopes": press Save, then run the file below.
+- "Your sensitive scopes": don't save and don't run the file. Hosts would see Google's warning screen. Nothing else is affected.
+
+**When:** after the code is live and the check is fine. Running the file is what makes the setting appear on My Home.
+
+**How:** the same way. SQL Editor, New query, paste all of `supabase/migrations/0017_busy_calendars.sql`, press Run. It should say "Success. No rows returned".
+
+**What it does, step by step:**
+1. **A new box beside each Google connection:** the IDs of up to 10 more calendars to check. Empty for everyone at first. Only our server can read it.
+2. **A small rule:** when a host connects another Google account, the old choice is forgotten.
+3. **My Home may ask how many are chosen.** It gets the number, never the IDs.
+4. **The version number** becomes 17.
+
+**What it doesn't touch:** no booking, host, meeting or Google connection is changed or deleted.
+
+**If something is off:** running it before the code is live, or twice, changes nothing. A red message means nothing was changed: send the message.

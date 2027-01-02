@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accessToken, appSecretOk, busy, cancelEvent, createCalendar, createEvent, eventIdFor, exchangeCode, GoogleNotFound, GoogleRevoked, GoogleSetup, moveEvent, withLimit } from './google.ts'
+import { accessToken, appSecretOk, busy, cancelEvent, checkable, createCalendar, createEvent, eventIdFor, exchangeCode, GoogleNotFound, GoogleRevoked, GoogleSetup, moveEvent, otherCalendars, withLimit } from './google.ts'
 
 function fakeGoogle(reply: (url: URL, init: RequestInit) => { status?: number; body?: unknown }) {
   const calls: { url: URL; method: string; body: string; headers: Headers }[] = []
@@ -47,6 +47,29 @@ describe('Google client', () => {
     expect(b).toEqual([{ start: new Date('2027-01-04T05:00:00Z'), end: new Date('2027-01-04T06:00:00Z') }])
     expect(JSON.parse(calls[0].body)).toMatchObject({ items: [{ id: 'primary' }] })
     expect(calls[0].headers.get('Authorization')).toBe('Bearer at')
+  })
+  it('free/busy: a chosen calendar counts too; one that is gone is skipped, and the rest still answer', async () => {
+    const { g, calls } = fakeGoogle(() => ({ body: { calendars: { primary: { busy: [] }, 'mum@gmail.com': { busy: [{ start: '2027-01-04T05:00:00Z', end: '2027-01-04T06:00:00Z' }] }, 'old@x.io': { errors: [{ reason: 'notFound' }] } } } }))
+    const b = await busy(g, 'at', new Date('2027-01-04T00:00:00Z'), new Date('2027-01-05T00:00:00Z'), ['mum@gmail.com', 'old@x.io', 'mum@gmail.com'])
+    expect(b).toHaveLength(1)
+    expect(JSON.parse(calls[0].body).items).toEqual([{ id: 'primary' }, { id: 'mum@gmail.com' }, { id: 'old@x.io' }])
+  })
+  it('the list to choose from: own calendars first, the host\'s names for them, no main one and no holidays', async () => {
+    const { g, calls } = fakeGoogle(() => ({ body: { items: [
+      { id: 'a@gmail.com', summary: 'Anita', primary: true, accessRole: 'owner' },
+      { id: 'mum@gmail.com', summary: 'mum@gmail.com', summaryOverride: 'Mum', accessRole: 'freeBusyReader' },
+      { id: 'en.indian#holiday@group.v.calendar.google.com', summary: 'Holidays in India', accessRole: 'reader' },
+      { id: 'fam@group.calendar.google.com', summary: 'Family', accessRole: 'owner' }] } }))
+    expect(await otherCalendars(g, 'at')).toEqual([{ id: 'fam@group.calendar.google.com', name: 'Family', own: true }, { id: 'mum@gmail.com', name: 'Mum', own: false }])
+    expect(calls[0].url.searchParams.get('fields')).not.toMatch(/description|location/)
+    expect(await otherCalendars(fakeGoogle(() => ({ body: {} })).g, 'at')).toEqual([])
+  })
+  it('only "not found" rules a calendar out; at most 50 are asked about', async () => {
+    const { g, calls } = fakeGoogle(() => ({ body: { calendars: { a: { errors: [{ reason: 'notFound' }] }, b: { errors: [{ reason: 'internalError' }] } } } }))
+    expect([...await checkable(g, 'at', ['a', 'b', 'c'])]).toEqual(['b', 'c'])
+    await checkable(g, 'at', Array.from({ length: 60 }, (_, i) => `c${i}`))
+    expect(JSON.parse(calls[1].body).items).toHaveLength(50)
+    expect((await checkable(g, 'at', [])).size).toBe(0)
   })
   it('creates an event with a Meet link and invites the guest; move and cancel tell the guest too', async () => {
     const { g, calls } = fakeGoogle((url, init) => (init.method === 'POST'

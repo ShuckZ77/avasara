@@ -26,6 +26,19 @@ test.each([
   expect(!!screen.queryByRole('button', { name: 'Disconnect Google' })).toBe(shown)
 })
 
+test('more busy calendars: only once the database can save them (0017)', async () => {
+  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
+  const on = { connected: true, healthy: true, calendar: true, mode: 'avasara' }
+  calendarStatus.mockResolvedValue(on)
+  const { unmount } = render(<Card />)
+  await screen.findByText('Bookings sheet')
+  expect(screen.queryByText('Calendars that block your time')).toBeNull()
+  unmount()
+  calendarStatus.mockResolvedValue({ ...on, busyCalendars: 0 })
+  render(<Card />)
+  expect(await screen.findByText('Calendars that block your time')).toBeInTheDocument()
+})
+
 test('reminders: shown once the calendar is on, saved as soon as they change', async () => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'id.apps.googleusercontent.com')
   calendarStatus.mockResolvedValue({ connected: true, healthy: true, calendar: true, mode: 'avasara' })

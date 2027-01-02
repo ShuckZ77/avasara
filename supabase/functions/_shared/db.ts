@@ -200,7 +200,7 @@ export function calendars(): Calendars {
         return { ...(await g.use(() => createEvent(googleCfg, at, { ...e, hostEmail: g.email ?? undefined, reminders }, id))), calendarId: id }
       }
       return {
-        busy: (from, to) => g.use(() => busy(googleCfg, at, from, to, calId ? [calId] : [])),
+        busy: (from, to) => g.use(() => busy(googleCfg, at, from, to, [...(calId ? [calId] : []), ...g.busyToo])),
         create: async (e) => {
           if (!own) return { ...(await g.use(() => createEvent(googleCfg, at, { ...e, reminders }))), calendarId: null }
           try { return await createOwn(e, false) } catch (err) {
@@ -239,9 +239,9 @@ const tokens = tokenCache()
 
 /** A short-lived access token for a host whose Google connection is healthy and includes `scopes`.
  *  A removed grant marks the connection 'broken' (Home asks to reconnect). */
-async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string; sheetId: string | null; email: string | null; use: <T>(call: () => Promise<T>) => Promise<T> } | null> {
+async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string; sheetId: string | null; email: string | null; busyToo: string[]; use: <T>(call: () => Promise<T>) => Promise<T> } | null> {
   if (!googleCfg || !keyP) return null
-  const { data, error } = await sb.from('google_tokens').select('enc_refresh,status,scopes,sheet_id,google_email').eq('host_id', hostId).maybeSingle()
+  const { data, error } = await sb.from('google_tokens').select('*').eq('host_id', hostId).maybeSingle() // whole row: busy_calendars comes with 0017
   if (error) throw error
   if (!data || data.status !== 'ok' || !scopes.every((s) => String(data.scopes).includes(s))) return null
   try {
@@ -250,6 +250,7 @@ async function googleFor(hostId: string, scopes: string[]): Promise<{ at: string
       at: await tokens.get(grant, async () => accessToken(googleCfg, await decrypt(await keyP, grant))),
       sheetId: data.sheet_id,
       email: data.google_email ?? null,
+      busyToo: data.busy_calendars ?? [],
       // Google refused the remembered token (access removed): forget it, so the next request asks again and, if the
       // grant is gone, marks the connection broken.
       use: async (call) => { try { return await call() } catch (e) { if (e instanceof GoogleRevoked) tokens.drop(grant); throw e } },
@@ -380,6 +381,15 @@ export async function connectDeps(): Promise<ConnectDeps | null> {
     },
     async saveAvasaraCalendarId(hostId, calendarId) {
       const { error } = await sb.from('profiles').update({ avasara_calendar_id: calendarId }).eq('id', hostId)
+      if (error) throw error
+    },
+    async busyCalendars(hostId) {
+      const { data, error } = await sb.from('google_tokens').select('*').eq('host_id', hostId).maybeSingle()
+      if (error) throw error
+      return data && { email: data.google_email ?? null, ids: data.busy_calendars }
+    },
+    async saveBusyCalendars(hostId, ids) {
+      const { error } = await sb.from('google_tokens').update({ busy_calendars: ids }).eq('host_id', hostId) // not updated_at, as below
       if (error) throw error
     },
     async getSheetId(hostId) {

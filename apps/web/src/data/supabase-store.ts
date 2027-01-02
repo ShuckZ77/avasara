@@ -26,7 +26,10 @@ const ACCOUNT_QUERY = 'id,handle,name,headline,time_zone,place,role,created_at,e
 export interface Reminders { email: number | null; popup: number | null }
 export interface CalendarStatus { connected: boolean; healthy: boolean; email?: string; calendar: boolean; sheetId?: string
   /** Where bookings go: the main calendar, or the Avasara calendar (owner's switch). */
-  mode?: 'primary' | 'avasara' }
+  mode?: 'primary' | 'avasara'
+  /** Calendars checked beside the main one. Undefined before migration 0017: the setting stays hidden. */
+  busyCalendars?: number }
+export interface CalendarList { calendars: { id: string; name: string; own: boolean }[]; chosen: string[] }
 export interface ApiKey { id: string; name: string; scope: 'read' | 'full'; hint: string; createdAt: string; lastUsedAt: string | null }
 type GuestView = Omit<GuestBooking, 'start' | 'end' | 'changeUntil'> & { start: string; end: string; changeUntil?: string }
 /** The `slots` function's "page" answer (supabase/functions/_shared/booking-api.ts PageView). */
@@ -308,12 +311,12 @@ export class SupabaseStore implements DataStore {
   /** Connected or not, healthy or not, which Google account. Never the token (the server keeps it encrypted). */
   async calendarStatus(): Promise<CalendarStatus> {
     await this.requireUser()
-    const rows = await this.run((await this.client()).rpc('my_google_status')) as { connected: boolean; status: string | null; google_email: string | null; calendar: boolean; sheet_id: string | null; calendar_mode?: string | null }[]
+    const rows = await this.run((await this.client()).rpc('my_google_status')) as { connected: boolean; status: string | null; google_email: string | null; calendar: boolean; sheet_id: string | null; calendar_mode?: string | null; busy_calendars?: number }[]
     const r = rows?.[0]
     const mode = r?.calendar_mode === 'avasara' ? 'avasara' as const : 'primary' as const
     return r?.connected
-      ? { connected: true, healthy: r.status === 'ok', email: r.google_email ?? undefined, calendar: r.calendar, sheetId: r.sheet_id ?? undefined, mode }
-      : { connected: false, healthy: false, calendar: false, mode }
+      ? { connected: true, healthy: r.status === 'ok', email: r.google_email ?? undefined, calendar: r.calendar, sheetId: r.sheet_id ?? undefined, mode, busyCalendars: r.busy_calendars }
+      : { connected: false, healthy: false, calendar: false, mode, busyCalendars: r?.busy_calendars }
   }
 
   /** Hand Google's one-time code to our server with this host's own session (the server exchanges and encrypts it).
@@ -321,6 +324,14 @@ export class SupabaseStore implements DataStore {
   async connectCalendar(code: string, features: ('calendar' | 'sheet')[] = ['calendar']): Promise<CalendarStatus> {
     const r = await this.hostFn<{ connected: boolean; email?: string | null; calendar: boolean; sheetId: string | null }>('google-calendar', { action: 'connect', code, features })
     return { connected: r.connected, healthy: r.connected, email: r.email ?? undefined, calendar: r.calendar, sheetId: r.sheetId ?? undefined }
+  }
+
+  /** The names of the host's calendars, for choosing. `code`: from Google's window, for this one look. */
+  async listCalendars(code: string): Promise<CalendarList> {
+    return this.hostFn<CalendarList>('google-calendar', { action: 'list-calendars', code })
+  }
+  async saveBusyCalendars(ids: string[]): Promise<number> {
+    return (await this.hostFn<{ busyCalendars: number }>('google-calendar', { action: 'busy-calendars', ids })).busyCalendars
   }
 
   // ---------------- API keys (cloud only) ----------------
