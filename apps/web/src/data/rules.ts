@@ -17,6 +17,7 @@ export function slugFor(title: string, taken: string[]): string {
 
 export const badHours = (weekly: WeeklyHours[]) =>
   weekly.length === 0 || weekly.length > 50 || weekly.some((w) => !(w.end > w.start) || w.weekday < 0 || w.weekday > 6)
+  || weekly.some((a, i) => weekly.some((b, j) => j > i && a.weekday === b.weekday && a.start < b.end && b.start < a.end)) // touching is fine
 
 export const badSetup = (input: SetupInput) =>
   !!handleProblem(input.handle.trim().toLowerCase()) || input.name.trim().length < 2 || badHours(input.weekly)

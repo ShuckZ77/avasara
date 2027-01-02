@@ -12,6 +12,7 @@ import { ConnectStep } from '@/components/host/ConnectStep'
 import { HoursEditor } from '@/components/host/HoursEditor'
 import { MeetingPlace } from '@/components/host/MeetingPlace'
 import { SiteHeader } from '@/components/layout/SiteHeader'
+import { badHours } from '@/data/rules'
 import { getStore } from '@/data/store'
 import { LoadError } from '@/components/layout/LoadError'
 import { googleClientId } from '@/hooks/useGoogle'
@@ -21,6 +22,7 @@ import { track } from '@/lib/analytics'
 import { zoneLongName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { messageOf } from '@/data/errors'
+import { sortHours } from '@/lib/hours'
 import { linkFor } from '@/lib/links'
 import { includes, type MeetingTemplate } from '@/lib/meeting-templates'
 import { hostSource } from '@/lib/source'
@@ -91,10 +93,9 @@ function SetupForm({ host }: { host: HostAccount }) {
 
   useEffect(() => { heading.current?.focus() }, [step])
 
-  const badHours = weekly.length === 0 || weekly.some((w) => !(w.end > w.start))
   const canNext = [
     name.trim().length >= 2 && handleState === 'free',
-    !badHours,
+    !badHours(weekly),
     title.trim().length > 0 && (!usesOwnLink(meeting) || goodJoinLink(link.trim())),
   ][step]
 
@@ -105,8 +106,8 @@ function SetupForm({ host }: { host: HostAccount }) {
     setSaving(true)
     setError(null)
     try {
-      const { eventTypes } = await getStore().completeSetup({ name, handle, timeZone: tz, weekly, firstEvent: { title, durationMin: duration, meeting: joinLink ? linkPlace(joinLink) : meeting } })
-      track('setup_completed', { days_per_week: weekly.length, duration_min: duration, src: hostSource() })
+      const { eventTypes } = await getStore().completeSetup({ name, handle, timeZone: tz, weekly: sortHours(weekly), firstEvent: { title, durationMin: duration, meeting: joinLink ? linkPlace(joinLink) : meeting } })
+      track('setup_completed', { days_per_week: new Set(weekly.map((w) => w.weekday)).size, duration_min: duration, src: hostSource() })
       // All else is a second save: if it fails, the booking link still works, and My Home says what is missing.
       const first = eventTypes.filter((e) => e.title === title.trim()).at(-1)
       const kept = template && Object.fromEntries((['minNoticeMin', 'bufferAfterMin', 'description'] as const).flatMap((k) => (template[k] ? [[k, template[k]]] : [])))
