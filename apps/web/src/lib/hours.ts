@@ -23,7 +23,7 @@ export function rangeProblem(day: WeeklyHours[], i: number): string {
   const r = day[i]
   if (!(r.end > r.start)) return 'End must be after start.'
   const first = day.find((o, j) => j !== i && o.end > o.start && o.start < r.end && r.start < o.end && (o.start < r.start || (o.start === r.start && j < i)))
-  return first ? `These hours overlap. Start the second after ${first.end === '24:00' ? 'midnight' : clockLabel(first.end)}.` : ''
+  return !first ? '' : first.end === '24:00' ? 'These hours overlap.' : `These hours overlap. Start the second after ${clockLabel(first.end)}.`
 }
 
 /** A second range for a day: an hour after the first, two hours long, cut at midnight. None from 10 PM. */
@@ -34,9 +34,9 @@ export function nextRange(first: WeeklyHours): WeeklyHours | null {
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0]
 const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const TWO_LINES = 62 // characters, on a 360 px phone
+const TWO_LINES = 54 // characters, on a 360 px phone
 const short = (t: string) => (t === '24:00' ? 'midnight' : clockLabel(t).replace(/:00(?=\s*[ap]\.?m)/i, ''))
-/** The week in one line: "Mon to Fri, 9 AM to 12 PM and 5 PM to 8 PM". Days that don't fit are counted: "and 2 more days". */
+/** The week in one line: "Mon to Fri, 9 AM to 12 PM and 5 PM to 8 PM". Days that don't fit are counted: "and 2 more". */
 export function hoursLine(weekly: WeeklyHours[]): string {
   const same = new Map<string, number[]>() // the same hours -> places in WEEK
   WEEK.forEach((d, i) => {
@@ -48,9 +48,9 @@ export function hoursLine(weekly: WeeklyHours[]): string {
   let line = '', left = [...same.values()].flat().length
   for (const [hours, at] of same) {
     const next = `${line && `${line} · `}${days(at)}, ${hours}`
-    if (line && next.length + (left > at.length ? 16 : 0) > TWO_LINES) break
+    if (line && next.length + (left > at.length ? 12 : 0) > TWO_LINES) break
     line = next
     left -= at.length
   }
-  return left ? `${line}, and ${left} more ${left === 1 ? 'day' : 'days'}` : line
+  return left ? `${line}, and ${left} more` : line
 }

@@ -48,8 +48,10 @@ export function Hours() {
   // What the two dates stand for, and what is wrong with them.
   const chosen: Run | null = from ? { from, to: to || from } : null
   const newDays = chosen && chosen.to >= from ? daysBetween(from, chosen.to) : []
-  const problem = from && to && to < from ? 'To must be on or after From.'
+  // While a year is being typed the browser gives 0002, then 0020.
+  const problem = from && to >= '1000' && to < from ? 'To must be on or after From.'
     : new Set([...daysOff, ...newDays]).size > DAYS_OFF_MAX ? `You can plan up to ${DAYS_OFF_MAX} days off.` : ''
+  const saving = status.kind === 'saving'
   const noted = problem ? null : chosen ?? added
 
   /** `done` runs once it is saved, also after "Try again". */
@@ -63,9 +65,12 @@ export function Hours() {
       setStatus({ kind: 'error', daysOff, message: e instanceof AvasaraError ? e.message : 'Something went wrong. Nothing was changed.', retry: () => void run(op, done, daysOff) })
     }
   }
+  /** An edit ends "Saved", and "Try again", which would save the hours from before it. */
+  const edit = (w: WeeklyHours[]) => { setWeekly(w); setStatus((s) => (s.daysOff || s.kind === 'saving' ? s : { kind: 'idle' })) }
   const saveWeek = () => run(() => getStore().saveHours(sortHours(weekly)), () => setWeekly((now) => (now === weekly ? sortHours(now) : now)))
   const addDaysOff = () => run(() => getStore().setDaysOff([...daysOff, ...newDays]), () => { setAdded(chosen); setFrom(''); setTo('') }, true)
-  const removeDaysOff = (r: Run, place: number) => run(() => getStore().setDaysOff(daysOff.filter((d) => d < r.from || d > r.to)), () => {
+  // One at a time: a second save started now would still have the first day in its list.
+  const removeDaysOff = (r: Run, place: number) => saving ? undefined : run(() => getStore().setDaysOff(daysOff.filter((d) => d < r.from || d > r.to)), () => {
     setAdded(null)
     // The button is gone: on to the next one, or to the first field when none is left.
     setTimeout(() => {
@@ -81,11 +86,11 @@ export function Hours() {
 
       <section aria-labelledby="h-week" className="mt-6 rounded-2xl border border-line bg-surface p-4 sm:p-5">
         <h2 id="h-week" className="mb-4 font-sans text-[16px] font-semibold">Weekly hours</h2>
-        <HoursEditor value={weekly} onChange={setWeekly} />
+        <HoursEditor value={weekly} onChange={edit} />
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button variant="action" disabled={!dirty || badHours(weekly) || status.kind === 'saving'} onClick={saveWeek}>Save hours</Button>
-          {dirty && <Button variant="ghost" onClick={() => setWeekly(saved)}>Undo changes</Button>}
-          <SaveStatus state={status.daysOff ? { kind: 'idle' } : status} />
+          <Button variant="action" disabled={!dirty || badHours(weekly) || saving} onClick={saveWeek}>Save hours</Button>
+          {dirty && <Button variant="ghost" onClick={() => edit(saved)}>Undo changes</Button>}
+          <SaveStatus state={status.daysOff || (status.kind === 'saved' && dirty) ? { kind: 'idle' } : status} />
         </div>
       </section>
 
@@ -100,7 +105,7 @@ export function Hours() {
           <label className="grid gap-1.5 text-[14px] font-medium">To (optional)
             <input type="date" min={from || today} value={to} onChange={(e) => setTo(e.target.value)} aria-invalid={problem ? true : undefined} aria-describedby={problem ? 'off-problem' : undefined} className={DATE} />
           </label>
-          <Button type="submit" variant="outline" disabled={!!problem || newDays.every((d) => daysOff.includes(d)) || status.kind === 'saving'}>{to && to !== from ? 'Add days off' : 'Add day off'}</Button>
+          <Button type="submit" variant="outline" disabled={!!problem || newDays.every((d) => daysOff.includes(d)) || saving}>{to && to !== from ? 'Add days off' : 'Add day off'}</Button>
         </form>
         {problem && <p id="off-problem" role="alert" className="mt-2 text-[13px] text-danger">{problem}</p>}
         {noted && <BookedThen {...noted} tz={tz} />}
@@ -110,7 +115,7 @@ export function Hours() {
             {runsOf(daysOff).map((r, i) => (
               <li key={r.from} className="flex items-center gap-1 rounded-full border border-line-strong bg-paper py-1 pr-1 pl-3 text-[14px]">
                 {runLabel(r, today.slice(0, 4))}
-                <Tip text={`Open ${r.to === r.from ? 'this day' : 'these days'} for bookings again`}><button type="button" aria-label={`Remove ${runLabel(r, today.slice(0, 4), 'long')}`} onClick={() => removeDaysOff(r, i)} className="grid size-7 place-items-center rounded-full hover:bg-muted">
+                <Tip text={`Open ${r.to === r.from ? 'this day' : 'these days'} for bookings again`}><button type="button" aria-label={`Remove ${runLabel(r, today.slice(0, 4), 'long')}`} aria-disabled={saving} onClick={() => removeDaysOff(r, i)} className="tap grid size-7 place-items-center rounded-full hover:bg-muted">
                   <X className="size-3.5" aria-hidden="true" />
                 </button></Tip>
               </li>

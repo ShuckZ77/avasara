@@ -10,13 +10,17 @@ it('the week in one line', () => {
   expect(say(PRESETS[2].hours)).toBe('Every day, 10 AM to 6 PM')
   expect(say(PRESETS[3].hours)).toBe('Mon to Fri, 9 AM to 12 PM and 5 PM to 8 PM')
   expect(say([day(1, '09:30', '12:00'), day(3, '09:30', '12:00'), day(4, '09:30', '12:00')])).toBe('Mon, Wed, Thu, 9:30 AM to 12 PM')
-  expect(say([day(6, '10:00', '24:00'), day(1, '14:00', '17:00'), day(1, '09:00', '12:00')])).toBe('Mon, 9 AM to 12 PM and 2 PM to 5 PM · Sat, 10 AM to midnight')
+  expect(say([day(6, '10:00', '24:00'), day(1, '09:00', '12:00')])).toBe('Mon, 9 AM to 12 PM · Sat, 10 AM to midnight')
   expect(hoursLine([])).toBe('No hours set')
 })
 
-it('what does not fit in two lines on a phone becomes "and 2 more days"', () => {
-  expect(say([...PRESETS[3].hours, day(6, '10:00', '14:00'), day(0, '10:00', '12:00')])).toBe('Mon to Fri, 9 AM to 12 PM and 5 PM to 8 PM, and 2 more days')
-  expect(say([day(1, '09:00', '12:00'), day(2, '10:00', '12:00'), day(3, '11:00', '12:00'), day(4, '11:30', '12:00')])).toBe('Mon, 9 AM to 12 PM · Tue, 10 AM to 12 PM, and 2 more days')
+it('what does not fit in two lines on a phone becomes "and 2 more"', () => {
+  expect(say([...PRESETS[3].hours, day(6, '10:00', '14:00'), day(0, '10:00', '12:00')])).toBe('Mon to Fri, 9 AM to 12 PM and 5 PM to 8 PM, and 2 more')
+  expect(say([day(1, '09:00', '12:00'), day(2, '10:00', '12:00'), day(3, '11:00', '12:00'), day(4, '11:30', '12:00')])).toBe('Mon, 9 AM to 12 PM · Tue, 10 AM to 12 PM, and 2 more')
+})
+
+it('a day\'s ranges are in order, whatever order they were saved in', () => {
+  expect(say([day(6, '10:00', '24:00'), day(1, '14:00', '17:00'), day(1, '09:00', '12:00')])).toBe('Mon, 9 AM to 12 PM and 2 PM to 5 PM, and 1 more')
 })
 
 it('sorts by day (Monday first), then by start', () => {
@@ -39,6 +43,7 @@ it('says what is wrong under the range that starts later', () => {
   expect(rangeProblem([late, early], 1)).toBe('')
   expect(rangeProblem([early, { ...early }], 0)).toBe('')
   expect(rangeProblem([early, { ...early }], 1)).not.toBe('')
+  expect(rangeProblem([day(1, '09:00', '24:00'), late], 1)).toBe('These hours overlap.') // nothing fits after midnight
   expect(rangeProblem([day(1, '12:00', '09:00')], 0)).toBe('End must be after start.')
 })
 

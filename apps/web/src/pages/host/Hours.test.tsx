@@ -163,3 +163,70 @@ it('says how many bookings are in the days off, also after adding them', async (
   expect(screen.getByText(/2 bookings are in these days/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'See bookings' })).toHaveAttribute('href', '/app/bookings')
 })
+
+it('a saved time that is not in the list is shown as it is, and kept', async () => {
+  await open([range(1, '05:15', '08:45')])
+  expect([time('Monday, first hours, start').value, time('Monday, first hours, end').value]).toEqual(['05:15', '08:45'])
+  fireEvent.click(button('Add more hours on Monday'))
+  expect(time('Monday, second hours, start').value).toBe('09:45')
+  fireEvent.click(button('Save hours'))
+  await screen.findByText('Saved')
+  expect(await saved()).toEqual([range(1, '05:15', '08:45'), range(1, '09:45', '11:45')])
+})
+
+it('with one of three ranges removed, the focus is on the next one', async () => {
+  await open([range(1, '09:00', '10:00'), range(1, '12:00', '13:00'), range(1, '17:00', '23:00')])
+  fireEvent.click(button(/^Remove Monday 9:00/))
+  expect(document.activeElement).toBe(time('Monday, first hours, start'))
+  fireEvent.click(button(/^Remove Monday 12:00/))
+  expect(document.activeElement).toBe(time('Monday, first hours, start')) // no "Add hours" after 10 PM
+})
+
+it('after a failed save, edits are never mixed up with "Try again" or an old "Saved"', async () => {
+  await open([range(1, '09:00', '17:00')])
+  const save = vi.spyOn(store, 'saveHours').mockRejectedValueOnce(new Error('offline'))
+  pick('Monday, first hours, end', '18:00')
+  fireEvent.click(button('Save hours'))
+  await screen.findByRole('button', { name: 'Try again' })
+  pick('Monday, first hours, end', '19:00')
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull() // it would save the older hours
+  fireEvent.click(button('Save hours'))
+  await screen.findByText('Saved')
+  expect(save.mock.lastCall![0]).toEqual([range(1, '09:00', '19:00')])
+  pick('Monday, first hours, end', '20:00')
+  expect(screen.queryByText('Saved')).toBeNull()
+})
+
+it('a second removal during the first does not bring the first day back', async () => {
+  await open([range(1, '09:00', '17:00')])
+  for (const d of ['2027-01-06', '2027-01-08']) {
+    date('From', d)
+    fireEvent.click(button('Add day off'))
+    await screen.findByRole('button', { name: new RegExp(`^Remove .*${Number(d.slice(8))}`) })
+  }
+  const [first, second] = screen.getAllByRole('button', { name: /^Remove/ })
+  fireEvent.click(first)
+  fireEvent.click(second) // while the first is being saved
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /^Remove/ })).toHaveLength(1))
+  await screen.findByText('Saved')
+  expect(await off()).toEqual(['2027-01-08'])
+})
+
+it('days already off count once towards the most that can be planned', async () => {
+  await open([range(1, '09:00', '17:00')])
+  for (const to of ['2027-10-01', '2027-11-01']) {
+    date('From', '2027-01-05')
+    date('To (optional)', to)
+    fireEvent.click(button('Add days off'))
+    await screen.findByText('Saved')
+  }
+  expect((await off()).at(-1)).toBe('2027-11-01')
+})
+
+it('says nothing about a year that is still being typed', async () => {
+  await open([range(1, '09:00', '17:00')])
+  date('From', '2027-01-05')
+  date('To (optional)', '0002-01-09')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(button('Add days off').disabled).toBe(true)
+})

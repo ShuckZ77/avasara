@@ -39,4 +39,4 @@ export const badEventType = (input: EventTypeInput) => {
     || (input.questions ?? []).length > QUESTIONS_MAX || (input.questions ?? []).some((q) => questionProblem(q))
 }
 
-export const badDaysOff = (days: string[]) => days.length > 366 || days.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d))
+export const badDaysOff = (days: string[]) => new Set(days).size > 366 || days.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d))

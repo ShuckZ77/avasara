@@ -20,6 +20,9 @@ const TIMES = Array.from({ length: 36 }, (_, i) => {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 })
 
+/** Hours saved some other way may not be in the list: the select would then show its first time instead. */
+const timesWith = (times: string[], saved: string) => (times.includes(saved) ? times : [...times, saved].sort())
+
 const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth']
 const timeLabel = (t: string) => (t === '24:00' ? 'Midnight' : clockLabel(t))
 const SELECT = 'min-w-0 flex-1 rounded-lg border border-input bg-surface px-1.5 max-[399px]:px-0.5 py-1.5 pointer-coarse:py-2.5 aria-invalid:border-danger sm:flex-none'
@@ -72,7 +75,6 @@ export function HoursEditor({ value, onChange }: { value: WeeklyHours[]; onChang
             <li key={d.weekday} className={cn('flex flex-wrap items-start gap-x-2 gap-y-1.5 rounded-xl border px-3 max-[359px]:px-2 py-2', on ? 'border-line-strong bg-surface' : 'border-line')}>
               <label className={cn('tap flex w-14 cursor-pointer items-center gap-2 text-[14px] font-medium', on && ROW)}>
                 <input
-                  id={key(0, 'on')}
                   type="checkbox"
                   checked={on}
                   onChange={(e) => set(d.weekday, e.target.checked ? [{ weekday: d.weekday, start: '09:00', end: '17:00' }] : [])}
@@ -92,11 +94,11 @@ export function HoursEditor({ value, onChange }: { value: WeeklyHours[]; onChang
                       <div key={i}>
                         <div className="flex items-center gap-1.5 max-[399px]:gap-1">
                           <select id={key(i, 'start')} aria-label={`${name}, start`} value={r.start} onChange={(e) => change(i, { start: e.target.value })} {...field}>
-                            {TIMES.map((t) => <option key={t} value={t}>{clockLabel(t)}</option>)}
+                            {timesWith(TIMES, r.start).map((t) => <option key={t} value={t}>{clockLabel(t)}</option>)}
                           </select>
                           <span className="text-muted-foreground">to</span>
                           <select aria-label={`${name}, end`} value={r.end} onChange={(e) => change(i, { end: e.target.value })} {...field}>
-                            {[...TIMES.slice(1), '24:00'].map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
+                            {timesWith([...TIMES.slice(1), '24:00'], r.end).map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
                           </select>
                           {day.length > 1 && (
                             <button
@@ -104,7 +106,7 @@ export function HoursEditor({ value, onChange }: { value: WeeklyHours[]; onChang
                               aria-label={`Remove ${d.long} ${timeLabel(r.start)} to ${timeLabel(r.end)}`}
                               onClick={() => {
                                 const left = day.filter((_, j) => j !== i)
-                                focusNext.current = key(0, left.length === 1 && nextRange(left[0]) ? 'add' : 'on')
+                                focusNext.current = left.length === 1 && nextRange(left[0]) ? key(0, 'add') : key(Math.min(i, left.length - 1), 'start')
                                 set(d.weekday, left)
                               }}
                               className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-ink pointer-coarse:size-10 max-[359px]:w-7"
