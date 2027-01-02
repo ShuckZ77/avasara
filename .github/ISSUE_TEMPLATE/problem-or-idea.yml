@@ -1,0 +1,31 @@
+# https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms
+name: Problem or idea
+description: Something is broken, unclear or missing
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Please leave out names, emails, phone numbers, private booking links and API keys.
+        For a security problem, don't use this form: follow [SECURITY.md](https://github.com/ShuckZ77/avasara/blob/main/SECURITY.md).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - Something doesn't work
+        - Something is unclear
+        - An idea
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what do you need?
+      description: For a problem, list the steps and say what you expected. If you saw a code that starts with AVA-, add it. For an idea, tell us about a real situation.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Phone or computer, and which browser?
+      placeholder: Android phone, Chrome
