@@ -38,8 +38,8 @@ export function Privacy() {
         <li><b>How we use it</b>: to hide the times you are busy from guests; to add, move or cancel the meetings guests book in your Avasara calendar, with a Google Meet link and an invite (you are added to each one, so it also shows on your main calendar, with the reminders you chose); and to keep your bookings sheet up to date. Avasara changes only the calendar and events it created.</li>
         <li><b>What we store</b>: your Google email address, an encrypted access key (token), the ID of your Avasara calendar, the ID and Meet link of events we create, your reminder choices, and the ID of your bookings sheet. We check your busy times when they are needed and don’t save them.</li>
         <li><b>How we protect it</b>: the token is encrypted before it is saved, the encryption key is kept apart from the database, and only our server can use it. It is never sent to a browser. Connections use HTTPS.</li>
-        <li><b>Who receives it</b>: guests see your free times and receive the invite for the meeting they book. Two service providers process it only to run Avasara: Supabase (our database and server, in Tokyo, Japan) and Cloudflare (website hosting). We don’t share Google data with anyone else: no advertisers, data brokers or AI providers, and we never sell it.</li>
-        <li><b>How long we keep it, and deleting it</b>: your busy times are used for that one request and never stored. Event IDs and Meet links stay with the booking they belong to. The encrypted key is kept until you disconnect. “Disconnect Google” on My Home deletes it and cancels our access at Google. You can also remove Avasara at any time in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account</a>. Events and sheets already made stay in your own Google account.</li>
+        <li><b>Who receives it</b>: guests see your free times and receive the invite for the meeting they book. Three service providers process it only to run Avasara: Supabase (our database and server, in Tokyo, Japan), Cloudflare (website hosting) and GitHub (an encrypted copy of our database, made each night and deleted after 30 days). We don’t share Google data with anyone else: no advertisers, data brokers or AI providers, and we never sell it.</li>
+        <li><b>How long we keep it, and deleting it</b>: your busy times are used for that one request and never stored. Event IDs and Meet links stay with the booking they belong to. The encrypted key is kept until you disconnect. “Disconnect Google” on My Home deletes it and asks Google to cancel our access; if Google doesn’t confirm, we tell you how to remove it yourself. The encrypted nightly copies still hold it for up to 30 days. You can also remove Avasara at any time in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account</a>. Events and sheets already made stay in your own Google account.</li>
         <li><b>AI</b>: we don’t use Google user data, including data from Google Workspace APIs, to develop, improve or train AI or machine learning models.</li>
       </ul>
       <p>
@@ -52,6 +52,7 @@ export function Privacy() {
       <h2>Where your information lives</h2>
       <ul>
         <li><b>Our database</b> (hosted with Supabase, in Tokyo, Japan) holds accounts and booking records. Data is encrypted in transit.</li>
+        <li><b>A nightly copy</b> of that database is encrypted, saved at GitHub and deleted after 30 days. With it we can bring bookings back if something breaks.</li>
         <li><b>Your Google Calendar</b> receives the meetings, if you connect it. A copy of your bookings can also go to a Google Sheet in your own Drive, if you turn that on.</li>
         <li><b>The demo page</b>: bookings you try on the demo (a sample host) stay in your own browser on this device and are never sent to us.</li>
       </ul>
@@ -60,7 +61,7 @@ export function Privacy() {
       <ul>
         <li><b>The host you book</b> sees the details you enter for that booking. A host can also connect their own programs (for example a customer list) with a key they create; those programs then see that host’s bookings.</li>
         <li><b>Websites that show a booking page</b>: if you book on a host’s own website, our page runs inside it. We tell that website only which meeting and time were booked, never who booked.</li>
-        <li><b>Service providers</b> that run Avasara for us, only to provide the service: Supabase (database and server), Cloudflare (website hosting and bot protection) and Google (sign-in, and Calendar and Sheets when you connect them). Google Calendar sends the invites; we use no other email service.</li>
+        <li><b>Service providers</b> that run Avasara for us, only to provide the service: Supabase (database and server), Cloudflare (website hosting and bot protection), GitHub (the encrypted nightly copy) and Google (sign-in, and Calendar and Sheets when you connect them). Google Calendar sends the invites; we use no other email service.</li>
         <li>We don’t sell or rent personal data, and we don’t share it for advertising.</li>
       </ul>
 
@@ -71,14 +72,19 @@ export function Privacy() {
         privacy policy applies to it). Cloudflare Turnstile, our bot check, loads only when you reach the details step of a
         booking; it receives technical details such as your internet address and browser type to tell people from bots, under
         its <a href="https://www.cloudflare.com/turnstile-privacy-policy/" target="_blank" rel="noopener noreferrer">privacy terms</a>. We store a few small
-        settings in your browser: your theme (light or dark), your chosen time zone, and, for hosts, your signed-in session.
+        settings in your browser: your theme (light or dark), your chosen time zone, and, if you sign in, your session. We also
+        keep the last 500 actions we counted on this device (the same anonymous events as above), and, for this tab only, a
+        random visit id and the label of the link you came from, such as “whatsapp”.
       </p>
 
       <h2>How long we keep it</h2>
       <p>
         Bookings are kept while the host’s account is active so they can see their history. Hosts can ask us to delete
-        their account (see contact below); we then delete their profile, meeting types, bookings and Google connection within 30 days. Server logs hold no
-        names, emails or notes and are kept for about a day. Anonymous analytics are deleted after about 13 months.
+        their account (see contact below); we then delete their profile, meeting types, bookings and Google connection within 30 days. Deleted
+        information leaves the encrypted nightly copies within 30 more days. If a host changes their link name or their account is
+        deleted, we keep the old link name for 12 months, so nobody else can take it and receive their guests. Our server logs hold
+        no names, emails or notes and are kept for about a day; our providers’ technical logs can hold the email address of a
+        signed-in person for about a day. Anonymous analytics are deleted after about 13 months.
       </p>
 
       <h2>Your rights</h2>
