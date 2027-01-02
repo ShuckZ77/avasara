@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown, Bot, Code, NotebookPen, QrCode, ShieldCheck, Video } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ComingSoon } from '@/components/landing/ComingSoon'
@@ -13,19 +13,14 @@ import { hasSessionHint } from '@/lib/session-hint'
 // Voice: plain and polite first, then one dry smile per section and no more, never a joke that hides what we do. Every claim
 // must be true today, or carry the "Coming soon" label.
 
-const steps = [
-  { title: 'Connect Google', body: 'Sign in, then connect your calendar. We see when you are busy. Never why.' },
-  { title: 'Share your link', body: 'Choose your days, hours and how long you meet. Then send the one link wherever people ask for your time.' },
-  { title: 'They pick a time', body: 'The meeting goes into your calendar, and the invite reaches them by email.' },
-]
-
-// Everything the three scenes don't show.
-const details = [
-  { title: 'Meet your way', body: 'Google Meet, Zoom, Teams, a phone or WhatsApp call. Or two chairs and a table.' },
-  { title: 'Your own copy', body: 'Turn on a live list of your bookings in your own Google Sheet. If you leave, the sheet and your calendar stay with you.' },
-  { title: 'Private notes', body: 'Keep a private note on any booking. When the same person returns, it is waiting for you.' },
-  { title: 'On your website', body: 'Two lines of code put your booking page on any site. There is an API too.', link: { to: '/developers', text: 'See the developers page' } },
-  { title: 'AI assistants can book you', body: 'Soon, people can ask Claude or ChatGPT to find a time with you. Your calendar keeps the last word.', soon: true },
+// What the three scenes don't show.
+const features = [
+  { Icon: ShieldCheck, title: 'Your bookings stay yours', body: 'They go to your own Google Calendar once you connect it, with a live copy in your own Google Sheet if you like. If you leave, those stay with you.' },
+  { Icon: QrCode, title: 'A QR code for the real world', body: 'Print it for your reception, classroom or visiting card. One scan opens your free times.' },
+  { Icon: Video, title: 'Meet your way', body: 'Google Meet, Zoom, Teams, a phone or WhatsApp call. Or two chairs and a table.' },
+  { Icon: Code, title: 'At home on your website', body: 'Two lines of code put your booking page on any site. There is an API too.', link: { to: '/developers', text: 'See the developers page' } },
+  { Icon: NotebookPen, title: 'Remember everyone', body: 'Keep a private note on any booking. When the same person returns, it is waiting for you.' },
+  { Icon: Bot, title: 'AI assistants can book you', body: 'Soon, people can ask Claude or ChatGPT to find a time with you. Your calendar keeps the last word.', soon: true },
 ]
 
 const wrap = 'mx-auto max-w-6xl px-[clamp(16px,4vw,40px)]'
@@ -86,52 +81,35 @@ export function Landing() {
           </div>
         </div>
 
-        {/* How it works */}
+        {/* How it works: one booking in pictures, and who does what */}
         <section id="how" className="scroll-mt-4 border-t border-line py-[clamp(48px,7vw,88px)]">
-          <div className={`${wrap} grid gap-x-16 gap-y-8 lg:grid-cols-[1fr_1.4fr]`}>
-            <div>
-              <h2 className="text-section max-w-[12em]">Set it up once. Then let it work.</h2>
-              <p className="text-lede mt-3 text-muted-foreground">It takes you a few minutes, one time.</p>
-            </div>
-            <ol>
-              {steps.map(({ title, body }, i) => (
-                <li key={title} className="flex gap-5 border-t border-line py-5 first:border-t-0 first:pt-0 last:pb-0 sm:gap-7">
-                  <span aria-hidden="true" className="w-7 shrink-0 font-heading text-[40px] leading-none text-accent-ink">{i + 1}</span>
-                  <div>
-                    <h3 className="text-[22px]">{title}</h3>
-                    <p className="mt-1 max-w-[34em] leading-relaxed text-pretty text-muted-foreground">{body}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* One booking, in pictures */}
-        <section className="border-t border-line py-[clamp(48px,7vw,88px)]">
           <div className={wrap}>
-            <h2 className="text-section max-w-[18em]">From a chat to your calendar.</h2>
+            <h2 className="text-section max-w-[18em]">Set it up once. Then let it work.</h2>
             <p className="text-lede mt-3 mb-10 max-w-[34em] text-pretty text-muted-foreground">
-              One booking, start to finish. “Does Tuesday work for you?” can finally retire.
+              It takes you a few minutes, one time. After that, “Does Tuesday work for you?” can finally retire.
             </p>
             <Scenes />
           </div>
         </section>
 
-        {/* The rest: a plain list */}
         <section className="border-t border-line py-[clamp(48px,7vw,88px)]">
           <div className={wrap}>
             <h2 className="text-section mb-8 max-w-[18em]">Small details, quietly handled.</h2>
-            <dl>
-              {details.map(({ title, body, link, soon }) => (
-                <div key={title} className="grid gap-x-16 gap-y-1.5 border-t border-line py-5 md:grid-cols-[1fr_1.4fr]">
-                  <dt className="flex flex-wrap items-center gap-3 self-start font-semibold"><span>{title}</span>{soon && <ComingSoon />}</dt>
-                  <dd className="max-w-[40em] leading-relaxed text-pretty text-muted-foreground">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {features.map(({ Icon, title, body, link, soon }) => (
+                <article key={title} className="rise lift rounded-2xl border border-line bg-surface p-6">
+                  <div className="mb-4 h-[3px] w-10 rounded-full bg-gold" />
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <Icon className="size-6 text-accent-ink" strokeWidth={1.5} aria-hidden="true" />
+                    {soon && <ComingSoon />}
+                  </div>
+                  <h3 className="mb-1.5 text-[21px]">{title}</h3>
+                  <p className="leading-relaxed text-pretty text-muted-foreground">
                     {body}{link && <> <Link to={link.to} className="underline underline-offset-2">{link.text}</Link>.</>}
-                  </dd>
-                </div>
+                  </p>
+                </article>
               ))}
-            </dl>
+            </div>
           </div>
         </section>
 

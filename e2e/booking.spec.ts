@@ -15,7 +15,7 @@ test('landing page explains the product and the demo card works', async ({ page 
   await expect(page.getByText('What people see when they open your link')).toBeVisible()
 
   // Everything is readable at once, without scrolling to it first.
-  for (const name of ['Set it up once. Then let it work.', 'From a chat to your calendar.', 'Small details, quietly handled.']) {
+  for (const name of ['Set it up once. Then let it work.', 'Small details, quietly handled.']) {
     await expect(page.getByRole('heading', { level: 2, name })).toHaveCSS('opacity', '1')
   }
   await expect(page.getByRole('figure')).toHaveCount(3)
