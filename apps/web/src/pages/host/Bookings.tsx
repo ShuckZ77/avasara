@@ -19,6 +19,7 @@ import { Reschedule } from '@/pages/ManageBooking'
 import { useConfirm } from '@/hooks/useConfirm'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
+import { useNow } from '@/hooks/useNow'
 import { cn } from '@/lib/utils'
 import { EMPTY_CANCELLED, EMPTY_PAST, EMPTY_UPCOMING, useFunLine } from '@/lib/fun'
 
@@ -56,7 +57,8 @@ function BookedWithMe() {
   const [ask, question] = useConfirm()
   const [cancelError, setCancelError] = useState('')
   const [justCancelled, setJustCancelled] = useState<HostBooking | null>(null)
-  const [now] = useState(() => Date.now())
+  const [now] = useState(() => Date.now()) // the tabs stay as they were, so no card jumps away while a note is typed
+  const clock = useNow() // has it started?
   const tz = host.profile.timeZone
 
   const lists: Record<Tab, HostBooking[]> = {
@@ -131,7 +133,7 @@ function BookedWithMe() {
       {justCancelled && (
         <div role="status" className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-[14px]">
           <p className="font-medium">Cancelled {justCancelled.guestName}’s {justCancelled.eventTitle}. The time is free again.</p>
-          <TellGuest b={justCancelled} text={cancelledText(justCancelled, host.profile.name, tz, linkFor(host.profile.handle))} subject={`Cancelled: ${justCancelled.eventTitle}`} />
+          <TellGuest b={justCancelled} timeZone={tz} text={cancelledText(justCancelled, host.profile.name, tz, linkFor(host.profile.handle))} subject={`Cancelled: ${justCancelled.eventTitle}`} />
         </div>
       )}
       {wanted && items && !found && <p role="alert" className="mt-4 text-[14px] text-danger">That booking was not found.</p>}
@@ -170,8 +172,8 @@ function BookedWithMe() {
                     found={b === found}
                     lastTime={lastTime(b)}
                     onCancel={tab === 'upcoming' ? cancel : undefined}
-                    remindAs={b.start.getTime() > now ? host.profile.name : undefined}
-                    onMark={b.attended !== undefined && b.status === 'confirmed' && b.start.getTime() <= now ? mark : undefined}
+                    remindAs={b.start.getTime() > clock ? host.profile.name : undefined}
+                    onMark={b.attended !== undefined && b.status === 'confirmed' && b.start.getTime() <= clock ? mark : undefined}
                     over={tab === 'past'}
                   />
                 ))}
@@ -224,7 +226,7 @@ export function MoveBooking() {
         <div role="status" className="rounded-2xl border border-line bg-surface p-5">
           <h1 className="flex items-center gap-2 text-2xl"><Check className="size-5 text-success" aria-hidden="true" />Moved to {when(moved.start)}</h1>
           <p className="mt-2 text-[14.5px] text-muted-foreground">{moved.invited ? `Google is emailing ${hb?.guestName.split(' ')[0] ?? 'your guest'} the new time.` : 'Your guest is not told automatically: send them a message.'}</p>
-          {hb && <TellGuest b={hb} text={movedText(hb, moved.start, host.profile.name, tz)} subject={`New time: ${hb.eventTitle}`} />}
+          {hb && <TellGuest b={hb} timeZone={tz} text={movedText(hb, moved.start, host.profile.name, tz)} subject={`New time: ${hb.eventTitle}`} />}
           <Button variant="outline" asChild className="mt-5"><Link to="/app/bookings" className="text-ink no-underline">Back to Bookings</Link></Button>
         </div>
       ) : (

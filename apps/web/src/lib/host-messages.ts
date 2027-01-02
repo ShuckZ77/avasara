@@ -2,10 +2,10 @@
 import { toZoned } from '@core/tz.ts'
 import { GOOGLE_MEET, PHONE_CALL, usesOwnLink, WHATSAPP_CALL } from '@core/model.ts'
 import type { HostBooking } from '@/data/store'
+import { firstName as first } from './first-name'
+import { phonePrefix } from './guest-details'
 import { tagged } from './source'
 import { timeFormatter, zoneLongName } from './format'
-
-const first = (name: string) => name.trim().split(/\s+/)[0]
 
 /** A reminder for one booking. The time is the host's, and says so: we don't know the guest's time zone.
  *  With no link on record (Google Calendar wasn't connected), the host fills one in before sending. */
@@ -54,16 +54,28 @@ export function nextText(guestName: string, eventTitle: string, start: Date, tim
 /** "Offer times": a few free times and the link. They are not held, and the text says so. */
 export function offerText(type: { title: string; durationMin: number }, times: Date[], timeZone: string, link: string): string {
   const one = times.length === 1
+  const zones = times.map((t) => zoneLongName(timeZone, t))
+  const changes = zones.some((z) => z !== zones[0]) // the clocks change between them
   return [
     `Hi! I'm free for ${type.title} (${type.durationMin} min) at ${one ? 'this time' : 'these times'}:`,
-    times.map((t) => `- ${shortDay(t, timeZone)}, ${timeFormatter(timeZone).format(t)}`).join('\n') + (times.length ? `\n(${zoneLongName(timeZone, times[0])})` : ''),
+    times.map((t, i) => `- ${shortDay(t, timeZone)}, ${timeFormatter(timeZone).format(t)}${changes ? ` (${zones[i]})` : ''}`).join('\n') + (changes || !times.length ? '' : `\n(${zones[0]})`),
     `Book ${one ? 'it' : 'one'} here: ${link}`,
     `I can't hold ${one ? 'this time' : 'these times'}, so please book soon. The link shows my other free times too.`,
   ].join('\n\n')
 }
 
+/** A guest's number for wa.me, which needs the country code and no zeros in front: https://faq.whatsapp.com/5913398998672934
+ *  A number without a code is read as Indian when the host is in India, like the form's own "+91". Empty: use email. */
+export function waNumber(phone: string | undefined, timeZone: string): string {
+  const bare = !/^\s*(\+|00)/.test(phone ?? '')
+  const digits = (phone ?? '').replace(/\D/g, '').replace(/^00/, '')
+  const indian = (bare ? phonePrefix(timeZone) : digits.startsWith('91')) && /^(?:0|91)*([6-9]\d{9})$/.exec(digits)
+  if (indian) return `91${indian[1]}`
+  return digits.length >= 8 && !digits.startsWith('0') ? digits : ''
+}
+
 /** WhatsApp click-to-chat: https://faq.whatsapp.com/5913398998672934 */
-export const whatsAppTo = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
+export const whatsAppTo = (number: string, text: string) => `https://wa.me/${number.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
 export const emailTo = (to: string, subject: string, body: string) => `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 
 /** The host's own link, ready to send to anyone. https://faq.whatsapp.com/5913398998672934 */

@@ -9,6 +9,7 @@ import { useCopy } from '@/hooks/useCopy'
 import { useGoogle } from '@/hooks/useGoogle'
 import { useHostArea } from '@/hooks/useHostArea'
 import { useMyBookings } from '@/hooks/useMyBookings'
+import { useNow } from '@/hooks/useNow'
 import { useSchema } from '@/hooks/useSchema'
 import { toZoned } from '@core/tz.ts'
 import { track } from '@/lib/analytics'
@@ -93,7 +94,7 @@ function SetupCard({ host, style }: { host: HostAccount; style: CSSProperties })
 /** Today's date, a hello, and one line about the day: what is left today, or when the next meeting is. */
 function Greeting({ welcome, connected, items, style }: { welcome: boolean; connected: boolean; items: HostBooking[] | null; style: CSSProperties }) {
   const { host } = useHostArea()
-  const [now] = useState(() => Date.now())
+  const now = useNow()
   const ready = useRef<HTMLHeadingElement>(null)
   useEffect(() => { ready.current?.focus() }, [])
   const tz = host.profile.timeZone

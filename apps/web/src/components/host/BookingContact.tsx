@@ -5,7 +5,7 @@ import { toZoned } from '@core/tz.ts'
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tip'
 import type { HostBooking } from '@/data/store'
-import { emailTo, reminderText, whatsAppTo } from '@/lib/host-messages'
+import { emailTo, reminderText, waNumber, whatsAppTo } from '@/lib/host-messages'
 import { timeFormatter } from '@/lib/format'
 import { noteOpened, openedAt } from '@/lib/reminded'
 import { cn } from '@/lib/utils'
@@ -23,33 +23,31 @@ function openedWords(at: number, timeZone: string) {
 /** Opens the reminder in WhatsApp, or in the host's email app. After that it says when it was opened, never "sent": we can't know. */
 export function RemindButton({ b, timeZone, hostName }: { b: HostBooking; timeZone: string; hostName: string }) {
   const [opened, setOpened] = useState(() => openedAt(b))
-  const digits = b.guestPhone?.replace(/\D/g, '') ?? ''
-  const wa = digits.length >= 8
+  const wa = waNumber(b.guestPhone, timeZone)
   if (!wa && !b.guestEmail) return null
   const text = reminderText(b, hostName, timeZone)
   return (
     <span className="inline-flex flex-wrap items-center justify-end">
       <span role="status" className={cn('tabular text-[13px] text-muted-foreground', opened && 'mr-1')}>{opened && openedWords(opened, timeZone)}</span>
       {/* The same link before and after, so the focus stays. */}
-      <Tip text={`Opens ${wa ? 'WhatsApp' : 'your email app'} with a message ready. You press Send.`}><Button variant={opened ? 'ghost' : 'secondary'} asChild className={cn(action, !opened && 'border-accent-ink font-semibold')}><a href={wa ? whatsAppTo(digits, text) : emailTo(b.guestEmail, `Reminder: ${b.eventTitle}`, text)} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(noteOpened(b))} aria-label={`${opened ? 'Again: remind' : 'Remind'} ${b.guestName} ${wa ? 'on WhatsApp' : 'by email'}`}>{opened ? 'Again' : <><BellRing aria-hidden="true" />Remind</>}</a></Button></Tip>
+      <Tip text={`Opens ${wa ? 'WhatsApp' : 'your email app'} with a message ready. You press Send.`}><Button variant={opened ? 'ghost' : 'secondary'} asChild className={cn(action, !opened && 'border-accent-ink font-semibold')}><a href={wa ? whatsAppTo(wa, text) : emailTo(b.guestEmail, `Reminder: ${b.eventTitle}`, text)} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(noteOpened(b))} aria-label={`${opened ? 'Again: remind' : 'Remind'} ${b.guestName} ${wa ? 'on WhatsApp' : 'by email'}`}>{opened ? 'Again' : <><BellRing aria-hidden="true" />Remind</>}</a></Button></Tip>
     </span>
   )
 }
 
 /** Remind, Call, WhatsApp and Email, as far as the guest left the details for them. */
 export function BookingContact({ b, timeZone, remindAs }: { b: HostBooking; timeZone: string; remindAs?: string }) {
-  const digits = b.guestPhone?.replace(/\D/g, '') ?? ''
-  const onWhatsApp = digits.length >= 8
+  const wa = waNumber(b.guestPhone, timeZone)
   return (
     <div className="mt-2.5 flex flex-wrap gap-1.5">
       {remindAs && b.status !== 'cancelled' && <RemindButton b={b} timeZone={timeZone} hostName={remindAs} />}
-      {b.meeting === PHONE_CALL && digits && (
+      {b.meeting === PHONE_CALL && b.guestPhone && (
         // tel: link; the "+" and country code stay in the number: https://www.rfc-editor.org/rfc/rfc3966
-        <Button variant="outline" asChild className={action}><a href={`tel:${b.guestPhone!.replace(/[^\d+]/g, '')}`} aria-label={`Call ${b.guestName}, ${b.guestPhone}`}><Phone aria-hidden="true" />Call</a></Button>
+        <Button variant="outline" asChild className={action}><a href={`tel:${b.guestPhone.replace(/[^\d+]/g, '')}`} aria-label={`Call ${b.guestName}, ${b.guestPhone}`}><Phone aria-hidden="true" />Call</a></Button>
       )}
-      {onWhatsApp && (
+      {wa && (
         // WhatsApp click-to-chat: https://faq.whatsapp.com/5913398998672934
-        <Button variant="outline" asChild className={action}><a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${b.guestName}, ${b.guestPhone}`}><MessageCircle aria-hidden="true" />WhatsApp</a></Button>
+        <Button variant="outline" asChild className={action}><a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${b.guestName}, ${b.guestPhone}`}><MessageCircle aria-hidden="true" />WhatsApp</a></Button>
       )}
       {b.guestEmail && <Button variant="outline" asChild className={action}><a href={`mailto:${b.guestEmail}`} aria-label={`Email ${b.guestName}`}><Mail aria-hidden="true" />Email</a></Button>}
     </div>

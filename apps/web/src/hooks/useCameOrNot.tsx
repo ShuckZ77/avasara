@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { InviteAgain } from '@/components/host/AfterMeeting'
 import { Button } from '@/components/ui/button'
 import type { HostBooking } from '@/data/store'
+import { firstName } from '@/lib/first-name'
 import { cn } from '@/lib/utils'
 
 /** "Did Rahul come?" on a meeting that has started. Gives the mark for beside the name, and the question for below it.
@@ -45,7 +46,7 @@ export function useCameOrNot(b: HostBooking, onMark?: (b: HostBooking, came: boo
     <>
       {asking && (
         <div ref={box} role="group" aria-label={`Did ${b.guestName} come?`} className="mt-2.5">
-          <p className="mb-1.5 text-[13.5px] font-medium">Did {b.guestName.split(' ')[0]} come?</p>
+          <p className="mb-1.5 text-[13.5px] font-medium">Did {firstName(b.guestName)} come?</p>
           <div className="flex flex-wrap gap-1.5">
             <Button variant="outline" onClick={() => mark(true)}>Came</Button>
             <Button variant="outline" onClick={() => mark(false)}>Didn't come</Button>

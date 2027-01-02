@@ -4,8 +4,14 @@ import { recall, remember } from './device-memory'
 
 const KEY = 'avasara-reminded'
 type Saved = Record<string, [opened: number, start: number, end: number]>
+/** Meetings that are over are forgotten as soon as anyone looks. */
 function saved(): Saved {
-  try { return (JSON.parse(recall(KEY) ?? '{}') as Saved | null) ?? {} } catch { return {} }
+  let all: Saved
+  try { all = (JSON.parse(recall(KEY) ?? '{}') as Saved | null) ?? {} } catch { return {} }
+  const open = Object.entries(all).filter(([, s]) => s[2] > Date.now())
+  const now = Object.fromEntries(open)
+  if (open.length < Object.keys(all).length) remember(KEY, open.length ? JSON.stringify(now) : null)
+  return now
 }
 
 /** Null: not opened, or the booking has moved since. */
@@ -14,10 +20,8 @@ export function openedAt(b: HostBooking): number | null {
   return s && s[1] === b.start.getTime() ? s[0] : null
 }
 
-/** Meetings that are over are forgotten. */
 export function noteOpened(b: HostBooking): number {
   const now = Date.now()
-  const open = Object.entries(saved()).filter(([, s]) => s[2] > now)
-  remember(KEY, JSON.stringify({ ...Object.fromEntries(open), [b.id]: [now, b.start.getTime(), b.end.getTime()] }))
+  remember(KEY, JSON.stringify({ ...saved(), [b.id]: [now, b.start.getTime(), b.end.getTime()] }))
   return now
 }

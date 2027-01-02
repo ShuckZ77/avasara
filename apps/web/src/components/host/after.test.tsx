@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -84,6 +84,14 @@ describe('came or not', () => {
     expect(screen.getByRole('link', { name: 'Remind Rahul Verma on WhatsApp' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Did Rahul Verma come?' })).toBeNull()
   })
+  it('a meeting that starts while the page is open: the question comes, Remind goes', async () => {
+    await open('bookings', [booking(0.25)])
+    expect(await screen.findByRole('link', { name: /^Remind/ })).toBeInTheDocument()
+    vi.setSystemTime(+NOW + H / 2)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(screen.getByRole('group', { name: 'Did Rahul Verma come?' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Remind/ })).toBeNull()
+  })
   it('nothing to mark before the database can keep it', async () => {
     await open('bookings', [booking(-2, { attended: undefined })])
     await past()
@@ -116,6 +124,23 @@ describe('today and tomorrow on My Home', () => {
     expect(c.getByText(/^Next after that: Thu/)).toBeInTheDocument()
     fireEvent.click(c.getByRole('button', { name: '9 more tomorrow' }))
     expect(c.getAllByRole('link', { name: /^Remind/ })).toHaveLength(12)
+  })
+  it('left open overnight: asks again, so a new guest is there and one who cancelled is not', async () => {
+    await open('home', [booking(30, { guestName: 'Cancels Tonight' })])
+    const c = await card()
+    expect(await c.findByText('Cancels Tonight')).toBeInTheDocument()
+    vi.setSystemTime(+NOW + 24 * H)
+    store.listMyBookings = async () => [booking(31, { guestName: 'Booked Tonight' })]
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await c.findByText('Booked Tonight')).toBeInTheDocument()
+    expect(c.queryByText('Cancels Tonight')).toBeNull()
+    expect(c.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    // No connection: the list stays, without an error.
+    vi.setSystemTime(+NOW + 25 * H)
+    store.listMyBookings = async () => { throw new Error('offline') }
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(c.getByText('Booked Tonight')).toBeInTheDocument()
+    expect(c.queryByRole('alert')).toBeNull()
   })
   it('after a tap: when it was opened, never "sent", also after a reload', async () => {
     const list = [booking(3)]
@@ -159,6 +184,30 @@ describe('offer times', () => {
     expect(box.getByText('2 of 3 picked')).toBeInTheDocument()
     expect((await store.getFreeSlots({ handle: 'anita', eventSlug: 'demo-class', from: NOW, to: new Date(+NOW + 24 * H) })).length).toBe(6) // nothing was held
   })
+  it('a time that passes while the panel is open is no longer offered', async () => {
+    await open('home', [])
+    fireEvent.click(await screen.findByRole('button', { name: 'Offer times' }))
+    const box = within(await screen.findByRole('region', { name: 'Offer times' }))
+    fireEvent.click(await box.findByRole('button', { name: /^12:00/ }))
+    fireEvent.click(box.getByRole('button', { name: /^12:30/ }))
+    vi.setSystemTime(new Date('2027-01-04T06:45:00Z')) // 12:15 PM
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(box.getByText('1 of 3 picked')).toBeInTheDocument()
+    expect(waText(box.getByRole('link', { name: 'Open in WhatsApp' }))).not.toContain('12:00')
+  })
+  it('only what a guest could book: not a day off, nor a day that has its most bookings', async () => {
+    const day = (d: number) => `2027-01-${String(d).padStart(2, '0')}`
+    await store.setDaysOff([day(5)])
+    const e = (await store.currentHost())!.eventTypes[0]
+    await store.saveEventType({ ...e, dailyCap: 1 })
+    await store.createBooking({ handle: 'anita', eventSlug: 'demo-class', start: new Date('2027-01-06T07:30:00Z'), guest: { name: 'Priya Shah', email: 'priya@example.com' } })
+    await open('home', [])
+    fireEvent.click(await screen.findByRole('button', { name: 'Offer times' }))
+    const box = within(await screen.findByRole('region', { name: 'Offer times' }))
+    expect(await box.findByRole('button', { name: /Tuesday.*(no|No)/ })).toBeInTheDocument()
+    expect(box.getByRole('button', { name: /Wednesday.*(no|No)/ })).toBeInTheDocument()
+    expect(box.queryByRole('button', { name: /Thursday.*(no|No)/ })).toBeNull()
+  })
 })
 
 describe('after a meeting', () => {
@@ -175,7 +224,7 @@ describe('after a meeting', () => {
     expect(await screen.findByText('Rahul Verma')).toBeInTheDocument()
     expect(screen.getByText(/^Booking for/)).toBeInTheDocument()
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/u\/anita$/)
-    expect(screen.getByText('India Standard Time')).toBeInTheDocument() // the host's own times, whatever this browser chose as a guest
+    expect(await screen.findByText('India Standard Time')).toBeInTheDocument() // the host's own times, whatever this browser chose as a guest
     fireEvent.click((await screen.findAllByRole('button', { name: /^12:00/ }))[0])
     fireEvent.click(screen.getByRole('button', { name: /^Continue/ }))
     expect(screen.getByRole('heading', { name: "Rahul's details" })).toBeInTheDocument()

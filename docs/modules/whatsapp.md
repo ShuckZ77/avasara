@@ -17,9 +17,10 @@ Limits to know: WhatsApp's own business QR/short links allow up to 2,000 per num
 **Live (15 Dec 2026):** "WhatsApp call" as a meeting place (the host calls; the guest must leave a number), "Remind" per upcoming booking (WhatsApp when the guest left a number, otherwise email) (`lib/host-messages.ts`; the host presses Send), QR code and paste-ready texts on Home (`ShareKit.tsx`). Since 2 Jan 2027 also a text for a Google Maps listing (`?src=maps`) and "Copy link" for each meeting under Meetings (`?meeting=<slug>`).
 
 **Live (2 Jan 2027), all sent by the host:**
-- **Today and tomorrow** on My Home (`TodayTomorrow.tsx`, `lib/agenda.ts`): everyone of both days in the host's time zone, three a day at first, each with Remind until the meeting starts. After a tap it says "Opened 10:12", kept on this device by booking and start time (`lib/reminded.ts`), forgotten after the meeting. Never "Sent": we can't know. No "remind everyone": bulk messages put the host's number at risk.
-- **Offer times** beside the link on My Home (`OfferTimes.tsx`, loaded when opened): up to three free times from the `slots` function, in a text with the link. Nothing is held, and the text says so.
+- **Today and tomorrow** on My Home (`TodayTomorrow.tsx`, `lib/agenda.ts`): everyone of both days in the host's time zone, three a day at first, each with Remind until the meeting starts. After a tap it says "Opened 10:12", kept on this device by booking and start time (`lib/reminded.ts`), forgotten after the meeting. Never "Sent": we can't know. No "remind everyone": bulk messages put the host's number at risk. The list is asked again when the host comes back to a page left open (`useMyBookings`), so nobody who cancelled gets a reminder.
+- **Offer times** beside the link on My Home (`OfferTimes.tsx`, loaded when opened): up to three free times from the `slots` function, in a text with the link. Nothing is held, and the text says so. If the clocks change between two of them, each names its own zone.
 - **After a meeting:** "Say thank you" with the link; after a "Didn't come" mark, "Invite Rahul to pick another time"; after "Book next", "Tell Rahul" with the guest's private link (`lib/host-messages.ts`).
+- **Numbers:** `waNumber()` makes every link. wa.me needs the country code, so a number without one is read as Indian when the host is in India (`098765 43210` becomes `919876543210`); a number that can't work there goes to email instead.
 
 ## What can go wrong
 

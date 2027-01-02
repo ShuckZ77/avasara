@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HostBooking } from '@/data/store'
 import { agenda, notMarked } from './agenda'
 import { bookFor } from './book-next'
-import { missedText, nextText, offerText, thanksText } from './host-messages'
+import { missedText, nextText, offerText, thanksText, waNumber } from './host-messages'
+import { firstName } from './first-name'
 import { icsFile } from './ics'
 import { insights } from './insights'
 import { noteOpened, openedAt } from './reminded'
@@ -60,6 +61,17 @@ describe('messages', () => {
     expect(t).toContain("I can't hold these times")
     expect(offerText({ title: 'Demo class', durationMin: 30 }, [new Date('2027-01-11T05:30:00Z')], IST, LINK)).toContain('at this time:')
   })
+  it('offered times on both sides of a clock change: each names its own zone', () => {
+    const t = offerText({ title: 'Demo class', durationMin: 30 }, [new Date('2027-03-12T15:00:00Z'), new Date('2027-03-15T14:00:00Z')], 'America/New_York', LINK)
+    expect(t).toMatch(/- Fri 12 Mar, 10:00.* \(Eastern Standard Time\)\n- Mon 15 Mar, 10:00.* \(Eastern Daylight Time\)\n\n/)
+  })
+  it.each([
+    ['+91 98765 43210', IST, '919876543210'], ['98765 43210', IST, '919876543210'], ['098765-43210', IST, '919876543210'], ['+91 098765 43210', IST, '919876543210'],
+    ['0091 98765 43210', IST, '919876543210'], ['919876543210', IST, '919876543210'], ['9198765432', IST, '919198765432'],
+    ['+65 9123 4567', IST, '6591234567'], ['+1 (718) 555-1234', IST, '17185551234'], ['0044 7700 900123', IST, '447700900123'],
+    ['917 555 1234', 'America/New_York', '9175551234'], ['020 7946 0958', 'Europe/London', ''], ['+91 ', IST, ''], [undefined, IST, ''],
+  ])('the number for WhatsApp: %s in %s', (phone, tz, want) => { expect(waNumber(phone, tz)).toBe(want) })
+  it.each([['Asha Rao', 'Asha'], [' Asha  Rao', 'Asha'], ['Dr. Asha Rao', 'Dr. Asha'], ['K. Rahul Verma', 'K. Rahul'], ['A R Rahman', 'A R Rahman'], ['Md Imran Khan', 'Md Imran'], ['Jo Smith', 'Jo'], ['K.', 'K.'], ['आशा राव', 'आशा']])('greets %s as %s', (name, want) => { expect(firstName(name)).toBe(want) })
 })
 
 it('calendar file: a reminder an hour before, inside the event, every line folded and ended with CRLF', () => {
@@ -80,9 +92,8 @@ describe('a reminder that was opened', () => {
     expect(openedAt(b)).toBe(Date.now())
     expect(openedAt({ ...b, start: new Date('2027-01-06T04:30:00Z') })).toBeNull()
     vi.setSystemTime(new Date('2027-01-05T05:00:01Z'))
-    noteOpened(at('2027-01-07T04:30:00Z'))
-    expect(localStorage.getItem('avasara-reminded')).not.toContain('2027-01-05')
     expect(openedAt(b)).toBeNull()
+    expect(localStorage.getItem('avasara-reminded')).toBeNull() // gone without another tap
   })
   it('broken or blocked storage breaks nothing', () => {
     localStorage.setItem('avasara-reminded', '{nope')

@@ -10,6 +10,7 @@ import { LoadError } from '@/components/layout/LoadError'
 import { Button } from '@/components/ui/button'
 import { messageOf } from '@/data/errors'
 import { getStore } from '@/data/store'
+import { useNow } from '@/hooks/useNow'
 import { track } from '@/lib/analytics'
 import { noonOf, timeFormatter, weeksToShow, zoneLongName } from '@/lib/format'
 import { offerText, shortDay } from '@/lib/host-messages'
@@ -26,10 +27,11 @@ export function OfferTimes({ host }: { host: HostAccount }) {
   const types = host.eventTypes.filter((e) => e.active)
   const [slug, setSlug] = useState(types[0]?.slug)
   const type = types.find((e) => e.slug === slug) ?? types[0]
-  const [now] = useState(() => new Date())
+  const clock = useNow(), now = new Date(clock)
   const [week, setWeek] = useState(0)
   const [dayIdx, setDayIdx] = useState<number | null>(null)
-  const [picks, setPicks] = useState<Date[]>([])
+  const [picked, setPicks] = useState<Date[]>([])
+  const picks = picked.filter((p) => p.getTime() > clock) // left open: a time that has passed is no offer
   const [full, setFull] = useState(false)
   const [free, setFree] = useState<{ key: string; slots: Date[]; error?: string } | null>(null)
   const [tries, setTries] = useState(0)
@@ -41,7 +43,7 @@ export function OfferTimes({ host }: { host: HostAccount }) {
   }), [tz])
   const today = toZoned(now, tz).date
   const timesIn = (w: number) => getStore().getFreeSlots({ handle, eventSlug: type.slug, from: zonedToUtc(addDays(today, w * WEEK), '00:00', tz), to: zonedToUtc(addDays(today, (w + 1) * WEEK), '00:00', tz) })
-  const key = `${type.slug}|${week}|${tries}`
+  const key = `${type.slug}|${week}|${today}|${tries}`
   useEffect(() => {
     let alive = true
     timesIn(week).then((slots) => { if (alive) setFree({ key, slots }) }, (e) => { if (alive) setFree({ key, slots: [], error: messageOf(e) }) })
