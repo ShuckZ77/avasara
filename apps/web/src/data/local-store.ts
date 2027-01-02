@@ -400,7 +400,7 @@ export class LocalStore implements DataStore {
       ...(usesOwnLink(e.meeting) && e.join_link && b.status !== 'cancelled' ? { joinUrl: e.join_link } : {}),
       ...(e.address && b.status !== 'cancelled' ? { address: e.address } : {}),
       description: e.description ?? undefined,
-      ...(!mine && b.change_notice_min && b.status === 'confirmed' && new Date(b.start_utc) > this.now() ? { changeUntil: changeUntil(b) } : {}),
+      ...(!mine && b.change_notice_min && b.status === 'confirmed' && new Date(b.start_utc) > this.now() ? { changeUntil: changeUntil(b), changeNoticeMin: b.change_notice_min, ...(this.now() > changeUntil(b) ? { late: true as const } : {}) } : {}),
       ...(b.answers?.length ? { answers: b.answers } : {}),
     }
   }

@@ -92,7 +92,7 @@ export function MeetingEditor({ value, hostName, schema, field, onSave, onCancel
 
       <div className="divide-y divide-line rounded-xl border border-line">
         {schema >= 16 && <QuestionsRow {...row('questions')} />}
-        <InviteRow {...row('invite')} hostName={hostName} />
+        <InviteRow {...row('invite')} hostName={hostName} limit={schema >= 16} />
         <RulesRow {...row('rules')} limit={schema >= 16} />
       </div>
 

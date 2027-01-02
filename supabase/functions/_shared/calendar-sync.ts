@@ -1,6 +1,7 @@
 // Keeps the host's Google Calendar in step with the saved booking: one rule for booking, moving and cancelling, and the
 // same rule again in the background when Google failed. The booking is always saved first and is the truth.
 import type { BookingRecord, Calendars, Db, HostCalendar, MeetingDetails } from './booking-api.ts'
+import { hoursBefore } from './core/changes.ts'
 import { fillNote } from './core/invite.ts'
 import { hostCalls, IN_PERSON, usesOwnLink, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
 import { EVENT_IDS, eventIdFor, GoogleNotFound, type NewEvent } from './google.ts'
@@ -34,7 +35,8 @@ export function inviteFor(b: BookingRecord, type: { title: string; meeting: stri
       byPhone ? esc(`${host} will call ${name} ${type.meeting === WHATSAPP_CALL ? 'on WhatsApp, ' : 'on '}${phone}.`) : '',
       // The guest's private link (token after the '#'), so the invite email itself lets them reschedule or cancel. First,
       // because it is what a guest looks for in the invite; then the guest's details under their own labels.
-      link ? `Need to change it? <a href="${esc(link)}">Reschedule or cancel</a>` : '',
+      // The limit in hours, never a date: moving the event does not rewrite its text.
+      link ? `Need to change it? <a href="${esc(link)}">Reschedule or cancel</a>${b.change_notice_min ? ` up to ${hoursBefore(b.change_notice_min)}.` : ''}` : '',
       [notes ? esc(`${firstName(name)}'s notes: ${notes}`).replace(/\n/g, '<br>') : '', phone && !byPhone ? esc(`${firstName(name)}'s phone: ${phone}`) : ''].filter(Boolean).join('<br>'),
       'Booked with Avasara, a free booking link.',
     ].filter(Boolean).join('<br><br>'),

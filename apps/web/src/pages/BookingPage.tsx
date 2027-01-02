@@ -24,6 +24,7 @@ import { detectTimeZone, noonOf, timeFormatter, weeksToShow, zoneCity, zoneLongN
 import type { BookingReceipt } from '@/data/store'
 import { useGuestStore } from '@/data/guest-store'
 import { track } from '@/lib/analytics'
+import { bookingLine } from '@/lib/change-limit'
 import { dayPart } from '@/lib/format'
 import { detailProblems, phonePrefix, type DetailErrors, type Details } from '@/lib/guest-details'
 import { pageFailed } from '@/lib/page-failed'
@@ -301,6 +302,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
     : null
 
   const pickLabel = pick && day ? `${fmtLong.format(pick)}, ${fmtTime.format(pick)}` : ''
+  const limitLine = pick && event ? bookingLine(event.changeNoticeMin, pick, nowProp, tz) : null
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -470,6 +472,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
               </button>
               <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none">Your details</h1>
               <p className="mt-1 text-[14px] text-muted-foreground">{pickLabel} · {event.durationMin} min</p>
+              {limitLine && <p className="mt-1 text-[14px] text-muted-foreground">{limitLine}</p>}
               <GuestFields details={details} onChange={setDetails} errors={errors} event={event} hostName={host.name.split(' ')[0]} demo={store.kind === 'local'} />
               {formNotice && <p ref={problem} tabIndex={-1} role="alert" className="mt-5 outline-none rounded-xl border border-danger/40 bg-danger-tint px-3 py-2.5 text-[14px] text-danger">{formNotice}</p>}
               {/* Cloudflare's bot check: takes no space unless it needs the guest to tick a box. */}
@@ -514,7 +517,7 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                       : <>{(wantsMeet(event.meeting) || usesOwnLink(event.meeting)) && `${host.name.split(' ')[0]} will send you the meeting link. `}Add the meeting to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
               <AddToCalendar event={calEvent} className="mt-6 justify-center" />
-              {receipt && <KeepLink receipt={receipt} />}
+              {receipt && <KeepLink receipt={receipt} tz={tz} />}
               <button type="button" onClick={again} className="tap mt-5 text-[14px] font-medium text-accent-ink hover:underline">Book another time</button>
             </div>
           )}

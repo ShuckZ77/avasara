@@ -35,8 +35,8 @@ Running a file twice gives an error such as "already exists". That is harmless: 
 | `0012_booking_emails` | A locked table for a second, separate Google key that can only send email, so Avasara can email you about bookings from your own Gmail. Also lets you see whether those emails are on | 21 Dec 2026 |
 | `0013_avasara_calendar` | Lets bookings go into an "Avasara" calendar in the host's own Google account instead of the main one (so Google needs no review). Adds a per-host switch that only the owner can turn on while testing, the calendar's ID (kept on the profile so a reconnect finds the same calendar), and which calendar each booking's event is in | 30 Dec 2026 |
 | `0014_avasara_calendar_for_all` | Everyone's bookings go into their own "Avasara" calendar (new hosts start that way; existing hosts are asked to reconnect once). Adds your reminder choices (an email and a pop-up before each meeting, which you set on My Home). Removes the booking-emails table and its Gmail keys | 30 Dec 2026 |
-| `0016_questions_changes_marks` | Your own questions to guests, until when a guest may move or cancel, and who came. Explained below | **Not yet** |
 | `0015_safety_address_alerts` | Old link names stay yours for 12 months, nobody can download the list of hosts, a daily cap on counted visits, the address of in-person meetings, and a table for alert devices. Explained below | 2 Jan 2027 |
+| `0016_questions_changes_marks` | Your own questions to guests, until when a guest may move or cancel, and who came. Explained below | **Not yet** |
 
 ## 0015, step by step (run on 2 Jan 2027)
 

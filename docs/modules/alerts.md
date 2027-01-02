@@ -6,7 +6,7 @@ An alert on a phone or computer the moment a guest books, moves or cancels. Web 
 
 1. **Turn on** (My Home, `components/host/AlertsCard.tsx`, `hooks/useAlerts.ts`, `lib/push.ts`): the browser asks only after the host taps. Then it registers `public/sw.js`, gets an address from its maker's push service, and `push-add` saves it in `push_devices` (migration 0015). At most 10 devices per host; the oldest goes. The "next step" card (`AlertsStep.tsx`) offers it only when `lib/next-step.ts` has nothing else and the host has a booking; it then shows the result itself.
 2. **A booking changes**: `book` and `manage` call `sheets.notify` (`_shared/push-api.ts` `notifier`). The work runs after the answer, so a guest never waits. One more try after 5 seconds, only for devices whose service asked for it. Not for the host's own move or cancel in the app.
-3. **The message** (`push-alert.ts`): guest's name, meeting, time in the host's zone. Encrypted for that device (`web-push.ts`, RFC 8291) and signed with our key (RFC 8292).
+3. **The message** (`push-alert.ts`): guest's name, meeting, time in the host's zone. A guest who can't come after the time limit: "Can't come (late cancel)". Encrypted for that device (`web-push.ts`, RFC 8291) and signed with our key (RFC 8292).
 4. **A tap** opens `/app/bookings?b=<id>`: the right tab, the card outlined and in focus. These are clean links; a build with `#` links opens the front page instead. Signed out by then: the host signs in and lands on that booking (not after the redirect sign-in, used only without a Google client ID).
 5. **Off**: "Turn off", and every sign-out, removes this device only.
 
