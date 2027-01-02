@@ -53,7 +53,7 @@ test('phone tour', async ({ page }, info) => {
   await page.goto('#/app/bookings?show=attending'); await expect(page.getByText(/Nothing to attend yet|with Tony/).first()).toBeVisible(); await shot('14-attending')
   await page.goto('#/developers'); await shot('19-developers')
   await page.goto('#/status'); await shot('19-status')
-  for (const g of ['calendly-alternative', 'whatsapp-booking-link', 'tutors-and-coaches', 'doctors-and-clinics']) { await page.goto(`#/guides/${g}`); await shot(`18-${g}`) }
+  for (const g of ['calendly-alternative', 'whatsapp-booking-link', 'tutors-and-coaches', 'doctors-and-clinics', 'appointment-messages', 'google-calendar-booking-page']) { await page.goto(`#/guides/${g}`); await shot(`18-${g}`) }
 
   // Tablet width, where the host pages once got too cramped.
   await page.setViewportSize({ width: 768, height: 1024 })

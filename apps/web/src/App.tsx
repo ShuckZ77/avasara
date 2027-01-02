@@ -40,6 +40,8 @@ const CalendlyAlternative = lazy(() => pages.guideCalendly().then((m) => ({ defa
 const WhatsAppBookingLink = lazy(() => pages.guideWhatsApp().then((m) => ({ default: m.WhatsAppBookingLink })))
 const TutorsAndCoaches = lazy(() => pages.guideTutors().then((m) => ({ default: m.TutorsAndCoaches })))
 const DoctorsAndClinics = lazy(() => pages.guideDoctors().then((m) => ({ default: m.DoctorsAndClinics })))
+const AppointmentMessages = lazy(() => pages.guideMessages().then((m) => ({ default: m.AppointmentMessages })))
+const GoogleCalendarBookingPage = lazy(() => pages.guideGoogle().then((m) => ({ default: m.GoogleCalendarBookingPage })))
 
 /** Start each new page at the top, unless the link asks to scroll to a section. Not the first one: guides and legal pages
  *  can be read before the app has loaded, and the reader must keep their place. */
@@ -133,6 +135,8 @@ export function App() {
         <Route path="/guides/whatsapp-booking-link" element={<WhatsAppBookingLink />} />
         <Route path="/guides/tutors-and-coaches" element={<TutorsAndCoaches />} />
         <Route path="/guides/doctors-and-clinics" element={<DoctorsAndClinics />} />
+        <Route path="/guides/appointment-messages" element={<AppointmentMessages />} />
+        <Route path="/guides/google-calendar-booking-page" element={<GoogleCalendarBookingPage />} />
         {/* Developer tool: shows raw local data (guest details), so never in production builds. */}
         {import.meta.env.DEV && <Route path="/db" element={<Database />} />}
         <Route path="*" element={<NotFound />} />

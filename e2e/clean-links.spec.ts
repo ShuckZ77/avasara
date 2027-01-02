@@ -59,6 +59,11 @@ test('clean links: home, privacy and terms have real text without JavaScript (cr
   const page = await context.newPage()
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Avasara', level: 1 })).toBeVisible()
+  const home = await page.locator('main').innerText()
+  // Word for word what Google's brand review read: changing it means a new review (apps/web/static-text.ts).
+  expect(home.replace(/\s+/g, ' ')).toContain('How Avasara uses Google data Sign in with Google: your name, email address and profile photo, to create your account. Google Calendar, only if you connect it: checks when you are busy, so people only see free times, and adds, moves or cancels the meetings people book. Google Sheets, only if you turn it on: keeps a copy of your bookings in one sheet that Avasara creates in your Drive.')
+  for (const h of ['What it costs', 'What it does not do yet', 'How it compares']) await expect(page.getByRole('heading', { name: h })).toBeVisible()
+  await expect(page.locator('main a[href="/developers"]')).toBeVisible()
   await page.getByRole('link', { name: 'Privacy Policy' }).click()
   await expect(page.getByRole('heading', { name: 'Privacy Policy', level: 1 })).toBeVisible()
   await expect(page.getByText(/Limited Use requirements/)).toBeVisible()
@@ -71,7 +76,7 @@ test('clean links: home, privacy and terms have real text without JavaScript (cr
   for (const { src } of JSON.parse(await text('/site.webmanifest')).icons) expect((await page.request.get(`/${src}`)).headers()['content-type'], src).toBe('image/png')
   // Every address in the sitemap is a real page with its own title and its own canonical address.
   const urls = [...(await text('/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
-  expect(urls).toHaveLength(9)
+  expect(urls).toHaveLength(11)
   const titles = new Set<string>()
   for (const url of urls) {
     await page.goto(new URL(url).pathname)
@@ -79,7 +84,11 @@ test('clean links: home, privacy and terms have real text without JavaScript (cr
     expect(await page.locator('link[rel=canonical]').getAttribute('href')).toBe(url)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   }
-  expect(titles.size).toBe(9)
+  expect(titles.size).toBe(11)
+  // Copy can't work before the app loads, so the ready-made page doesn't offer it.
+  await page.goto('/guides/appointment-messages')
+  await expect(page.locator('#static pre').first()).toBeVisible()
+  await expect(page.locator('#static button').first()).toBeHidden()
   await context.close()
 })
 
@@ -92,6 +101,8 @@ test('clean links: the app takes over a ready-made page without leaving a second
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   await page.getByRole('navigation', { name: 'More guides' }).getByRole('link', { name: 'For tutors and coaches' }).click()
   await expect(page).toHaveTitle(/tutors and coaches/)
+  await page.goto('guides/appointment-messages')
+  await expect(page.getByRole('button', { name: /^Copy / }).first()).toBeVisible()
   expect(errors).toEqual([])
 })
 

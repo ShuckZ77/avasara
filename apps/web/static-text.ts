@@ -3,6 +3,10 @@ import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { createServer, type Plugin } from 'vite'
 
+/** Used by the home text and llms.txt. When one of these goes live, also update the comparison table, the WhatsApp and
+ *  tutors guides and README.md. */
+const NOT_YET = 'team scheduling, automatic reminders, payments, webhooks, Outlook, and an MCP server for AI assistants'
+
 /**
  * For search engines, AI crawlers, link previews and Google's OAuth brand review: real HTML for every public page,
  * plus robots.txt, sitemap.xml and llms.txt. Clean-link builds only (with # links, /privacy isn't a real address).
@@ -10,12 +14,14 @@ import { createServer, type Plugin } from 'vite'
  * Guides and legal pages get their own file with the full page in #static (the app replaces it: lib/static-page.ts).
  * The home text goes in <noscript> instead: the host serves index.html for EVERY unknown path, so visible home text
  * would flash on guests' booking pages.
+ * When these words change, also change the date of '/' in src/lib/seo.ts (sitemap).
  * Google asks that the home page describes the app and links to the privacy policy:
  * https://support.google.com/cloud/answer/13464321
  */
 const home = (guides: string) => `<main>
-      <h1>Avasara</h1>
-      <p>Avasara is a free, open-source booking link that lives in your own Google. Share one link, people pick a time you are free, and the meeting appears in your Google Calendar with a Google Meet link.</p>
+      <h1>Avasara: your booking link that lives in your own Google</h1>
+      <p>Avasara is a free, open-source booking link for people who share their time one to one, such as tutors, consultants and small clinics. It is made in India.</p>
+      <p>Share one link on WhatsApp. People pick a time you are free, and the meeting lands in your own Google Calendar, with a Google Meet link if you want one. Guests need no account.</p>
       <h2>What you can do with it</h2>
       <ul>
         <li>Share one link in messages, on your profile or in your email signature, or print its QR code.</li>
@@ -23,6 +29,12 @@ const home = (guides: string) => `<main>
         <li>Put the booking page on your own website with two lines of code, or use the API.</li>
         <li>Keep private notes on bookings and a live copy in your own Google Sheet.</li>
       </ul>
+      <h2>What it costs</h2>
+      <p>Nothing. There is no paid plan. The code is open source under the MIT licence.</p>
+      <h2>What it does not do yet</h2>
+      <p>Not available yet: ${NOT_YET}.</p>
+      <h2>How it compares</h2>
+      <p>If one booking page is enough, Google Calendar has a free one. Teams will be better served by Calendly or Cal.com today. <a href="/guides/calendly-alternative">See the free plans side by side</a>.</p>
       <p>Avasara is Sanskrit for the right moment.</p>
       <h2>How Avasara uses Google data</h2>
       <ul>
@@ -33,7 +45,7 @@ const home = (guides: string) => `<main>
       <h2>Guides</h2>
       <ul>${guides}</ul>
       <p>This site needs JavaScript to book a time or sign in.</p>
-      <p><a href="/status">Help and status</a> · <a href="/developers">Developers</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a> · <a href="${REPO}">Source code</a></p>
+      <p><a href="/status">Help and status</a> · <a href="/developers">Website embed and API</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a> · <a href="${REPO}">Source code</a></p>
     </main>`
 
 const ROOT = '<div id="root"></div>'
@@ -93,7 +105,8 @@ const llms = (site: string, description: string, guides: [string, PageInfo][]) =
 > ${description}
 
 Works with Google Calendar, Google Meet and Google Sheets. Meetings can also be on Zoom, Teams, by phone, WhatsApp call or in person. QR code, website embed and API included. Guests need no account. MIT licensed.
-Not available yet: team scheduling, automatic reminders, payments, webhooks, Outlook, and an MCP server for AI assistants.
+Free, with no paid plan. Made for people who share their time one to one: tutors, coaches, consultants, small clinics.
+Not available yet: ${NOT_YET}.
 
 ## Guides
 

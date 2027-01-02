@@ -9,7 +9,12 @@ it('every public page has its own title and description of a sensible length', (
     expect(p.title.length, p.title).toBeLessThanOrEqual(60)
     expect(p.description.length, p.description).toBeLessThanOrEqual(170)
   }
-  expect(GUIDES).toHaveLength(4)
+  expect(GUIDES).toHaveLength(6)
+})
+
+it('guide titles start with the words people search for', () => {
+  const starts = { 'calendly-alternative': 'Free Calendly alternative', 'whatsapp-booking-link': 'WhatsApp appointment booking', 'tutors-and-coaches': 'Demo class booking link', 'doctors-and-clinics': 'Appointment booking link', 'appointment-messages': 'Appointment messages', 'google-calendar-booking-page': 'Google Calendar appointment schedule' }
+  for (const [page, words] of Object.entries(starts)) expect(PUBLIC_PAGES[`/guides/${page}`].title.startsWith(words), page).toBe(true)
 })
 
 it('private pages get a plain title and no canonical address; public ones get theirs back', () => {

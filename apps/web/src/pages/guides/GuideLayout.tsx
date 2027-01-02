@@ -8,9 +8,11 @@ import { useReplacesStatic } from '@/lib/static-page'
 
 const RELATED = [
   ['/guides/calendly-alternative', 'Calendly alternatives compared'],
-  ['/guides/whatsapp-booking-link', 'Booking link for WhatsApp'],
+  ['/guides/whatsapp-booking-link', 'WhatsApp appointment booking'],
   ['/guides/tutors-and-coaches', 'For tutors and coaches'],
   ['/guides/doctors-and-clinics', 'For doctors and clinics'],
+  ['/guides/appointment-messages', 'Appointment messages to copy'],
+  ['/guides/google-calendar-booking-page', 'Google Calendar’s free booking page'],
 ] as const
 
 /** One guide: a clear answer first, then details. Plain words; every claim must match what the app does today. */

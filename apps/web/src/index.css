@@ -93,6 +93,10 @@
   a {
     color: var(--accent-ink);
   }
+  /* Ready-made copy of a page (static-text.ts): its buttons do nothing until the app has loaded. Keeps their space. */
+  #static button {
+    visibility: hidden;
+  }
   /* Focus: 2 px accent-ink ring, 2 px offset */
   :focus-visible {
     outline: 2px solid var(--accent-ink);

@@ -34,6 +34,8 @@ export function SiteFooter() {
             <li><Link to="/guides/whatsapp-booking-link" className={linkCls}>WhatsApp booking link</Link></li>
             <li><Link to="/guides/tutors-and-coaches" className={linkCls}>Tutors and coaches</Link></li>
             <li><Link to="/guides/doctors-and-clinics" className={linkCls}>Doctors and clinics</Link></li>
+            <li><Link to="/guides/appointment-messages" className={linkCls}>Appointment messages</Link></li>
+            <li><Link to="/guides/google-calendar-booking-page" className={linkCls}>Google’s booking page</Link></li>
           </ul>
         </div>
         <div>

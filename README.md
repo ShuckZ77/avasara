@@ -5,7 +5,7 @@
 <h1 align="center">Avasara</h1>
 
 <p align="center">
-  <b>A free, open-source booking link for Google Calendar and WhatsApp.</b><br>
+  <b>A free, open-source Calendly alternative for Google Calendar and WhatsApp.</b><br>
   Share one link, people pick a time you're free, and it lands in your Google Calendar with a Meet link.<br>
   "Does Tuesday work?" can retire.
 </p>
@@ -22,7 +22,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
-*Avasara* is Sanskrit for "the right moment". It is a free alternative to Calendly for anyone who shares their time one-to-one: tutors, coaches, doctors, consultants, founders, salespeople.
+<p align="center">
+  <img src="apps/web/public/pictures/booking-meetings.webp" alt="A booking page on a phone: a list of meetings to choose from" width="250">
+  <img src="apps/web/public/pictures/booking-times.webp" alt="The same page after choosing a meeting: a calendar and the free times" width="250">
+</p>
+
+*Avasara* is Sanskrit for "the right moment". It is made in India, for anyone who shares their time one-to-one: tutors, coaches, doctors, consultants, founders, salespeople.
 
 ## Why Avasara
 
@@ -30,7 +35,7 @@
 | --- | --- | --- |
 | Bookings go into your own Google Calendar and a Google Sheet in your own Drive. Leave any time with all of it. | Share your link where people already talk, and send ready-written reminders in one tap. | MIT licence and no paid plan. It runs on free tiers, and you can host your own copy. |
 
-> **Status (Dec 2026): live.** Hosts sign in with Google and set up a link, and guests book, move and cancel for real. Google Calendar, Meet invites and the bookings sheet all work. Avasara asks Google only for non-sensitive permissions (busy times, a calendar of its own, files it creates), so connecting shows no warning screen. Details: [docs/progress.md](docs/progress.md).
+> **Status (January 2027): live.** Hosts sign in with Google and set up a link, and guests book, move and cancel for real. Google Calendar, Meet invites and the bookings sheet all work. Avasara asks Google only for non-sensitive permissions (busy times, a calendar of its own, files it creates), so connecting shows no warning screen. Details: [docs/progress.md](docs/progress.md).
 
 ## Highlights
 
@@ -64,6 +69,18 @@
 - **Abuse limits and a bot check** on booking. No secret ever reaches the browser.
 - **Privacy-first analytics:** no cookies and no personal data, and Do Not Track is honoured.
 - **A health check every 6 hours** emails the owner if anything fails.
+
+## Compared with Calendly, Cal.com and Google
+
+| Free plans | Avasara | Calendly Free | Cal.com Individuals | Google booking page, personal account |
+| --- | --- | --- | --- | --- |
+| Meeting types | Up to 50 | 1 | Unlimited | 1 booking page |
+| Calendars checked | Your main Google calendar | 1 | Unlimited | Several need a paid plan |
+| Automatic reminder emails | Not yet | Paid plans | Yes | Listed under paid plans |
+| Team scheduling | No | Paid plans | Paid plans | Co-hosts on some paid plans |
+| Open source | Yes (MIT) | No | Hosted version: no. Cal.diy, which you host: yes (MIT) | No |
+
+Checked on 2 January 2027 on each company's own pages. Sources, and when to choose one of the others: **[the full comparison](https://bookavasara.pages.dev/guides/calendly-alternative)**.
 
 ## The API at a glance
 
@@ -137,7 +154,7 @@ docs/               product, design and module docs; start at docs/README.md
 ```
 
 ## Contributing
-Issues and pull requests are welcome. Start with [AGENTS.md](AGENTS.md) (the project's rules, for people and AI agents alike), then [docs/README.md](docs/README.md).
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 [MIT](LICENSE)
