@@ -2,7 +2,9 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { HostAccount } from '@core/model.ts'
 import { ArrowLeft, ArrowRight, Check, Globe, Loader2 } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { AvasaraError, handleProblem, IN_PERSON, MEETING_PLACES, ONLINE_LINK } from '@core/model.ts'
+import { AvasaraError, handleProblem, GOOGLE_MEET, IN_PERSON, usesOwnLink } from '@core/model.ts'
+import { goodJoinLink } from '@core/invite.ts'
+import { linkPlace } from '@core/place.ts'
 import type { WeeklyHours } from '@core/types.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,7 +27,6 @@ const TimeZonePicker = lazy(() => import('@/components/booking/TimeZonePicker').
 
 const STEPS = ['Your link', 'Your hours', 'First meeting'] as const
 const DURATIONS = [15, 30, 45, 60, 90]
-const MEETINGS = MEETING_PLACES.filter((m) => m !== ONLINE_LINK) // needs a link: added later, on the Meetings page
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30)
 
@@ -52,7 +53,8 @@ function SetupForm({ host }: { host: HostAccount }) {
   const [weekly, setWeekly] = useState<WeeklyHours[]>([1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: '09:00', end: '17:00' })))
   const [title, setTitle] = useState('Intro call')
   const [duration, setDuration] = useState(30)
-  const [meeting, setMeeting] = useState(MEETINGS[0])
+  const [meeting, setMeeting] = useState(GOOGLE_MEET)
+  const [link, setLink] = useState('')
   const addresses = (useSchema() ?? 0) >= 15
   const [address, setAddress] = useState('')
   const [missing, setMissing] = useState(false)
@@ -86,21 +88,23 @@ function SetupForm({ host }: { host: HostAccount }) {
   const canNext = [
     name.trim().length >= 2 && handleState === 'free',
     !badHours,
-    title.trim().length > 0,
+    title.trim().length > 0 && (!usesOwnLink(meeting) || goodJoinLink(link.trim())),
   ][step]
 
   async function finish() {
     const where = addresses && meeting === IN_PERSON ? address.trim() : null
     if (where === '') { setMissing(true); addressField.current?.focus(); return }
+    const joinLink = usesOwnLink(meeting) ? link.trim() : null
     setSaving(true)
     setError(null)
     try {
-      const { eventTypes } = await getStore().completeSetup({ name, handle, timeZone: tz, weekly, firstEvent: { title, durationMin: duration, meeting } })
+      const { eventTypes } = await getStore().completeSetup({ name, handle, timeZone: tz, weekly, firstEvent: { title, durationMin: duration, meeting: joinLink ? linkPlace(joinLink) : meeting } })
       track('setup_completed', { days_per_week: weekly.length, duration_min: duration })
-      // The address is a second save: if it fails, the link still works, and My Home says what is missing.
+      // The address or meeting link is a second save: if it fails, the booking link still works, and My Home says what is missing.
       const first = eventTypes.filter((e) => e.title === title.trim()).at(-1)
-      const noAddress = !!where && !await getStore().saveEventType({ ...first!, address: where }).catch(() => null)
-      navigate('/app', { replace: true, state: { welcome: true, noAddress } })
+      const more = where ? { address: where } : joinLink ? { joinLink } : null
+      const saved = !more || await getStore().saveEventType({ ...first!, ...more }).catch(() => null)
+      navigate('/app', { replace: true, state: { welcome: true, ...(saved ? {} : { unsaved: where ? 'address' : 'meeting link' }) } })
     } catch (e) {
       setSaving(false)
       setError(e instanceof AvasaraError ? e.message : 'Something went wrong. Try again.')
@@ -210,7 +214,7 @@ function SetupForm({ host }: { host: HostAccount }) {
                     ))}
                   </div>
                 </fieldset>
-                <MeetingPlace places={MEETINGS} meeting={meeting} onMeeting={setMeeting}
+                <MeetingPlace meeting={meeting} onMeeting={setMeeting} link={link} onLink={setLink}
                   address={addresses ? { value: address, onChange: setAddress, missing: missing && !address.trim(), field: addressField } : undefined} />
               </div>
             </>

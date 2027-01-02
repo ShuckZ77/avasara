@@ -2,7 +2,7 @@
 // same rule again in the background when Google failed. The booking is always saved first and is the truth.
 import type { BookingRecord, Calendars, Db, HostCalendar, MeetingDetails } from './booking-api.ts'
 import { fillNote } from './core/invite.ts'
-import { hostCalls, IN_PERSON, ONLINE_LINK, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
+import { hostCalls, IN_PERSON, usesOwnLink, wantsMeet, WHATSAPP_CALL } from './core/model.ts'
 import { EVENT_IDS, eventIdFor, GoogleNotFound, type NewEvent } from './google.ts'
 
 /** A new event without its times: those always come from the booking as it is saved at that moment. */
@@ -20,7 +20,7 @@ export const inviteTitle = (meeting: string, host: string, guest: string) => `${
 export function inviteFor(b: BookingRecord, type: { title: string; meeting: string }, host: string, details: MeetingDetails | null, link?: string): Invite {
   const { guest_name: name, guest_phone: phone, notes } = b
   const byPhone = hostCalls(type.meeting)
-  const joinUrl = type.meeting === ONLINE_LINK ? details?.join_link : null
+  const joinUrl = usesOwnLink(type.meeting) ? details?.join_link : null
   const address = type.meeting === IN_PERSON ? details?.address : null
   return {
     bookingId: b.id, summary: inviteTitle(type.title, host, name), guestEmail: b.guest_email, guestName: name, meet: wantsMeet(type.meeting),

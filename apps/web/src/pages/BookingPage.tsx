@@ -2,7 +2,8 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock, Globe, Info } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { addDays, toZoned, zonedToUtc } from '@core/tz.ts'
-import { AvasaraError, hostCalls, linkInName, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
+import { AvasaraError, hostCalls, linkInName, usesOwnLink, wantsMeet, WHATSAPP_CALL, type EventType, type PublicHost } from '@core/model.ts'
+import { joinName } from '@core/place.ts'
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tip'
 import { Input } from '@/components/ui/input'
@@ -518,14 +519,14 @@ function Booking({ host, now: nowProp }: { host: HostView; now?: Date }) {
                 {store.kind === 'local'
                   ? <>In the real app, a calendar invite{wantsMeet(event.meeting) ? ' with a Meet link' : ''} goes to {details.email.trim()}. This demo doesn't send emails.</>
                   : receipt?.joinUrl
-                    ? <>{receipt.invited ? `A Google Calendar invite is on its way to ${details.email.trim()}. ` : 'Save this link for the meeting: '}<a href={receipt.joinUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join on {new URL(receipt.joinUrl).hostname.replace(/^www\./, '')}</a></>
+                    ? <>{receipt.invited ? `A Google Calendar invite is on its way to ${details.email.trim()}. ` : 'Save this link for the meeting: '}<a href={receipt.joinUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join on {joinName(receipt.joinUrl)}</a></>
                   : receipt?.meetUrl
                     ? <>A Google Calendar invite with the Meet link is on its way to {details.email.trim()}. <a href={receipt.meetUrl} target="_blank" rel="noopener noreferrer" className="font-medium">Join with Google Meet</a></>
                     : receipt?.invited
                       ? <>A Google Calendar invite is on its way to {details.email.trim()}.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
                     : receipt?.inviteLater
                       ? <>Your calendar invite may take a minute. If it doesn't come, contact {host.name.split(' ')[0]}. Keep your private link below.{byPhone ? ` ${host.name.split(' ')[0]} will call you on ${onWhatsApp ? 'WhatsApp, ' : ''}${details.phone.trim()}.` : ''}</>
-                      : <>{wantsMeet(event.meeting) && `${host.name.split(' ')[0]} will send you the meeting link. `}Add the meeting to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
+                      : <>{(wantsMeet(event.meeting) || usesOwnLink(event.meeting)) && `${host.name.split(' ')[0]} will send you the meeting link. `}Add the meeting to your calendar below. Email confirmations aren't sent yet, so keep your private link.</>}
               </p>
               <AddToCalendar event={calEvent} className="mt-6 justify-center" />
               {receipt && (

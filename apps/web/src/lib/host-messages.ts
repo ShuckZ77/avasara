@@ -1,5 +1,5 @@
 // Ready-written texts a host sends themselves (WhatsApp or their own email app). Nothing is sent by Avasara.
-import { GOOGLE_MEET, ONLINE_LINK, PHONE_CALL, WHATSAPP_CALL } from '@core/model.ts'
+import { GOOGLE_MEET, PHONE_CALL, usesOwnLink, WHATSAPP_CALL } from '@core/model.ts'
 import type { HostBooking } from '@/data/store'
 import { tagged } from './source'
 import { timeFormatter, zoneLongName } from './format'
@@ -14,7 +14,7 @@ export function reminderText(b: HostBooking, hostName: string, timeZone: string)
     : b.meeting === PHONE_CALL ? "I'll call you on this number."
     : b.address ? `Where: ${b.address}`
     : b.joinUrl ?? b.meetUrl ? `Join here: ${b.joinUrl ?? b.meetUrl}`
-    : b.meeting === GOOGLE_MEET || b.meeting === ONLINE_LINK ? 'Join here: [paste your meeting link]' : ''
+    : b.meeting === GOOGLE_MEET || usesOwnLink(b.meeting) ? 'Join here: [paste your meeting link]' : ''
   return [`Hi ${first(b.guestName)}, a reminder about our ${b.eventTitle} on ${day} at ${timeFormatter(timeZone).format(b.start)} (${zoneLongName(timeZone, b.start)}).`, where, `See you then!\n${first(hostName)}`].filter(Boolean).join('\n\n')
 }
 

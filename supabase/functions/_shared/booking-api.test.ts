@@ -326,8 +326,8 @@ describe('with the host\'s Google Calendar', () => {
     expect(sent[0].description).toContain("Rahul's notes: &lt;a href=&quot;https://evil.example&quot;&gt;win&lt;/a&gt; &amp; &quot;more&quot;")
     expect(sent[0].description).not.toContain('<a href="https://evil')
   })
-  it('own link: in the invite with the host\'s words, on the receipt and private page, never on the public page', async () => {
-    const m = memoryDb({ meeting: 'Online link' })
+  it.each(['Online link', 'Zoom', 'Microsoft Teams'])('own link (%s): in the invite with the host\'s words, on the receipt and private page, never on the public page', async (meeting) => {
+    const m = memoryDb({ meeting })
     const db: Db = { ...m.db, meetingDetails: async () => ({ join_link: 'https://zoom.us/j/1', invite_note: 'Hi {guest}, {host} here. Bring {meeting} notes {x}.' }) }
     const sent: Parameters<HostCalendar['create']>[0][] = []
     const calendars: Calendars = { forHost: async () => ({ busy: async () => [], create: async (e) => { sent.push(e); return { id: 'evt1', meetUrl: null } }, move: async () => {}, cancel: async () => {} }) }
@@ -340,7 +340,7 @@ describe('with the host\'s Google Calendar', () => {
     const sheets = { forHost: async () => ({ upsert: async (x: { meetUrl: string | null }) => { rowsWritten.push(x) }, setStatus: async () => {} }) }
     expect((await manage({ action: 'cancel', id: r.id, token: r.token }, db, clock, undefined, undefined, sheets)).joinUrl).toBeUndefined()
     expect(rowsWritten[0].meetUrl).toBe('https://zoom.us/j/1') // the sheet keeps the link
-    expect(JSON.stringify(await page({ handle: 'anita', from: week.from, to: week.to }, db, clock))).not.toContain('zoom')
+    expect(JSON.stringify(await page({ handle: 'anita', from: week.from, to: week.to }, db, clock))).not.toMatch(/zoom\.us|join/)
     const broken: Db = { ...memoryDb().db, meetingDetails: async () => { throw new Error('no table') } }
     expect((await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest }, broken, clock)).id).toBeTruthy()
   })

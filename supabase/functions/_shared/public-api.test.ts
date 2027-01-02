@@ -19,7 +19,7 @@ beforeEach(async () => {
   rows = []; logs = []; guard = noGuard; calendarCalls = []
   const host = (id: string) => ({
     profile: { id, handle: id === A ? 'anita' : 'bina', name: id === A ? 'Anita Rao' : 'Bina', headline: null, time_zone: 'Asia/Kolkata', place: null, role: 'host' as const, created_at: '' },
-    eventTypes: [event(`e-${id}`, id, 'intro'), event(`z-${id}`, id, 'zoom', 'Online link'), event(`p-${id}`, id, 'paused', 'Google Meet', false)],
+    eventTypes: [event(`e-${id}`, id, 'intro'), event(`z-${id}`, id, 'zoom', 'Zoom'), event(`p-${id}`, id, 'paused', 'Google Meet', false)],
     weekly: [1, 2, 3, 4, 5].map((weekday) => ({ host_id: id, weekday, start_min: 540, end_min: 720 })), overrides: [], bookings: rows.filter((r) => r.host_id === id && r.status === 'confirmed'),
   })
   const db: Db = {

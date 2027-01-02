@@ -20,14 +20,17 @@ export const GOOGLE_MEET = 'Google Meet'
 export const PHONE_CALL = 'Phone call'
 export const WHATSAPP_CALL = 'WhatsApp call'
 export const IN_PERSON = 'In person'
-/** The host's own link: Zoom, Teams, Discord, Telegram... (EventType.joinLink). */
+/** The host's own link (EventType.joinLink): Zoom and Teams by name (core/place.ts), and any other, like Discord. */
 export const ONLINE_LINK = 'Online link'
+const OWN_LINK = new Set<string>([ONLINE_LINK, 'Zoom', 'Microsoft Teams'])
+/** Always ask this; never compare with ONLINE_LINK, which misses the named ones. */
+export const usesOwnLink = (meeting: string) => OWN_LINK.has(meeting)
 export const MEETING_PLACES = [GOOGLE_MEET, PHONE_CALL, WHATSAPP_CALL, ONLINE_LINK, IN_PERSON]
 export const ADDRESS_MAX = 200
 /** The host calls the guest (phone or WhatsApp), so the guest must leave a number. */
 export const hostCalls = (meeting: string) => meeting === PHONE_CALL || meeting === WHATSAPP_CALL
 /** A Meet link is made unless the host calls the guest, uses their own link, or they meet in person. */
-export const wantsMeet = (meeting: string) => !hostCalls(meeting) && meeting !== IN_PERSON && meeting !== ONLINE_LINK
+export const wantsMeet = (meeting: string) => !hostCalls(meeting) && meeting !== IN_PERSON && !usesOwnLink(meeting)
 
 /** A guest's name becomes the title of an invite sent from the host's account, so no link may hide in it. */
 export const linkInName = (name: string) => /https?:|www\.|:\/\//i.test(name)
@@ -42,7 +45,7 @@ export interface EventType extends EventRules {
   /** Shown to guests, e.g. "Google Meet". */
   meeting: string
   active: boolean
-  /** For ONLINE_LINK. Only the host and people who booked may see it, so it is never part of a public page. */
+  /** For usesOwnLink(). Only the host and people who booked may see it, so it is never part of a public page. */
   joinLink?: string
   /** The host's own words in the calendar invite (core/invite.ts). Host only. */
   inviteNote?: string

@@ -364,12 +364,12 @@ describe('SupabaseStore (host side)', () => {
       end_utc: '2027-01-04T05:30:00Z', status: 'confirmed', created_at: '2026-12-14T00:00:00Z', event_types: { title: 'T', duration_min: 30, meeting } })
     let broken = false
     const { store } = storeWith((c) => {
-      if (c.path === 'bookings') return { body: [row('b1', 'Online link'), row('b2', 'In person')] }
+      if (c.path === 'bookings') return { body: [row('b1', 'Online link'), row('b2', 'In person'), row('b3', 'Zoom')] }
       if (c.path === 'meeting_details') return broken ? { status: 500, body: {} } : { body: [{ event_type_id: 'e1', join_link: 'https://zoom.us/j/1', invite_note: null, address: '12 MG Road' }] }
     }, { signedIn: true })
-    expect((await store.listMyBookings()).map((b) => [b.joinUrl, b.address])).toEqual([['https://zoom.us/j/1', undefined], [undefined, '12 MG Road']])
+    expect((await store.listMyBookings()).map((b) => [b.joinUrl, b.address])).toEqual([['https://zoom.us/j/1', undefined], [undefined, '12 MG Road'], ['https://zoom.us/j/1', undefined]])
     broken = true // trouble there must not hide the bookings
-    expect(await store.listMyBookings()).toHaveLength(2)
+    expect(await store.listMyBookings()).toHaveLength(3)
   })
   it('lists bookings with meeting details in one request; cancelling a missing booking is AVA-2007', async () => {
     const { store, calls } = storeWith((c) => {
@@ -408,7 +408,7 @@ describe('SupabaseStore (host side)', () => {
 
 describe('SupabaseStore: own meeting link and invite words', () => {
   const D = { event_type_id: 'e1', join_link: 'https://zoom.us/j/1', invite_note: 'Hi {guest}' }
-  const input = { title: 'Call', durationMin: 30, meeting: 'Online link', active: true, joinLink: 'https://zoom.us/j/1' }
+  const input = { title: 'Call', durationMin: 30, meeting: 'Zoom', active: true, joinLink: 'https://zoom.us/j/1' }
   it('loads them for the host only, and still opens the dashboard if they cannot be read', async () => {
     const ok = storeWith((c) => (c.path === 'meeting_details' ? { body: [D] } : { body: [accountRow()] }), { signedIn: true })
     expect((await ok.store.currentHost())?.eventTypes[0]).toMatchObject({ joinLink: D.join_link, inviteNote: D.invite_note })

@@ -4,7 +4,7 @@
 // Rules: validate everything from the browser, re-check every time with the SAME scheduling code as the app
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
 import { inviteFor, tellGoogle } from './calendar-sync.ts'
-import { AvasaraError, hostCalls, IN_PERSON, linkInName, ONLINE_LINK } from './core/model.ts'
+import { AvasaraError, hostCalls, IN_PERSON, linkInName, usesOwnLink } from './core/model.ts'
 import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
@@ -251,7 +251,7 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
     soft<HostCalendar | null | undefined>('connect', log, () => calendars.forHost(ctx.profile.id), undefined), // undefined: try again later
     soft('details', log, async () => (await db.meetingDetails?.(ctx.eventType.id)) ?? null, null),
   ])
-  const joinUrl = ctx.eventType.meeting === ONLINE_LINK ? details?.join_link ?? null : null
+  const joinUrl = usesOwnLink(ctx.eventType.meeting) ? details?.join_link ?? null : null
   const address = ctx.eventType.meeting === IN_PERSON ? details?.address : null
   const DAY_MS = 86_400_000
   const busy = cal ? await soft('busy', log, () => cal.busy(new Date(start.getTime() - DAY_MS), new Date(start.getTime() + DAY_MS)), []) : []
@@ -350,8 +350,8 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     row = done ?? row
   }
 
-  const details = erow.meeting === ONLINE_LINK || erow.meeting === IN_PERSON ? await soft('details', log, async () => db.meetingDetails?.(erow.id), null) : null
-  const joinUrl = erow.meeting === ONLINE_LINK ? details?.join_link ?? undefined : undefined
+  const details = usesOwnLink(erow.meeting) || erow.meeting === IN_PERSON ? await soft('details', log, async () => db.meetingDetails?.(erow.id), null) : null
+  const joinUrl = usesOwnLink(erow.meeting) ? details?.join_link ?? undefined : undefined
   const address = erow.meeting === IN_PERSON ? details?.address || undefined : undefined
   if (action !== 'get') {
     const sheetRow: SheetBooking = {
