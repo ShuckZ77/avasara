@@ -124,31 +124,33 @@ export function Scenes() {
   const clock: Clock = (hhmm) => timeFormatter(TZ).format(zonedToUtc(day.date, hhmm, TZ))
   const scenes = [
     {
-      time: clock('20:41'), title: 'You send one link',
-      body: 'In a WhatsApp chat, on your profile, in your email signature. Or print the QR code for your reception, classroom or visiting card.',
+      who: 'You', tag: 'set up once', time: clock('20:41'), title: 'Send one link',
+      body: 'Connect Google and choose your hours. Then send the link in a WhatsApp chat, or put it on your profile and in your email signature.',
       label: `Example: a WhatsApp chat. ${DEMO_HOST.short} sends ${DEMO_GUEST.short} a booking link, and ${DEMO_GUEST.short} answers: Done. ${when}.`,
       picture: <Chat when={when} clock={clock} />,
     },
     {
-      time: clock('20:42'), title: 'They pick a time',
+      who: 'They', tag: 'book in seconds', time: clock('20:42'), title: 'Pick a time',
       body: 'No app and no account. They see only the times you are free, in their own time zone, and can move it themselves if plans change.',
       label: `Example: ${DEMO_GUEST.short} picks a time, ${when}, on ${DEMO_HOST.short}’s booking page.`,
       picture: <Pick day={day} />,
     },
     {
-      time: clock('20:43'), title: 'It is in your calendar',
-      body: 'Your own Google Calendar, so your bookings stay with you even if you leave. The hour you were already busy was never offered.',
+      who: 'You', tag: 'nothing left to do', time: clock('20:43'), title: 'Find it in your calendar',
+      body: 'Your own Google Calendar. The hour you were already busy was never offered: we see when you are busy. Never why.',
       label: `Example: the meeting in ${DEMO_HOST.short}’s Google Calendar, ${when}, with a Google Meet link. ${DEMO_GUEST.short} has the invite by email.`,
       picture: <Calendar day={day} when={when} />,
     },
   ]
   return (
     <ol className="grid gap-y-14 xl:grid-cols-[1fr_1.05fr_1.15fr] xl:gap-x-8 xl:gap-y-0">
-      {scenes.map(({ time, title, body, label, picture }) => (
-        <li key={title} className="grid items-start gap-5 border-t border-gold pt-4 sm:grid-cols-[1fr_1.2fr] sm:gap-6 xl:row-span-2 xl:grid-cols-1 xl:grid-rows-subgrid xl:gap-6">
+      {scenes.map(({ who, tag, time, title, body, label, picture }) => (
+        <li key={title} className="rise grid items-start gap-5 border-t border-gold pt-4 sm:grid-cols-[1fr_1.2fr] sm:gap-6 xl:row-span-2 xl:grid-cols-1 xl:grid-rows-subgrid xl:gap-6">
           <div>
-            <p className="tabular text-[13px] font-medium text-gold-ink">{time}</p>
-            <h3 className="mt-1 text-[22px]">{title}</h3>
+            <p className="flex items-baseline gap-2 text-[13px] text-gold-ink">
+              <span className="font-heading text-2xl text-accent-ink">{who}</span>{tag}<span className="tabular ml-auto font-medium">{time}</span>
+            </p>
+            <h3 className="mt-2 text-[20px]">{title}</h3>
             <p className="mt-2 leading-relaxed text-pretty text-muted-foreground">{body}</p>
           </div>
           <figure aria-label={label} className="min-w-0"><div aria-hidden="true">{picture}</div></figure>

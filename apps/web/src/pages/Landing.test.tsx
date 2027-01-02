@@ -18,17 +18,18 @@ describe('Landing', () => {
     expect(screen.getByText('Share one link on WhatsApp. People pick a time you are free, and the meeting lands in your own Google Calendar.')).toBeInTheDocument()
   })
 
-  it('explains itself in three steps, with no setup time nobody has measured', () => {
+  it('explains itself once: who does what in each scene, with no setup time nobody has measured', () => {
     const { container } = show()
     const steps = within(document.getElementById('how')!).getAllByRole('listitem')
-    expect(steps.map((s) => within(s).getByRole('heading', { level: 3 }).textContent)).toEqual(['Connect Google', 'Share your link', 'They pick a time'])
+    expect(steps.map((s) => within(s).getByRole('heading', { level: 3 }).textContent)).toEqual(['Send one link', 'Pick a time', 'Find it in your calendar'])
+    expect(steps.map((s) => s.querySelector('p')!.textContent)).toEqual([expect.stringMatching(/^Youset up once/), expect.stringMatching(/^Theybook in seconds/), expect.stringMatching(/^Younothing left to do/)])
     expect(container).toHaveTextContent(/a few minutes/i)
     expect(container).not.toHaveTextContent(/2 minutes|two minutes|couple of minutes|Together/i)
   })
 
   it('tells one booking in three scenes: the chat, the pick, the calendar', () => {
     show()
-    const scenes = within(section(/chat to your calendar/))
+    const scenes = within(section(/Set it up once/))
     expect(scenes.getAllByRole('figure').map((f) => f.getAttribute('aria-label'))).toEqual([
       expect.stringMatching(/WhatsApp chat/), expect.stringMatching(/picks a time/), expect.stringMatching(/Google Calendar/),
     ])
@@ -36,11 +37,12 @@ describe('Landing', () => {
     expect(scenes.getAllByText(/10:30/).length).toBeGreaterThanOrEqual(3) // the same meeting in all three
   })
 
-  it('keeps every fact of the old cards, and labels what is not built yet', () => {
+  it('shows six cards, keeps every fact, and labels what is not built yet', () => {
     const { container } = show()
-    for (const fact of [/QR code/, /reception, classroom or visiting card/, /Google Sheet/, /stay with you/, /Zoom, Teams/, /phone or WhatsApp call/, /two lines of code/i, /API/, /private note/i, /own time zone/, /move it themselves/, /email signature/, /No app/]) expect(container).toHaveTextContent(fact)
+    expect(within(section(/Small details/)).getAllByRole('article')).toHaveLength(6)
+    for (const fact of [/QR code/, /reception, classroom or visiting card/, /Google Sheet/, /bookings stay yours/i, /stay with you/, /Zoom, Teams/, /phone or WhatsApp call/, /two lines of code/i, /API/, /private note/i, /own time zone/, /move it themselves/, /email signature/, /No app/]) expect(container).toHaveTextContent(fact)
     expect(screen.getByRole('link', { name: 'See the developers page' })).toHaveAttribute('href', '/developers')
-    const ai = screen.getByText('AI assistants can book you').closest('div')!
+    const ai = screen.getByText('AI assistants can book you').closest('article')!
     expect(ai).toHaveTextContent('Coming soon')
   })
 

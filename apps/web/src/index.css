@@ -268,6 +268,14 @@ html.theme-fade, html.theme-fade * {
 /* A part whose state changed (off to on) fades in place instead of jumping. */
 .swap { animation: swap 260ms ease-out both; }
 @keyframes swap { from { opacity: 0; transform: translateY(3px); } }
+/* Front page blocks settle into place as they scroll in. They only move, never fade: the text can be read at every moment.
+   Browsers without scroll timelines show them still. `translate`, so .lift can still use `transform`. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .rise { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+  }
+}
+@keyframes rise { from { translate: 0 28px; } }
 /* "Needs attention" dot: a soft ring widens three times when the state appears, then rests (no endless loop). */
 .pulse-dot { position: relative; }
 .pulse-dot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; animation: pulse-ring 1.6s ease-out 3; }

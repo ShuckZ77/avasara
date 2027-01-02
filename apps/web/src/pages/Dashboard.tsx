@@ -56,7 +56,7 @@ export function Dashboard() {
       {step && <NextStep key={step.kind} step={step} google={google} url={linkFor(host.profile.handle)} style={at(1)} onPress={() => { pressed.current = true }} onLater={() => { putOff(step.kind); setPutOff((n) => n + 1) }} />}
       {/* Last in line: only once nothing above is waiting, and we know how Google stands. */}
       {!step && !welcome && (!google.cloud || google.status) && !!bookings.items?.length && <AlertsStep {...alerts} />}
-      <div className="stagger" style={at(2)}><LinkCard host={host} quiet={!!step} /></div>
+      <div className="stagger" style={at(2)}><LinkCard host={host} quiet={!!step} sharing={step?.kind === 'share'} /></div>
       <UpcomingPreview {...bookings} className="stagger" style={at(3)} />
       <div className="stagger" style={at(4)}><CalendarCard google={google} asked={step?.kind === 'connect'} /></div>
       <AlertsCard {...alerts} />
@@ -133,8 +133,8 @@ function upcoming(items: HostBooking[] | null, now: number) {
   return (items ?? []).filter((b) => b.status !== 'cancelled' && b.end.getTime() >= now).sort((a, b) => a.start.getTime() - b.start.getTime())
 }
 
-/** `quiet`: the next step above is the one gold button, so copying steps back. */
-function LinkCard({ host, quiet }: { host: HostAccount; quiet: boolean }) {
+/** `quiet`: the next step above is the one gold button, so copying steps back. `sharing`: that step already has the WhatsApp button. */
+function LinkCard({ host, quiet, sharing }: { host: HostAccount; quiet: boolean; sharing: boolean }) {
   const { copied, copy } = useCopy()
   const url = linkFor(host.profile.handle)
   const local = getStore().kind === 'local'
@@ -151,11 +151,11 @@ function LinkCard({ host, quiet }: { host: HostAccount; quiet: boolean }) {
         <Button variant={quiet ? 'default' : 'action'} onClick={() => copy(url)} aria-live="polite" className="active:scale-[0.97]">
           {copied ? <span key="c" className="swap inline-flex items-center gap-2"><Check className="size-4" aria-hidden="true" />Copied</span> : <span key="n" className="inline-flex items-center gap-2"><Copy className="size-4" aria-hidden="true" />Copy link</span>}
         </Button>
-        <Button variant="outline" asChild>
+        {!sharing && <Button variant="outline" asChild>
           <a href={shareOnWhatsApp(url)} target="_blank" rel="noopener noreferrer" onClick={() => track('link_shared', { via: 'whatsapp' })} className="text-ink no-underline active:scale-[0.97]">
             <MessageCircle className="size-4" aria-hidden="true" />Share on WhatsApp
           </a>
-        </Button>
+        </Button>}
         <Tip text="See your page the way guests do"><Button variant="outline" asChild>
           <Link to={`/u/${host.profile.handle}`} onClick={() => track('link_shared', { via: 'open' })} className="text-ink no-underline active:scale-[0.97]">
             <ExternalLink className="size-4" aria-hidden="true" />See my page

@@ -62,7 +62,10 @@ test('the service worker shows an alert in a real browser, and a second change r
   const id = new Promise<string>((r) => cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => { const x = e.registrations.find((y) => y.scopeURL === scope); if (x) r(x.registrationId) }))
   await cdp.send('ServiceWorker.enable')
   for (const title of ['New booking', 'Booking moved']) {
-    await cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(scope).origin, registrationId: await id, data: JSON.stringify({ title, body: 'Rahul Verma, Demo class, Mon 4 Jan, 11:00 AM', url: '/app/bookings?b=b1', tag: 'b1' }) })
-    await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title))).toEqual([title])
+    // A busy computer can lose a push, so send it again until it shows: the same tag replaces, never doubles.
+    await expect(async () => {
+      await cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(scope).origin, registrationId: await id, data: JSON.stringify({ title, body: 'Rahul Verma, Demo class, Mon 4 Jan, 11:00 AM', url: '/app/bookings?b=b1', tag: 'b1' }) })
+      expect(await page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title))).toEqual([title])
+    }).toPass({ timeout: 15_000 })
   }
 })

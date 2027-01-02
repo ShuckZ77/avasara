@@ -1,9 +1,9 @@
 # Progress and handoff
 
 ## Handoff (rewrite at the end of every session, 5 lines max)
-- Version **v0.10.0**, then 2 Jan 2027: audit fixes; P1 (link previews with the name, `/status`, safety fixes, Google in setup, shorter My Home, address, Zoom/Teams); P2 alerts and the New mark; new front page; two guides; download my data and delete my account
-- State: unit, e2e, clean-link e2e and phone tour green; migrations 0001-0014 applied, **0015 waits for the owner** (`docs/database-changes.md`). Alerts stay hidden until 0015 is run and `VAPID_KEY` exists (`docs/modules/alerts.md`)
-- Next: P3 (two ranges a day, days off from-to, cut-off with "I can't come", events deleted in Google, migration 0016), then own questions. Owner: run 0015, Cloudflare Functions "Fail open", backup secrets, alert key, turn off Supabase's database audit log. Build order in the PM repo, `docs/avasara-plan.html`
+- Version **v0.10.0**, then 2 Jan 2027: audit fixes; P1 (link previews with the name, `/status`, safety fixes, Google in setup, shorter My Home, address, Zoom/Teams); P2 alerts and the New mark; new front page (three scenes, six cards); two guides; download my data and delete my account
+- State: unit, e2e, clean-link e2e and phone tour green; migrations 0001-0015 applied. Alerts stay hidden until `VAPID_KEY` exists (`docs/modules/alerts.md`)
+- Next: P3 (two ranges a day, days off from-to, cut-off with "I can't come", events deleted in Google, migration 0016), then own questions. Owner: Cloudflare Functions "Fail open", backup secrets, alert key, turn off Supabase's database audit log. Build order in the PM repo, `docs/avasara-plan.html`
 - Owner setup done: Calendar, Sheets, Drive APIs; secrets; VITE_GOOGLE_CLIENT_ID; Search Console verified; app In production
 - Agent used: Claude Code (Opus 5.6), 2027-01-02
 

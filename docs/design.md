@@ -65,6 +65,7 @@ Hover: surface 4% darker · Pressed: scale 0.98 · Focus: 2 px saffron-ink ring,
 | Toast | slide up, auto-hide 4 s | 200 ms |
 | Dialog | fade + scale 0.98 → 1 | 180 ms |
 | Hero entrance | fade + 14 px rise, staggered, once at load (no script) | 500 ms |
+| Front page blocks | settle up 28 px as they scroll in, tied to the scroll (`.rise`, CSS only); never fade, so text is always readable | follows the scroll |
 | Card hover | lift 4 px + gold border | 200 ms |
 | Loading | placeholder blocks, soft pulse; no spinners on guest pages | 1.2 s loop |
 | My Home sections | fade + 6 px rise, one after another (`.stagger`, `--d` = order, 55 ms apart), once | 380 ms |
