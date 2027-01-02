@@ -131,7 +131,7 @@ export function CalendarCard({ google, asked = false }: { google: Google; asked?
                   <span><span className="font-medium text-ink">Move or cancel from Avasara, not in Google Calendar.</span> Avasara does not see changes made there, so the time stays taken.</span></p>
               )}
               {calendarOn && status!.busyCalendars !== undefined && (
-                <BusyCalendars count={status!.busyCalendars} email={status!.email} onCount={(n) => setStatus({ ...status!, busyCalendars: n })} />
+                <BusyCalendars key={status!.email} count={status!.busyCalendars} email={status!.email} onCount={google.setBusyCalendars} />
               )}
               {calendarOn && reminders && (
                 <fieldset className="mt-3 rounded-xl border border-line bg-paper/60 p-3">
@@ -204,7 +204,7 @@ export function CalendarCard({ google, asked = false }: { google: Google; asked?
             </div>
             {privacy && (
               <ul className="enter grid gap-1.5 pt-1 pb-2 text-[13.5px] text-muted-foreground">
-                <li><span className="font-medium text-ink">Calendar:</span> only when you are busy, never titles or who you meet.{own ? ' It can change only its own "Avasara" calendar.' : ''}{status?.busyCalendars !== undefined ? ' If you choose more calendars, it reads the names of your calendars once, to show you the list.' : ''}</li>
+                <li><span className="font-medium text-ink">Calendar:</span> only when you are busy, never titles or who you meet.{own ? ' It can change only its own "Avasara" calendar.' : ''}{status?.busyCalendars !== undefined ? ' If you choose more calendars, it reads their names each time you open that list, and keeps none of them.' : ''}</li>
                 <li><span className="font-medium text-ink">Drive:</span> only the sheet it made. Your other files stay closed to it.</li>
                 <li><span className="font-medium text-ink">Gmail and contacts:</span> nothing. Avasara never asks for them.</li>
                 <li><span className="font-medium text-ink">Any time:</span> disconnect here, or remove Avasara in your Google account.</li>

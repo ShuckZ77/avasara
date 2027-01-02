@@ -42,10 +42,12 @@ Meet links: a fresh `conferenceData.createRequest.requestId` for every try (Goog
 - **Hosts from before 0014:** their mode becomes 'avasara'; My Home asks them to reconnect once. Until they do, bookings use their old main-calendar permission (busy times still checked). Old events on the main calendar keep `google_calendar_id = null`; once that permission is gone, Avasara can't move or delete them (logged; the booking itself still changes).
 
 ## More calendars that block time (code 2 Jan 2027; on after migration 0017)
-- **The permission isn't kept.** Checking a calendar needs only `calendar.freebusy`, which hosts already gave. Only the list of names needs `calendar.calendarlist.readonly`. So My Home (`BusyCalendars.tsx`) asks for it on its own, the server reads the list once (`listCalendars` in `connect-api.ts`) and drops that access. The saved connection never changes, and Google's window opens again for the next change.
+- **The permission isn't kept.** Checking a calendar needs only `calendar.freebusy`, which hosts already gave. Only the list of names needs `calendar.calendarlist.readonly`. So My Home (`BusyCalendars.tsx`) asks for it on its own, the server reads the list once (`listCalendars` in `connect-api.ts`) and drops that access. It is not revoked: that would end the saved connection too. So Google may go on listing it under the host's third-party connections. The saved connection never changes, and Google's window opens again for the next change.
 - **Google's page does not rate this permission** (read 2 Jan 2027). The owner checks it under Data Access before running 0017; the setting is hidden until then (`my_google_status` has no `busy_calendars`).
-- **Stored:** ids only, in `google_tokens.busy_calendars` (server only). A calendar id can be a person's email address, so the browser gets only the number. Disconnecting deletes them; connecting another account clears them (trigger).
+- **Stored:** ids only, in `google_tokens.busy_calendars` (server only). A calendar id can be a person's email address, so My Home gets only the number; the ids reach the browser only while the host has the list open. Disconnecting deletes them; connecting another account clears them (trigger).
 - **Offered:** calendars the saved connection can really check, so not those of another Google account (AVA-1010). Left out: the main one (always checked), the Avasara one (always checked) and Google's own (holidays, birthdays).
+- **Hidden calendars** (in Google Calendar's own list) are offered too, and one chosen earlier that is missing from the list is shown as "A calendar you chose earlier" while it still works. Otherwise the next Save would drop it without a word.
+- **Another account connected while the list is open:** saving is refused (AVA-1010).
 - **A chosen calendar that is deleted or no longer shared** is skipped; the main one must answer. The screen says so.
 
 ## Removed: booking emails from the host's Gmail (21-30 Dec 2026)

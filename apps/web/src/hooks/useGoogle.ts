@@ -44,11 +44,13 @@ export function useGoogle(who?: string) {
     setBusy(feature); setFailed('')
     try {
       const s = await connectGoogle(feature, { calendar: feature === 'calendar' || !!status?.calendar || needsReconnect, sheet: feature === 'sheet' || !!status?.sheetId })
-      // The database forgets the chosen calendars when the account changes (0017).
-      setStatus({ ...s, busyCalendars: status?.busyCalendars && s.email !== status.email ? 0 : status?.busyCalendars })
+      setStatus({ ...s, mode: status?.mode })
+      // How many other calendars are checked: the database forgets them when the account changes (0017), so ask it.
+      if (status?.busyCalendars !== undefined) await (getStore() as SupabaseStore).calendarStatus().then(setStatus, () => {})
       return ''
     } catch (e) { return connectProblem(e) } finally { setBusy('') }
   }
-  return { cloud, status, setStatus, failed, retry: () => { setFailed(''); setTries((n) => n + 1) }, busy, connect, needsReconnect }
+  const setBusyCalendars = useCallback((n: number) => setKnown((s) => (s?.connected ? { ...s, busyCalendars: n } : s)), [])
+  return { cloud, status, setStatus, setBusyCalendars, failed, retry: () => { setFailed(''); setTries((n) => n + 1) }, busy, connect, needsReconnect }
 }
 export type Google = ReturnType<typeof useGoogle>

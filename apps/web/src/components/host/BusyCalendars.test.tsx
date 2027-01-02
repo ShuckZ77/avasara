@@ -13,7 +13,7 @@ const Card = ({ start = 0 }) => { const [n, setN] = useState(start); return <Bus
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 beforeEach(() => {
   code.mockReset().mockResolvedValue('code-1')
-  listCalendars.mockReset().mockResolvedValue({ calendars: [{ id: 'fam', name: 'Family', own: true }, { id: 'mum', name: 'Mum', own: false }], chosen: ['fam'] })
+  listCalendars.mockReset().mockResolvedValue({ calendars: [{ id: 'fam', name: 'Family', own: true }, { id: 'mum', name: 'Mum', own: false }], chosen: ['fam'], account: 'anita@gmail.com' })
   saveBusyCalendars.mockReset().mockImplementation(async (ids: string[]) => ids.length)
 })
 
@@ -27,14 +27,14 @@ test('choose, tick, save: Google is asked only for the list, with the connected 
   fireEvent.click(screen.getByLabelText(/Mum/))
   press('Save')
   expect(await screen.findByText(/and 2 more/)).toBeInTheDocument()
-  expect(saveBusyCalendars).toHaveBeenCalledWith(['fam', 'mum'])
+  expect(saveBusyCalendars).toHaveBeenCalledWith(['fam', 'mum'], 'anita@gmail.com')
   expect(screen.getByText('Saved.')).toBeInTheDocument()
 })
 test('back to the main calendar only, without opening Google', async () => {
   render(<Card start={2} />)
   press('Only my main calendar')
   await waitFor(() => expect(screen.queryByText(/2 more/)).toBeNull())
-  expect(saveBusyCalendars).toHaveBeenCalledWith([])
+  expect(saveBusyCalendars).toHaveBeenCalledWith([], null)
   expect(code).not.toHaveBeenCalled()
 })
 test('Google window closed: nothing is said; another account or no permission: why', async () => {

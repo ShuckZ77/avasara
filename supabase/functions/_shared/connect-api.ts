@@ -31,7 +31,7 @@ export interface ConnectDeps {
   saveBusyCalendars(hostId: string, ids: string[]): Promise<void>
 }
 /** The list a host picks from (names are shown, never stored), and what was picked before. */
-export interface CalendarListReply { calendars: OtherCalendar[]; chosen: string[] }
+export interface CalendarListReply { calendars: OtherCalendar[]; chosen: string[]; /** Whose list this is; sent back when saving. */ account: string | null }
 export const MAX_BUSY_CALENDARS = 10 // as in migration 0017
 const CALENDAR_ID = /^[^\s,"\\]{3,254}$/
 
@@ -55,7 +55,7 @@ async function hostFrom(authHeader: string | null, deps: ConnectDeps): Promise<s
   return (jwt && (await deps.userFromJwt(jwt))) || fail('AVA-1001')
 }
 
-/** POST google-calendar { action: 'list-calendars', code } | { action: 'busy-calendars', ids }: see below.
+/** POST google-calendar { action: 'list-calendars', code } | { action: 'busy-calendars', ids, account }: see below.
  *  POST google-calendar { action: 'connect', code, features?: ['calendar' | 'sheet'] } | { action: 'sheet-off' } | { action: 'sheet-sync' } | { action: 'disconnect' }
  *  (with the host's session token). One connection covers calendar and sheet. */
 export async function googleCalendar(input: unknown, authHeader: string | null, deps: ConnectDeps): Promise<GoogleStatusReply | CalendarListReply | { busyCalendars: number }> {
@@ -95,7 +95,10 @@ export async function googleCalendar(input: unknown, authHeader: string | null, 
   if (body.action === 'busy-calendars') {
     const ids = Array.isArray(body.ids) ? [...new Set(body.ids as unknown[])] : fail('AVA-2005')
     if (ids.length > MAX_BUSY_CALENDARS || !ids.every((id): id is string => typeof id === 'string' && CALENDAR_ID.test(id))) return fail('AVA-2005')
-    if (!(await deps.busyCalendars(hostId))?.ids) return fail('AVA-1002')
+    const now = await deps.busyCalendars(hostId)
+    if (!now?.ids) return fail('AVA-1002')
+    // Another account was connected while the list was open (in another tab, say): its calendars are others.
+    if (ids.length && (body.account ?? null) !== now.email) throw new AvasaraError('AVA-1010', 'Another Google account is connected now. Open the list again.')
     await deps.saveBusyCalendars(hostId, ids)
     return { busyCalendars: ids.length }
   }
@@ -147,9 +150,10 @@ async function listCalendars(code: unknown, hostId: string, deps: ConnectDeps): 
   }
   const avasara = (await deps.calendarSetup(hostId)).calendarId
   const all = (await otherCalendars(deps.google, once.accessToken)).filter((c) => c.id !== avasara && CALENDAR_ID.test(c.id))
+  // Chosen earlier and still blocking time, but not in the list any more: shown, or the next Save would drop it unseen.
+  for (const id of now.ids) if (!all.some((c) => c.id === id)) all.push({ id, name: 'A calendar you chose earlier', own: false })
   const ok = await checkable(deps.google, at, all.map((c) => c.id))
-  const calendars = all.filter((c) => ok.has(c.id))
-  return { calendars, chosen: now.ids.filter((id) => ok.has(id)) }
+  return { calendars: all.filter((c) => ok.has(c.id)), chosen: now.ids.filter((id) => ok.has(id)), account: now.email }
 }
 
 /** Always the same sheet: the one we remember if it still exists, else Avasara's tagged sheet in this Drive (even renamed

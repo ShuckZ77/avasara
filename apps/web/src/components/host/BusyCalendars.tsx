@@ -14,6 +14,7 @@ const MAX = 10 // as on the server
 export function BusyCalendars({ count, email, onCount }: { count: number; email?: string; onCount: (n: number) => void }) {
   const [list, setList] = useState<CalendarList['calendars'] | null>(null)
   const [picked, setPicked] = useState<string[]>([])
+  const [account, setAccount] = useState<string | null>(null)
   const [busy, setBusy] = useState<'' | 'list' | 'save'>('')
   const [said, setSaid] = useState('')
   const [error, setError] = useState('')
@@ -28,7 +29,7 @@ export function BusyCalendars({ count, email, onCount }: { count: number; email?
     setBusy('list'); setError(''); setSaid('')
     try {
       const r = await store.listCalendars(await requestCalendarCode(googleClientId()!, CALENDAR_LIST_SCOPES, false, email))
-      setPicked(r.chosen)
+      setPicked(r.chosen); setAccount(r.account)
       show(r.calendars)
     } catch (e) {
       setError(e instanceof Error && e.message === 'access_denied' ? 'Google did not share the list of your calendars. Try again and allow it.' : connectProblem(e))
@@ -37,7 +38,7 @@ export function BusyCalendars({ count, email, onCount }: { count: number; email?
   async function save(ids: string[]) {
     setBusy('save'); setError(''); setSaid('')
     try {
-      onCount(await store.saveBusyCalendars(ids))
+      onCount(await store.saveBusyCalendars(ids, account))
       show(null)
       setSaid('Saved.')
     } catch (e) { setError(messageOf(e)) } finally { setBusy('') }
@@ -48,12 +49,12 @@ export function BusyCalendars({ count, email, onCount }: { count: number; email?
       <p id="busy-cals" ref={title} tabIndex={-1} className="text-[13.5px] font-semibold outline-none"><CalendarSearch className="mr-1.5 inline size-4 -translate-y-px align-middle text-accent-ink" aria-hidden="true" />Calendars that block your time</p>
       {list === null ? (
         <>
-          <p className="mt-1 text-[13.5px] text-muted-foreground">{count ? `Your main calendar and ${count} more.` : 'Your main calendar.'} Guests never see a time when {count ? 'one of them shows' : 'it shows'} you as busy.</p>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">{count ? `Your main calendar and ${count} more.` : 'Your main calendar.'} Guests can't book a time when {count ? 'any of them' : 'it'} has an event marked busy.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" className="tap" disabled={!!busy} onClick={() => void choose()}>{busy === 'list' ? 'Opening the list…' : count ? 'Change calendars' : 'Add another calendar'}</Button>
             {count > 0 && <Button variant="ghost" size="sm" className="tap text-muted-foreground" disabled={!!busy} onClick={() => void save([])}>Only my main calendar</Button>}
           </div>
-          <p className="mt-2 text-[12.5px] text-muted-foreground">Google asks once more, to show the names of your calendars. Avasara doesn't keep the names.</p>
+          <p className="mt-2 text-[12.5px] text-muted-foreground">Google asks each time, to show the names of your calendars. Avasara doesn't keep the names.</p>
         </>
       ) : list.length === 0 ? (
         <>
@@ -75,7 +76,7 @@ export function BusyCalendars({ count, email, onCount }: { count: number; email?
             ))}
           </ul>
           {picked.length >= MAX && <p className="mt-1 text-[12.5px] text-muted-foreground">{MAX} is the most you can add.</p>}
-          <p className="mt-1 text-[12.5px] text-muted-foreground">If you delete one later, or it is no longer shared with you, Avasara stops checking it.</p>
+          <p className="mt-1 text-[12.5px] text-muted-foreground">Avasara stops checking a calendar when you delete it or it is no longer shared with you.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button type="submit" size="sm" className="tap" disabled={!!busy}>{busy === 'save' ? 'Saving…' : 'Save'}</Button>
             <Button type="button" variant="ghost" size="sm" className="tap" disabled={!!busy} onClick={() => show(null)}>Cancel</Button>

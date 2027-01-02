@@ -61,14 +61,15 @@ describe('Google client', () => {
       { id: 'en.indian#holiday@group.v.calendar.google.com', summary: 'Holidays in India', accessRole: 'reader' },
       { id: 'fam@group.calendar.google.com', summary: 'Family', accessRole: 'owner' }] } }))
     expect(await otherCalendars(g, 'at')).toEqual([{ id: 'fam@group.calendar.google.com', name: 'Family', own: true }, { id: 'mum@gmail.com', name: 'Mum', own: false }])
+    expect(calls[0].url.searchParams.get('showHidden')).toBe('true')
     expect(calls[0].url.searchParams.get('fields')).not.toMatch(/description|location/)
     expect(await otherCalendars(fakeGoogle(() => ({ body: {} })).g, 'at')).toEqual([])
   })
-  it('only "not found" rules a calendar out; at most 50 are asked about', async () => {
+  it('only "not found" rules a calendar out; more than 50 are asked about in parts', async () => {
     const { g, calls } = fakeGoogle(() => ({ body: { calendars: { a: { errors: [{ reason: 'notFound' }] }, b: { errors: [{ reason: 'internalError' }] } } } }))
     expect([...await checkable(g, 'at', ['a', 'b', 'c'])]).toEqual(['b', 'c'])
-    await checkable(g, 'at', Array.from({ length: 60 }, (_, i) => `c${i}`))
-    expect(JSON.parse(calls[1].body).items).toHaveLength(50)
+    expect((await checkable(g, 'at', Array.from({ length: 120 }, (_, i) => `c${i}`))).size).toBe(120)
+    expect(calls.slice(1).map((c) => JSON.parse(c.body).items.length).sort()).toEqual([20, 50, 50])
     expect((await checkable(g, 'at', [])).size).toBe(0)
   })
   it('creates an event with a Meet link and invites the guest; move and cancel tell the guest too', async () => {

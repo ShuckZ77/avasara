@@ -29,7 +29,7 @@ export interface CalendarStatus { connected: boolean; healthy: boolean; email?: 
   mode?: 'primary' | 'avasara'
   /** Calendars checked beside the main one. Undefined before migration 0017: the setting stays hidden. */
   busyCalendars?: number }
-export interface CalendarList { calendars: { id: string; name: string; own: boolean }[]; chosen: string[] }
+export interface CalendarList { calendars: { id: string; name: string; own: boolean }[]; chosen: string[]; account: string | null }
 export interface ApiKey { id: string; name: string; scope: 'read' | 'full'; hint: string; createdAt: string; lastUsedAt: string | null }
 type GuestView = Omit<GuestBooking, 'start' | 'end' | 'changeUntil'> & { start: string; end: string; changeUntil?: string }
 /** The `slots` function's "page" answer (supabase/functions/_shared/booking-api.ts PageView). */
@@ -330,8 +330,8 @@ export class SupabaseStore implements DataStore {
   async listCalendars(code: string): Promise<CalendarList> {
     return this.hostFn<CalendarList>('google-calendar', { action: 'list-calendars', code })
   }
-  async saveBusyCalendars(ids: string[]): Promise<number> {
-    return (await this.hostFn<{ busyCalendars: number }>('google-calendar', { action: 'busy-calendars', ids })).busyCalendars
+  async saveBusyCalendars(ids: string[], account: string | null = null): Promise<number> {
+    return (await this.hostFn<{ busyCalendars: number }>('google-calendar', { action: 'busy-calendars', ids, account })).busyCalendars
   }
 
   // ---------------- API keys (cloud only) ----------------

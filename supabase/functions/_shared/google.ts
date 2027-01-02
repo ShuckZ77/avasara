@@ -95,11 +95,12 @@ export async function busy(g: GoogleDeps, token: string, from: Date, to: Date, e
 }
 
 export interface OtherCalendar { id: string; name: string; /** Theirs, not one somebody shared with them. */ own: boolean }
-/** The host's calendars beside the main one, their own first. Without Google's ready-made ones (holidays, birthdays).
+/** The host's calendars beside the main one, their own first. Without Google's ready-made ones (holidays, birthdays);
+ *  with those the host has hidden in Google Calendar, which can still block time.
  *  https://developers.google.com/workspace/calendar/api/v3/reference/calendarList */
 export async function otherCalendars(g: GoogleDeps, token: string): Promise<OtherCalendar[]> {
   const fields = encodeURIComponent('items(id,summary,summaryOverride,primary,accessRole)')
-  const r = await json(await g.fetch(`https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&minAccessRole=freeBusyReader&fields=${fields}`, { headers: auth(token) }))
+  const r = await json(await g.fetch(`https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&showHidden=true&minAccessRole=freeBusyReader&fields=${fields}`, { headers: auth(token) }))
   return ((r.items ?? []) as { id: string; summary?: string; summaryOverride?: string; primary?: boolean; accessRole?: string }[])
     .filter((c) => !c.primary && !c.id.endsWith('@group.v.calendar.google.com'))
     .map((c) => ({ id: c.id, name: (c.summaryOverride || c.summary || c.id).slice(0, 100), own: c.accessRole === 'owner' }))
@@ -107,14 +108,14 @@ export async function otherCalendars(g: GoogleDeps, token: string): Promise<Othe
 }
 
 /** Which of these calendars this access can check. Google answers "notFound" for the others; any other trouble passes.
- *  At most 50 in one call: https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query */
+ *  Google takes at most 50 in one call: https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query */
 export async function checkable(g: GoogleDeps, token: string, ids: string[], now = new Date()): Promise<Set<string>> {
-  const ask = ids.slice(0, 50)
-  if (!ask.length) return new Set()
+  if (ids.length > 50) return new Set((await Promise.all([ids.slice(0, 50), ids.slice(50)].map((part) => checkable(g, token, part, now)))).flatMap((s) => [...s]))
+  if (!ids.length) return new Set()
   const r = await json(await g.fetch('https://www.googleapis.com/calendar/v3/freeBusy', {
-    method: 'POST', headers: auth(token), body: JSON.stringify({ timeMin: now.toISOString(), timeMax: new Date(now.getTime() + 60_000).toISOString(), items: ask.map((id) => ({ id })) }),
+    method: 'POST', headers: auth(token), body: JSON.stringify({ timeMin: now.toISOString(), timeMax: new Date(now.getTime() + 60_000).toISOString(), items: ids.map((id) => ({ id })) }),
   }))
-  return new Set(ask.filter((id) => !r?.calendars?.[id]?.errors?.some((e: { reason?: string }) => e.reason === 'notFound')))
+  return new Set(ids.filter((id) => !r?.calendars?.[id]?.errors?.some((e: { reason?: string }) => e.reason === 'notFound')))
 }
 
 /** The calendar a host's bookings go into, made once in their own Google account.

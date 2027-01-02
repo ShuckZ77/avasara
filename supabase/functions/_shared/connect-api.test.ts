@@ -182,7 +182,7 @@ describe('choosing which calendars block time', () => {
       const path = new URL(String(u)).pathname
       const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 })
       if (path.endsWith('/calendarList')) return ok({ items: list })
-      if (path.endsWith('/freeBusy')) return ok({ calendars: { 'hidden@x.io': { errors: [{ reason: 'notFound' }] } } })
+      if (path.endsWith('/freeBusy')) return ok({ calendars: { 'hidden@x.io': { errors: [{ reason: 'notFound' }] }, 'deleted@x.io': { errors: [{ reason: 'notFound' }] } } })
       return rest(u, init)
     }) as typeof fetch
     return e
@@ -192,9 +192,10 @@ describe('choosing which calendars block time', () => {
 
   it('shows the ones the connection can check, without the Avasara one; the new permission is not stored', async () => {
     const e = await env()
-    e.chosen.now!.ids = ['fam@group.calendar.google.com', 'deleted@x.io']
+    e.chosen.now!.ids = ['fam@group.calendar.google.com', 'deleted@x.io', 'unlisted@x.io']
     const before = e.store.get('host-1')
-    expect(await ask(e, CODE)).toEqual({ calendars: [{ id: 'fam@group.calendar.google.com', name: 'Family', own: true }], chosen: ['fam@group.calendar.google.com'] })
+    expect(await ask(e, CODE)).toEqual({ calendars: [{ id: 'fam@group.calendar.google.com', name: 'Family', own: true },
+      { id: 'unlisted@x.io', name: 'A calendar you chose earlier', own: false }], chosen: ['fam@group.calendar.google.com', 'unlisted@x.io'], account: 'anita@gmail.com' })
     expect(e.saved).toEqual([])
     expect(e.store.get('host-1')).toBe(before)
   })
@@ -210,7 +211,8 @@ describe('choosing which calendars block time', () => {
   })
   it('saves the choice, each once; an empty choice means only the main calendar; bad lists are refused', async () => {
     const e = await env()
-    const save = (ids: unknown) => ask(e, { action: 'busy-calendars', ids })
+    const save = (ids: unknown, account = 'anita@gmail.com') => ask(e, { action: 'busy-calendars', ids, account })
+    expect(await code(save(['a@x.io'], 'before@x.io'))).toBe('AVA-1010') // connected to another account meanwhile
     expect(await save(['a@x.io', 'b@x.io', 'a@x.io'])).toEqual({ busyCalendars: 2 })
     expect(e.chosen.now!.ids).toEqual(['a@x.io', 'b@x.io'])
     for (const bad of [undefined, 'a@x.io', [1], ['a b'], ['x'.repeat(255)], Array.from({ length: 11 }, (_, i) => `c${i}@x.io`)]) expect(await code(save(bad))).toBe('AVA-2005')
