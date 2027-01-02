@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AvasaraError } from '@core/model.ts'
 import { useAlerts } from '@/hooks/useAlerts'
@@ -79,6 +79,32 @@ test.each([
   await press('Turn on alerts', 1)
   expect(screen.getByRole('alert')).toHaveTextContent(text)
   expect(screen.getByText('Off')).toBeInTheDocument()
+})
+
+/** The browser remembers the answer, as a real one does. */
+const answers = (permission: NotificationPermission) => ask.mockImplementation(async () => { vi.stubGlobal('Notification', { permission, requestPermission: ask }); return permission })
+const step = () => within(screen.getByRole('region', { name: /^(Get told|Alerts are)/ }))
+
+test('turned on from the next step: allowed, then it fails. The step stays and says so; trying again works, and Done closes it', async () => {
+  at('off'); answers('granted'); lib.subscribe.mockRejectedValueOnce(new DOMException('push service error', 'AbortError'))
+  render(<Home />)
+  await screen.findByText('Get told when someone books')
+  await press('Turn on alerts')
+  expect(step().getByText(/couldn't turn on alerts/)).toBeInTheDocument()
+  await press('Try again')
+  expect(step().getByRole('heading')).toHaveTextContent('Alerts are on')
+  expect(step().getByText(/^Test sent/)).toBeInTheDocument()
+  await press('Done')
+  expect(screen.queryByText('Alerts are on')).toBeNull()
+  expect(screen.getByText(/^This device gets alerts/)).toBeInTheDocument()
+})
+
+test('refused from the next step: it says where the way back is', async () => {
+  at('off'); answers('denied')
+  render(<Home />)
+  await screen.findByText('Get told when someone books')
+  await press('Turn on alerts')
+  expect(step().getByRole('heading')).toHaveTextContent('Alerts are blocked in this browser')
 })
 
 test('on an iPhone in Safari: the steps open in place', async () => {

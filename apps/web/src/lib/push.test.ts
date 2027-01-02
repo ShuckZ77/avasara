@@ -46,7 +46,9 @@ describe('how things stand on this device', () => {
     browser('granted')
     sub = made(KEY.replace('BA1H', 'BA1J'))
     const old = sub
-    expect((await look(server({ on: true })))?.view).toBe('stopped')
+    const s = server({ on: true })
+    expect((await look(s))?.view).toBe('stopped')
+    expect(s.remove).toHaveBeenCalledWith('https://push/1') // or it would count as another device
     expect(old.unsubscribe).toHaveBeenCalled()
     expect((await look(server()))?.view).toBe('stopped')
   })
@@ -66,6 +68,7 @@ describe('on and off', () => {
     sub = made(KEY.replace('BA1H', 'BA1J'))
     const s = server()
     await subscribe(s, KEY)
+    expect(s.remove).toHaveBeenCalledTimes(1)
     expect(sw.register).toHaveBeenCalledWith(expect.stringMatching(/sw\.js$/))
     expect(reg.pushManager.subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: KEY })
     expect(s.add).toHaveBeenCalledWith({ endpoint: 'https://push/1', keys: { p256dh: 'p', auth: 'a' } })

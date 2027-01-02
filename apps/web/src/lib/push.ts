@@ -23,6 +23,12 @@ function keyOf(sub: PushSubscription) {
   const raw = sub.options?.applicationServerKey
   return raw ? btoa(String.fromCharCode(...new Uint8Array(raw))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : undefined
 }
+const atMost = (p: Promise<unknown>, ms: number) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, ms))])
+/** Our server first, or the old address would go on counting as another device. */
+async function giveUp(push: Push, sub: PushSubscription) {
+  await atMost(push.remove(sub.endpoint), 2_000)
+  await sub.unsubscribe()
+}
 const otherKey = (sub: PushSubscription, key: string) => { const k = keyOf(sub); return !!k && k !== key }
 
 /** How things stand on this device. Null: alerts are not set up on the server, so nothing is shown. */
@@ -33,7 +39,7 @@ export async function look(push: Push): Promise<Alerts | null> {
   const is = (view: AlertsView) => ({ view, key, others })
   if (!canPush()) return is(inIphoneBrowser() ? 'iphone' : 'unsupported')
   if (Notification.permission === 'denied') return is('blocked')
-  if (sub && otherKey(sub, key)) { await sub.unsubscribe(); remember(MEMORY, 'on'); return is('stopped') } // the owner made a new key
+  if (sub && otherKey(sub, key)) { await giveUp(push, sub); remember(MEMORY, 'on'); return is('stopped') } // the owner made a new key
   if (sub && on) { remember(MEMORY, 'on'); return is('on') }
   // The browser dropped it, or the server no longer has it.
   if (sub || remembered() === 'on') return is('stopped')
@@ -46,7 +52,7 @@ export async function subscribe(push: Push, key: string): Promise<{ others: numb
   await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
   const { pushManager } = await navigator.serviceWorker.ready
   const old = await pushManager.getSubscription()
-  if (old && otherKey(old, key)) await old.unsubscribe()
+  if (old && otherKey(old, key)) await giveUp(push, old)
   const sub = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
   try {
     const s = await push.add(sub.toJSON())
@@ -64,8 +70,6 @@ export async function sendTest(push: Push): Promise<boolean> {
   return !!sub && push.test(sub.endpoint)
 }
 
-const atMost = (p: Promise<unknown>, ms: number) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, ms))])
-
 /** No more alerts here: when turned off, and on sign-out (a shared phone would go on showing guests' names). Never fails and
  *  never keeps anyone waiting: if our server can't be told now, it finds the device gone at the next alert. */
 export async function forgetDevice(push: Push | undefined): Promise<void> {
@@ -73,8 +77,6 @@ export async function forgetDevice(push: Push | undefined): Promise<void> {
   if (remembered()) remember(MEMORY, 'off')
   await atMost((async () => {
     const sub = await subscription()
-    if (!sub) return
-    await atMost(push.remove(sub.endpoint), 2_000)
-    await sub.unsubscribe()
+    if (sub) await giveUp(push, sub)
   })(), 4_000)
 }

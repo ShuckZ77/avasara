@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Info } from 'lucide-react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { SiteHeader } from '@/components/layout/SiteHeader'
@@ -25,7 +25,8 @@ export function Login() {
   const [params] = useSearchParams()
   const [error, setError] = useState(params.get('signin') === 'failed' ? MESSAGES['AVA-1005'] : '')
   const attendee = params.get('next') === 'attending' // came to see meetings they booked, not to host
-  const after = (a: { setupComplete: boolean }) => (attendee ? '/attending' : a.setupComplete ? '/app' : '/setup')
+  const { from } = (useLocation().state ?? {}) as { from?: string } // the host page that asked (HostShell)
+  const after = (a: { setupComplete: boolean }) => (attendee ? '/attending' : a.setupComplete ? from ?? '/app' : '/setup')
   const local = getStore().kind === 'local'
   const [hintedIn] = useState(hasSessionHint)
   // Cloud mode with a Google client ID: Google's own button (no redirect via supabase.co). Otherwise, or if
