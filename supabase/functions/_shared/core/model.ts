@@ -1,5 +1,6 @@
 // Data model shared by every store (local, Supabase, SQLite). Mirrors docs/modules/data.md tables.
 // Pure types: no Deno, Node or browser APIs. All instants are UTC Dates.
+import type { Question } from './questions.ts'
 import type { DateOverride, EventRules, WeeklyHours } from './types.ts'
 
 /** `profiles`: public fields of a host. */
@@ -52,6 +53,10 @@ export interface EventType extends EventRules {
   /** For IN_PERSON: where. Like joinLink, never part of a public page; `hasAddress` is all a guest sees before booking. */
   address?: string
   hasAddress?: boolean
+  /** Minutes before the start until a guest may move or cancel (core/changes.ts). Missing: not available yet (before 0016). */
+  changeNoticeMin?: number
+  /** The host's own questions to guests, part of the public page. Missing: not available yet (before 0016). */
+  questions?: Question[]
   /** The host's private details (link, words, address) couldn't be read: missing here doesn't mean empty. */
   detailsUnknown?: true
 }

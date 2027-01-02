@@ -47,6 +47,12 @@ describe("I'm attending", () => {
     const list = async (o: Partial<AttendingRow>) => (await attending({ action: 'attending' }, 'Bearer ravi', { ...d, bookingsFor: async () => [{ ...row, meeting: { ...row.meeting, meeting: 'In person', address: '12 MG Road' }, ...o }] }) as { bookings: { address?: string }[] }).bookings[0].address
     expect([await list({}), await list({ status: 'cancelled' })]).toEqual(['12 MG Road', undefined])
   })
+  it('the host\'s time limit holds here too; "I can\'t come" still cancels, and is marked', async () => {
+    Object.assign(rows[0], { change_notice_min: 1440, late_cancel: false, created_at: '2027-01-01T00:00:00Z' })
+    expect(await code(attending({ action: 'attending-cancel', id: MINE }, 'Bearer ravi', d))).toBe('AVA-3011')
+    await attending({ action: 'attending-cancel', id: MINE, cantCome: true }, 'Bearer ravi', d)
+    expect(rows[0]).toMatchObject({ status: 'cancelled', late_cancel: true })
+  })
   it('moves and cancels my own, telling Google; capital letters in the email do not matter', async () => {
     expect(await attending({ action: 'attending-get', id: MINE }, 'Bearer ravi', d)).toMatchObject({ id: MINE, status: 'confirmed' })
     expect(await attending({ action: 'attending-move', id: MINE, start: '2027-01-04T05:00:00.000Z' }, 'Bearer ravi', d)).toMatchObject({ start: '2027-01-04T05:00:00.000Z' })

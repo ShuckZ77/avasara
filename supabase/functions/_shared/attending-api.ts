@@ -38,7 +38,7 @@ const view = (r: AttendingRow): GuestView => ({
   description: r.meeting.description ?? undefined, invited: !!r.google_event_id,
 })
 
-/** POST host-actions { action: 'attending' } | { action: 'attending-get' | 'attending-cancel', id } | { action: 'attending-move', id, start } */
+/** POST host-actions { action: 'attending' } | { action: 'attending-get' | 'attending-cancel', id, cantCome? } | { action: 'attending-move', id, start } */
 export async function attending(input: Record<string, unknown>, authHeader: string | null, d: AttendingDeps): Promise<{ bookings: GuestView[] } | GuestView> {
   const jwt = /^Bearer (.+)$/.exec(authHeader ?? '')?.[1]
   const email = (jwt && (await d.confirmedEmail(jwt))) || fail('AVA-1001', 'Please sign in again.')
@@ -55,5 +55,5 @@ export async function attending(input: Record<string, unknown>, authHeader: stri
   return changeBooking(action, b, () => {
     const start = typeof input.start === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(input.start) ? new Date(input.start) : null
     return start && !Number.isNaN(start.getTime()) ? start : fail('AVA-2005', 'Check the details and try again.')
-  }, d.db, d.clock, d.calendars, d.log, d.sheets, d.guard, {})
+  }, d.db, d.clock, d.calendars, d.log, d.sheets, d.guard, input.cantCome === true ? { cantCome: true } : {})
 }

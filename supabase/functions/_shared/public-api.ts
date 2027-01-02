@@ -125,7 +125,7 @@ async function handle(req: Request, d: ApiDeps): Promise<{ status: number; body:
       if (typeof g.name !== 'string' || typeof g.email !== 'string') return bad('"guest" needs a name and an email.')
       const r = await book({ handle: host.profile.handle, eventSlug: e.slug, start: input.start, guest: g, source: input.source ?? 'api' },
         // The key replaces the bot check; the limits per guest email and per host still apply.
-        d.db, d.clock, d.calendars, d.log, d.sheets, { ...d.guard, visitor: async () => {} })
+        d.db, d.clock, d.calendars, d.log, d.sheets, { ...d.guard, visitor: async () => {} }, { api: true })
       const b = (await d.db.bookingById(r.id)) ?? fail('AVA-2007', 'That booking was not found.')
       return { status: 201, body: { ...(await view([b]))[0], guest_invited: r.invited, change_link: `${d.clock.site ?? ''}/b/${r.id}#${r.token}` } }
     }

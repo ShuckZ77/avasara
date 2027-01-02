@@ -2,6 +2,7 @@
 // plus converters to the app's model. Shared by the browser (local + cloud stores) and the server functions.
 // Core rule: pure TypeScript, no dependencies, explicit .ts imports.
 import type { Availability, BookingStatus, EventType, Profile } from './model.ts'
+import { questionsFrom, type Answer } from './questions.ts'
 import type { DateOverride, WeeklyHours } from './types.ts'
 
 export interface ProfileRow { id: string; handle: string | null; name: string; headline: string | null; time_zone: string; place: string | null; role: 'host' | 'admin'; created_at: string }
@@ -13,6 +14,8 @@ export interface EventTypeRow {
   join_link?: string | null; invite_note?: string | null; address?: string | null
   /** Only in the page answer: guests get the address after they book. */
   has_address?: true
+  /** Absent before migration 0016. `questions`: as the host stored it, so always read through questionsFrom(). */
+  change_notice_min?: number; questions?: unknown
 }
 export interface WeeklyRow { id?: number; host_id: string; weekday: number; start_min: number; end_min: number }
 export interface OverrideRow { id?: number; host_id: string; day: string; start_min: number | null; end_min: number | null }
@@ -24,6 +27,9 @@ export interface BookingRow {
   manage_token_hash: string; created_at: string
   /** The host's private note, local mode only. In the cloud it lives in booking_notes. */
   host_note?: string | null
+  /** Absent before migration 0016 (`'coming_start' in row` tells). change_notice_min: the rule when the guest booked; null:
+   *  until the start. late_cancel: "I can't come" after that time. attended: null = not marked. */
+  change_notice_min?: number | null; answers?: Answer[] | null; late_cancel?: boolean; coming_start?: string | null; attended?: boolean | null
 }
 
 /** The whole local database: one array per table, same names as SQL. */
@@ -52,11 +58,14 @@ export const eventTypeFromRow = (r: EventTypeRow): EventType => ({
   minNoticeMin: r.min_notice_min, windowDays: r.window_days, dailyCap: r.daily_cap ?? undefined,
   ...(r.join_link ? { joinLink: r.join_link } : {}), ...(r.invite_note ? { inviteNote: r.invite_note } : {}),
   ...(r.address ? { address: r.address } : {}), ...(r.has_address ? { hasAddress: true } : {}),
+  ...(r.change_notice_min === undefined ? {} : { changeNoticeMin: r.change_notice_min }), ...(r.questions === undefined ? {} : { questions: questionsFrom(r.questions) }),
 })
 export const eventTypeToRow = (e: EventType, createdAt = new Date().toISOString()): EventTypeRow => ({
   id: e.id, host_id: e.hostId, slug: e.slug, title: e.title, description: e.description ?? null, meeting: e.meeting,
   duration_min: e.durationMin, interval_min: e.intervalMin ?? null, buffer_before_min: e.bufferBeforeMin ?? 0, buffer_after_min: e.bufferAfterMin ?? 0,
   min_notice_min: e.minNoticeMin ?? 120, window_days: e.windowDays ?? 60, daily_cap: e.dailyCap ?? null, active: e.active, created_at: createdAt,
+  // Named only when known: before 0016 these columns don't exist.
+  ...(e.changeNoticeMin === undefined ? {} : { change_notice_min: e.changeNoticeMin }), ...(e.questions === undefined ? {} : { questions: e.questions }),
 })
 
 export function availabilityFromRows(hostId: string, weekly: WeeklyRow[], overrides: OverrideRow[]): Availability {

@@ -1,6 +1,6 @@
 // The guest functions' logic against an in-memory database that behaves like ours (incl. the overlap guard).
 import { describe, expect, it } from 'vitest'
-import { book, manage, page, slots, slotsOrPage, type BookingRecord, type Calendars, type Db, type HostCalendar } from './booking-api.ts'
+import { book, changeBooking, manage, page, slots, slotsOrPage, type BookingRecord, type Calendars, type Db, type HostCalendar } from './booking-api.ts'
 import type { EventTypeRow } from './core/rows.ts'
 import type { HostData } from './core/scheduling.ts'
 import { GoogleNotFound } from './google.ts'
@@ -15,6 +15,9 @@ const event = (o: Partial<EventTypeRow> = {}): EventTypeRow => ({
   id: 'e1', host_id: H, slug: 'intro', title: 'Intro call', description: null, meeting: 'Google Meet', duration_min: 30, interval_min: null,
   buffer_before_min: 0, buffer_after_min: 0, min_notice_min: 120, window_days: 60, daily_cap: null, active: true, created_at: '', ...o,
 })
+
+/** What the database itself fills in for a new booking once migration 0016 has been run. */
+const AFTER_0016 = { change_notice_min: null, answers: null, guest_verified: false, late_cancel: false, coming_start: null, attended: null }
 
 function memoryDb(intro: Partial<EventTypeRow> = {}) {
   const host: Omit<HostData, 'bookings'> = {
@@ -33,7 +36,7 @@ function memoryDb(intro: Partial<EventTypeRow> = {}) {
     async bookingById(id) { const b = rows.find((x) => x.id === id); return b ? { ...b } : null },
     async insertBooking(row) {
       if (rows.some((b) => active(b) && overlaps(b, row))) throw { code: '23P01' } // bookings_no_overlap
-      rows.push({ ...row, created_at: NOW.toISOString() })
+      rows.push({ ...(intro.change_notice_min === undefined ? {} : AFTER_0016), ...row, created_at: NOW.toISOString() })
     },
     async updateBooking(id, patch) {
       const b = rows.find((x) => x.id === id)!
@@ -538,6 +541,141 @@ describe('a meeting that has started', () => {
     const r = await book(at, db, clock)
     const d = { userFromJwt: async () => H, db, clock: after, calendars: { forHost: async () => null }, sheets: { forHost: async () => null }, guard: noGuard, log: () => {} }
     expect(await hostChange({ action: 'host-move', id: r.id, start: '2027-01-05T05:00:00Z' }, 'Bearer good', d)).toMatchObject({ start: '2027-01-05T05:00:00.000Z' })
+  })
+})
+
+/** Every change sent to the database, to check that no column is named before it exists. */
+function watch(db: Db) {
+  const patches: object[] = []
+  return { patches, db: { ...db, updateBooking: async (id: string, p: Parameters<Db['updateBooking']>[1]) => { patches.push(p); await db.updateBooking(id, p) } } }
+}
+const at = (iso: string) => ({ now: () => new Date(iso) })
+
+describe('until when a guest may move or cancel', () => {
+  // Booked Monday 08:00 IST for Wednesday 10:00 IST, guests may change until 24 hours before.
+  const START = '2027-01-06T04:30:00.000Z', LIMIT = '2027-01-05T04:30:00.000Z'
+  const booked = async (notice: number | undefined, start = START) => {
+    const m = memoryDb(notice === undefined ? {} : { change_notice_min: notice })
+    const w = watch(m.db)
+    const r = await book({ handle: 'anita', eventSlug: 'intro', start, guest }, w.db, clock)
+    return { ...m, ...w, r, ask: (action: string, now: string, more: object = {}) => manage({ action, id: r.id, token: r.token, ...more }, w.db, at(now)) }
+  }
+  const NEW = { start: '2027-01-07T04:30:00Z' }
+
+  it('the rule is stored with the booking, and the guest is told the last moment', async () => {
+    const { r, rows, ask } = await booked(1440)
+    expect(rows[0].change_notice_min).toBe(1440)
+    expect(r.changeUntil).toBe(LIMIT)
+    expect((await ask('get', NOW.toISOString())).changeUntil).toBe(LIMIT)
+    expect((await booked(0)).r.changeUntil).toBeUndefined() // "until the meeting starts"
+  })
+  it('a later change of the meeting type does not change a booking already made', async () => {
+    const { db, ask } = await booked(60)
+    const later: Db = { ...db, hostById: async (id, since) => { const h = await db.hostById(id, since); h!.eventTypes[0].change_notice_min = 2880; return h } }
+    expect((await ask('get', NOW.toISOString())).changeUntil).toBe('2027-01-06T03:30:00.000Z')
+    const row = (await later.bookingById((await ask('get', NOW.toISOString())).id))!
+    expect((await changeBooking('get', row, () => NOW, later, clock, { forHost: async () => null }, () => {}, { forHost: async () => null }, noGuard, {})).changeUntil).toBe('2027-01-06T03:30:00.000Z')
+  })
+  it('exactly at the limit is fine, one second later is AVA-3011, also for "I\'m attending"', async () => {
+    const { ask, r, db } = await booked(1440)
+    expect(await code(ask('reschedule', '2027-01-05T04:30:01Z', NEW))).toBe('AVA-3011')
+    expect(await code(ask('cancel', '2027-01-05T04:30:01Z'))).toBe('AVA-3011')
+    const row = (await db.bookingById(r.id))!
+    expect(await code(changeBooking('cancel', row, () => NOW, db, at('2027-01-05T04:30:01Z'), { forHost: async () => null }, () => {}, { forHost: async () => null }, noGuard, {}))).toBe('AVA-3011')
+    expect((await ask('get', '2027-01-05T04:30:01Z')).changeUntil).toBe(LIMIT) // looking always works, and says when it closed
+    expect((await ask('reschedule', LIMIT, NEW)).start).toBe('2027-01-07T04:30:00.000Z')
+  })
+  it('too late to change, but "I can\'t come" frees the time, tells the host and is marked', async () => {
+    const { r, rows, db, patches } = await booked(1440)
+    const told: string[] = []
+    const say = (now: string) => manage({ action: 'cancel', id: r.id, token: r.token, cantCome: true }, db, at(now), undefined, undefined, { forHost: async () => null, notify: async (_h, kind) => { told.push(kind) } })
+    expect((await say('2027-01-06T04:00:00Z')).status).toBe('cancelled')
+    expect(rows[0]).toMatchObject({ status: 'cancelled', late_cancel: true })
+    await say('2027-01-06T04:10:00Z') // repeating is safe
+    expect(told).toEqual(['cancelled'])
+    expect(patches).toHaveLength(1)
+  })
+  it('"I can\'t come" never moves a booking, never works after the start, and is an ordinary cancel in time', async () => {
+    const late = await booked(1440)
+    expect(await code(late.ask('reschedule', '2027-01-05T05:00:00Z', { ...NEW, cantCome: true }))).toBe('AVA-3011')
+    expect(await code(late.ask('cancel', START, { cantCome: true }))).toBe('AVA-3010')
+    await late.ask('cancel', NOW.toISOString(), { cantCome: true })
+    expect(late.rows[0].late_cancel).toBe(false)
+  })
+  it('booked inside the cut-off: 15 minutes to fix a mistake', async () => {
+    const { r, ask } = await booked(1440, '2027-01-04T05:30:00Z')
+    expect(r.changeUntil).toBe('2027-01-04T02:45:00.000Z')
+    expect(await code(ask('cancel', '2027-01-04T02:46:00Z'))).toBe('AVA-3011')
+    expect((await ask('cancel', '2027-01-04T02:45:00Z')).status).toBe('cancelled')
+  })
+  it('a guest\'s own move counts from the new start; a host\'s move lifts the limit; both clear "came"', async () => {
+    const { ask, rows, r, db } = await booked(1440)
+    rows[0].attended = false
+    expect((await ask('reschedule', NOW.toISOString(), NEW)).changeUntil).toBe('2027-01-06T04:30:00.000Z')
+    expect(rows[0]).toMatchObject({ change_notice_min: 1440, attended: null })
+    rows[0].attended = false
+    // The host or their API (no `guest`): also long after the limit.
+    const view = await changeBooking('reschedule', (await db.bookingById(r.id))!, () => new Date('2027-01-08T04:30:00Z'), db, at('2027-01-07T04:00:00Z'), { forHost: async () => null }, () => {}, { forHost: async () => null }, noGuard)
+    expect(view).not.toHaveProperty('changeUntil')
+    expect(rows[0]).toMatchObject({ change_notice_min: null, attended: null })
+    expect((await ask('cancel', '2027-01-08T04:00:00Z')).status).toBe('cancelled') // the guest may answer the new time until it starts
+  })
+  it('before migration 0016: until the start, and no new column is named', async () => {
+    const { r, rows, patches, ask } = await booked(undefined)
+    expect(Object.keys(r)).not.toContain('changeUntil')
+    expect(rows[0]).not.toHaveProperty('change_notice_min')
+    expect(rows[0]).not.toHaveProperty('answers')
+    await ask('reschedule', '2027-01-06T04:20:00Z', NEW)
+    await ask('cancel', '2027-01-07T04:20:00Z', { cantCome: true })
+    expect(patches).toEqual([{ start_utc: '2027-01-07T04:30:00.000Z', end_utc: '2027-01-07T05:00:00.000Z' }, { status: 'cancelled' }])
+  })
+  it('a booking older than 0016 keeps the old rule', async () => {
+    const { rows, ask } = await booked(1440)
+    rows[0].change_notice_min = null
+    expect(await ask('get', NOW.toISOString())).not.toHaveProperty('changeUntil')
+    expect((await ask('cancel', '2027-01-06T04:20:00Z')).status).toBe('cancelled')
+  })
+})
+
+describe('the host\'s own questions', () => {
+  const questions = [{ id: 'aaaa', type: 'one', label: 'Which class?', required: true, choices: ['9', '10'] }, { id: 'bbbb', type: 'short', label: 'Topic', required: false }]
+  const withQuestions = () => memoryDb({ change_notice_min: 1440, questions: [...questions, { id: 'broken' }] })
+  const ask = (db: Db, answers?: unknown) => book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest: { ...guest, answers } }, db, clock)
+
+  it('guests get the usable ones with the page, and their answers are stored with the words they saw', async () => {
+    const { db, rows } = withQuestions()
+    expect((await page({ action: 'page', handle: 'anita', from: week.from, to: week.to }, db, clock)).eventTypes[0]).toMatchObject({ questions, change_notice_min: 1440 })
+    const r = await ask(db, { aaaa: '10', bbbb: ' Algebra\u0000 ' })
+    const answers = [{ q: 'Which class?', a: '10' }, { q: 'Topic', a: 'Algebra' }]
+    expect(rows[0].answers).toEqual(answers)
+    expect((await manage({ action: 'get', id: r.id, token: r.token }, db, clock)).answers).toEqual(answers)
+  })
+  it('missing, wrong or outdated answers: AVA-3012, before the time is checked and before anything is counted', async () => {
+    const { db, rows } = withQuestions()
+    let counted = 0
+    const guard = { ...noGuard, booking: async () => { counted++ } }
+    for (const answers of [undefined, { aaaa: '11' }, { aaaa: '9', gone: 'x' }, 'text']) {
+      expect(await code(book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T20:30:00Z', guest: { ...guest, answers } }, db, clock, undefined, undefined, undefined, guard))).toBe('AVA-3012')
+    }
+    expect([rows.length, counted]).toEqual([0, 0])
+  })
+  it('no questions: nothing is stored; answers sent anyway are refused, also before 0016', async () => {
+    for (const notice of [1440, undefined]) {
+      const { db, rows } = memoryDb(notice ? { change_notice_min: notice, questions: [] } : {})
+      expect(await code(ask(db, { aaaa: '9' }))).toBe('AVA-3012')
+      await ask(db, {})
+      expect(rows[0].answers ?? null).toBeNull()
+    }
+  })
+  it('the host\'s own program is asked none, and its answers are not stored', async () => {
+    const { db, rows } = withQuestions()
+    await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest: { ...guest, answers: { aaaa: '9' } } }, db, clock, undefined, undefined, undefined, undefined, { api: true })
+    expect(rows[0]).toMatchObject({ answers: null, change_notice_min: 1440 })
+  })
+  it('odd characters in the name and the note are cleaned, not refused by the database', async () => {
+    const { db, rows } = memoryDb()
+    await book({ handle: 'anita', eventSlug: 'intro', start: '2027-01-04T04:30:00Z', guest: { ...guest, name: ' Rahul\u0000 Verma \ud83d', notes: 'Line 1\r\nLine 2\u0007' } }, db, clock)
+    expect(rows[0]).toMatchObject({ guest_name: 'Rahul Verma', notes: 'Line 1\nLine 2' })
   })
 })
 

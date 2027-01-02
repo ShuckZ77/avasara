@@ -4,7 +4,9 @@
 // Rules: validate everything from the browser, re-check every time with the SAME scheduling code as the app
 // (core/scheduling.ts), store only the SHA-256 of the guest's link token, never log personal data.
 import { inviteFor, tellGoogle } from './calendar-sync.ts'
+import { changeUntil } from './core/changes.ts'
 import { AvasaraError, hostCalls, IN_PERSON, linkInName, usesOwnLink } from './core/model.ts'
+import { checkAnswers, plainText, questionsFrom, type Answer } from './core/questions.ts'
 import type { BookingRow, EventTypeRow, ProfileRow } from './core/rows.ts'
 import { freeStarts, recheck, schedulingContext, type HostData } from './core/scheduling.ts'
 import type { TimeRange } from './core/types.ts'
@@ -75,7 +77,7 @@ export interface Db {
   meetingDetails?(eventTypeId: string): Promise<MeetingDetails | null>
   /** Throws { code: '23P01' } when the time overlaps (the database's double-booking guard). */
   insertBooking(row: Omit<BookingRecord, 'created_at' | 'google_event_id' | 'meet_url'>): Promise<void>
-  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url' | 'google_calendar_id'>>): Promise<void>
+  updateBooking(id: string, patch: Partial<Pick<BookingRecord, 'start_utc' | 'end_utc' | 'status' | 'google_event_id' | 'meet_url' | 'google_calendar_id' | 'change_notice_min' | 'late_cancel' | 'attended'>>): Promise<void>
 }
 
 /** `address`: missing until migration 0015 is run. */
@@ -101,6 +103,10 @@ export interface GuestView {
   description?: string
   /** Google has the event, so it also emailed the guest an invite. After a move or cancel: Google accepted THIS change. */
   invited?: boolean
+  /** Until when the guest may move or cancel (ISO). Only for the guest; missing: until the start. */
+  changeUntil?: string
+  /** The guest's answers to the host's own questions. */
+  answers?: Answer[]
 }
 
 const MESSAGES: Record<string, string> = {
@@ -113,6 +119,8 @@ const MESSAGES: Record<string, string> = {
   'AVA-3007': 'This booking was cancelled.',
   'AVA-3009': "Booking is paused for now: the host's calendar needs reconnecting. Please try again later.",
   'AVA-3010': "This meeting has already started, so it can't be moved or cancelled here. Contact the host instead.",
+  'AVA-3011': "It's too late to change this booking here. Contact the host.",
+  'AVA-3012': 'The questions changed. Check your answers and confirm again.',
 }
 const fail = (code: string): never => { throw new AvasaraError(code, MESSAGES[code] ?? 'Something went wrong. Try again.') }
 
@@ -192,7 +200,11 @@ export interface PageView {
 const PAGE_TYPES = 5
 /** The columns of a meeting type guests may see. A fixed list, because db.ts reads the whole row. */
 const PUBLIC_TYPE = ['id', 'host_id', 'slug', 'title', 'description', 'meeting', 'duration_min', 'interval_min', 'buffer_before_min', 'buffer_after_min', 'min_notice_min', 'window_days', 'daily_cap', 'active', 'created_at'] as const
-const publicType = (row: EventTypeRow) => Object.fromEntries(PUBLIC_TYPE.map((k) => [k, row[k]])) as unknown as EventTypeRow
+const publicType = (row: EventTypeRow) => ({
+  ...Object.fromEntries(PUBLIC_TYPE.map((k) => [k, row[k]])) as unknown as EventTypeRow,
+  // Once migration 0016 has been run.
+  ...(row.change_notice_min === undefined ? {} : { change_notice_min: row.change_notice_min }), ...(row.questions === undefined ? {} : { questions: questionsFrom(row.questions) }),
+})
 
 /** POST slots { action: 'page', handle, from, to } -> profile + active meeting types + first free times.
  *  One call instead of three in a row: each trip from a phone in India to the server costs time. */
@@ -238,17 +250,18 @@ export const slotsOrPage = (input: unknown, ...rest: [Db, Clock, Calendars?, Log
   return action === 'page' ? page(input, ...rest) : action === 'card' ? card(input, rest[0], rest[1], rest[4]) : slots(input, ...rest)
 }
 
-/** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes? }, source?, botToken? } -> receipt with the private token. */
-export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; address?: string; invited: boolean; /** Google is being tried again in the background. */ inviteLater?: true }> {
+/** POST book { handle, eventSlug, start, guest: { name, email, phone?, notes?, answers? }, source?, botToken? } -> receipt with the private token.
+ *  `how.api`: the host's own program books, so the host's questions are not asked. */
+export async function book(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard, how: { api?: true } = {}): Promise<{ id: string; start: string; end: string; token: string; meetUrl: string | null; joinUrl: string | null; address?: string; changeUntil?: string; invited: boolean; /** Google is being tried again in the background. */ inviteLater?: true }> {
   const b = asBody(input)
   const handle = str(b, 'handle', HANDLE, { max: 30 })!
   const eventSlug = str(b, 'eventSlug', SLUG, { max: 60 })!
   const start = time(b, 'start')
   const g = asBody(b.guest)
-  const name = (str(g, 'name', ANY, { max: 80 }) ?? '').trim()
+  const name = plainText(str(g, 'name', ANY, { max: 80 }) ?? '')
   const email = (str(g, 'email', ANY, { max: 254 }) ?? '').trim()
   const phone = str(g, 'phone', PHONE, { optional: true, max: 20 })
-  const notes = str(g, 'notes', ANY, { optional: true, max: 1000 })?.trim()
+  const notes = plainText(str(g, 'notes', ANY, { optional: true, max: 1000 }) ?? '')
   const source = str(b, 'source', SOURCE, { optional: true, max: 20 })
   const botToken = str(b, 'botToken', ANY, { optional: true, max: 2048 })
   if (name.length < 2 || !EMAIL.test(email)) fail('AVA-2005')
@@ -261,6 +274,9 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const byPhone = hostCalls(ctx.eventType.meeting)
   if (byPhone && !phone) fail('AVA-2005') // the host calls the guest, so a number is needed
   if (await isPaused(calendars, ctx.profile.id, now, log)) fail('AVA-3009')
+  const erow = host.eventTypes.find((e) => e.id === ctx.eventType.id)!
+  const given = how.api ? null : checkAnswers(questionsFrom(erow.questions), g.answers)
+  if (given && !given.ok) return fail('AVA-3012')
   const [cal, details] = await Promise.all([
     soft<HostCalendar | null | undefined>('connect', log, () => calendars.forHost(ctx.profile.id), undefined), // undefined: try again later
     soft('details', log, async () => (await db.meetingDetails?.(ctx.eventType.id)) ?? null, null),
@@ -280,6 +296,8 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
     id, host_id: ctx.profile.id, event_type_id: ctx.eventType.id, guest_name: name, guest_email: email,
     guest_phone: phone ?? null, notes: notes || null, start_utc: start.toISOString(), end_utc: check.end.toISOString(),
     status: 'confirmed' as const, source: source ?? null, manage_token_hash: await sha256(token),
+    // Migration 0016 has been run: the meeting's rule is kept with the booking, so changing the meeting never changes it.
+    ...(erow.change_notice_min === undefined ? {} : { change_notice_min: erow.change_notice_min, answers: given?.answers.length ? given.answers : null }),
   }
   const saved: BookingRecord = { ...row, created_at: now.toISOString(), google_event_id: null, meet_url: null }
   try {
@@ -301,10 +319,10 @@ export async function book(input: unknown, db: Db, clock: Clock, calendars: Cale
   const sheet = await soft('sheet-connect', log, () => sheets.forHost(ctx.profile.id), null)
   if (sheet) await soft('sheet', log, () => sheet.upsert(sheetRow, true), undefined)
   if (sheets.notify) await soft('mail', log, () => sheets.notify!(ctx.profile.id, 'new', sheetRow), undefined)
-  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, joinUrl, ...(address ? { address } : {}), invited: !!done, ...(!done && cal !== null && calendars.later ? { inviteLater: true as const } : {}) }
+  return { id, start: start.toISOString(), end: check.end.toISOString(), token, meetUrl, joinUrl, ...(address ? { address } : {}), ...(saved.change_notice_min ? { changeUntil: changeUntil(saved).toISOString() } : {}), invited: !!done, ...(!done && cal !== null && calendars.later ? { inviteLater: true as const } : {}) }
 }
 
-/** POST manage { action: get | cancel | reschedule, id, token, start? } -> the guest's view of the booking. */
+/** POST manage { action: get | cancel | reschedule, id, token, start?, cantCome? } -> the guest's view of the booking. */
 export async function manage(input: unknown, db: Db, clock: Clock, calendars: Calendars = noCalendars, log: Log = noLog, sheets: Sheets = noSheets, guard: Guard = noGuard): Promise<GuestView> {
   const b = asBody(input)
   const action = str(b, 'action', /^(get|cancel|reschedule)$/, { max: 12 })!
@@ -315,19 +333,23 @@ export async function manage(input: unknown, db: Db, clock: Clock, calendars: Ca
   const hash = await sha256(token)
   if (!booking || !booking.manage_token_hash || !sameHex(hash, booking.manage_token_hash)) fail('AVA-3006')
 
-  return changeBooking(action as 'get' | 'cancel' | 'reschedule', booking!, () => time(b, 'start'), db, clock, calendars, log, sheets, guard, { token })
+  return changeBooking(action as 'get' | 'cancel' | 'reschedule', booking!, () => time(b, 'start'), db, clock, calendars, log, sheets, guard, { token, ...(b.cantCome === true ? { cantCome: true } : {}) })
 }
 
 /** Reads, cancels or moves a booking the caller has ALREADY proven to own (the guest by their link, the host by their
  *  API key). One path for both, so the rules, Google and the sheet always behave the same.
- *  `guest`: set when the GUEST asks. They can't change a meeting that has started; a host may need to put one right. */
-export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', booking: BookingRecord, newStart: () => Date, db: Db, clock: Clock, calendars: Calendars, log: Log, sheets: Sheets, guard: Guard, guest?: { token?: string }): Promise<GuestView> {
+ *  `guest`: set when the GUEST asks. They can't change a meeting that has started, or after the host's time limit
+ *  (core/changes.ts); a host may need to put one right. `cantCome`: after the limit they may still say they can't come,
+ *  which cancels and is marked as late. */
+export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', booking: BookingRecord, newStart: () => Date, db: Db, clock: Clock, calendars: Calendars, log: Log, sheets: Sheets, guard: Guard, guest?: { token?: string; cantCome?: true }): Promise<GuestView> {
   const id = booking.id
   const now = clock.now()
   const host = (await db.hostById(booking.host_id, sinceFor(now))) ?? fail('AVA-3006')
   const erow = host.eventTypes.find((e) => e.id === booking.event_type_id) ?? fail('AVA-3006')
   let row = booking
   if (guest && action !== 'get' && row.status !== 'cancelled' && new Date(row.start_utc) <= now) fail('AVA-3010')
+  const late = !!guest && action !== 'get' && row.status !== 'cancelled' && now > changeUntil(row)
+  if (late && !(action === 'cancel' && guest.cantCome)) fail('AVA-3011')
   const cal = action === 'get' ? null : await soft<HostCalendar | null | undefined>('connect', log, () => calendars.forHost(host.profile.id), undefined)
   const link = clock.site && guest?.token ? `${clock.site}/b/${id}#${guest.token}` : undefined
   const tell = (what: string) => tellGoogle(what, row, cal, calendars, db, async (now) => inviteFor(now, erow, host.profile.name, (await db.meetingDetails?.(erow.id)) ?? null, link), log)
@@ -335,8 +357,10 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
 
   const changed = action === 'reschedule' || (action === 'cancel' && row.status !== 'cancelled')
   if (action === 'cancel' && row.status !== 'cancelled') {
-    await db.updateBooking(id, { status: 'cancelled' })
-    row = { ...row, status: 'cancelled' }
+    // `late` needs a stored rule, so the column is there.
+    const change = { status: 'cancelled' as const, ...(late ? { late_cancel: true } : {}) }
+    await db.updateBooking(id, change)
+    row = { ...row, ...change }
     invited = !!(await tell('cancel')) && invited
   } else if (action === 'reschedule') {
     if (row.status === 'cancelled' || row.status === 'failed') fail('AVA-3007')
@@ -352,13 +376,19 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     const check = recheck(schedulingContext(host, erow.slug, id), start, now, others)
     if (!check.ok) return fail(check.code)
     await guard.move(id) // cancelling is never limited
+    const change = {
+      start_utc: start.toISOString(), end_utc: check.end.toISOString(),
+      // Once migration 0016 has been run: nobody has come to the new time yet, and when the host picked it, the guest may
+      // answer until it starts.
+      ...('coming_start' in row ? { attended: null, ...(guest ? {} : { change_notice_min: null }) } : {}),
+    }
     try {
-      await db.updateBooking(id, { start_utc: start.toISOString(), end_utc: check.end.toISOString() })
+      await db.updateBooking(id, change)
     } catch (e) {
       if (dbCode(e) === '23P01') fail('AVA-3001')
       throw e
     }
-    row = { ...row, start_utc: start.toISOString(), end_utc: check.end.toISOString() }
+    row = { ...row, ...change }
     const done = await tell('move')
     invited = !!done
     row = done ?? row
@@ -385,5 +415,7 @@ export async function changeBooking(action: 'get' | 'cancel' | 'reschedule', boo
     meeting: erow.meeting, start: row.start_utc, end: row.end_utc, status: row.status === 'failed' ? 'cancelled' : row.status,
     meetUrl: row.meet_url ?? undefined, ...(row.status === 'cancelled' ? {} : { joinUrl, address }),
     description: erow.description ?? undefined, invited,
+    ...(guest && row.change_notice_min && row.status === 'confirmed' && new Date(row.start_utc) > now ? { changeUntil: changeUntil(row).toISOString() } : {}),
+    ...(row.answers?.length ? { answers: row.answers } : {}),
   }
 }
